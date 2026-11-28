@@ -72,7 +72,7 @@ describe("M6 Persian RTL local management", () => {
     await screen.findByRole("button", { name: "مدیریت " + FIRST.title });
     expect(screen.getByRole("heading", { name: "دورهٔ انتخاب‌شده: " + FIRST.title })).toBeTruthy();
     expect(screen.getAllByText("پیش‌نویس").every((chip) =>
-      chip.className.includes("MuiChip-colorWarning")
+      chip.closest(".MuiChip-root").className.includes("MuiChip-colorWarning")
     )).toBe(true);
     expect(screen.getByRole("textbox", { name: /عنوان ویرایش/ }).value).toBe(FIRST.title);
 
@@ -93,7 +93,7 @@ describe("M6 Persian RTL local management", () => {
       expect(screen.getAllByText(/v3/).length).toBeGreaterThan(0);
     });
     expect(screen.getAllByText("بایگانی‌شده").every((chip) =>
-      chip.className.includes("MuiChip-colorDefault")
+      chip.closest(".MuiChip-root").className.includes("MuiChip-colorDefault")
     )).toBe(true);
     expect(screen.queryByRole("button", { name: "ذخیرهٔ ویرایش" }).disabled).toBe(true);
 
@@ -136,7 +136,7 @@ describe("M6 Persian RTL local management", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "مدیریت " + published.title }));
     expect(screen.getAllByText("منتشرشده در دادهٔ آزمایشی").every((chip) =>
-      chip.className.includes("MuiChip-colorSuccess")
+      chip.closest(".MuiChip-root").className.includes("MuiChip-colorSuccess")
     )).toBe(true);
     expect(screen.getByRole("heading", { name: "دورهٔ انتخاب‌شده: " + published.title })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /عنوان ویرایش/ }).value).toBe(published.title);
