@@ -139,6 +139,9 @@ const M6ReviewLocalPreview =
 const PilotAccessPreview = pilotAccessPreviewEnabledForBuild()
   ? lazy(() => import("./features/pilotAccess/PilotAccessPage"))
   : null;
+const PilotLearningPreview = pilotAccessPreviewEnabledForBuild()
+  ? lazy(() => import("./features/pilotAccess/PilotLearningPage"))
+  : null;
 
 const cacheRtl = createCache({
   key: "muirtl",
@@ -169,7 +172,7 @@ function App() {
   return (
     <CacheProvider value={cacheRtl}>
       {!localDemoAuthRouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
-        !m6LocalReviewRouteActive && !(PilotAccessPreview && location.pathname.startsWith("/__pilot/access")) && <Navbar />}
+        !m6LocalReviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         {showCatalogPreview && (
@@ -194,6 +197,8 @@ function App() {
           <>
             <Route path="/__pilot/access/:courseId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview /></Suspense>} />
             <Route path="/__pilot/access/admin" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview admin /></Suspense>} />
+            <Route path="/__pilot/learn/:courseId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotLearningPreview /></Suspense>} />
+            <Route path="/__pilot/learn/:courseId/lessons/:lessonId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotLearningPreview /></Suspense>} />
           </>
         )}
         {M6ManagementLocalPreview && (

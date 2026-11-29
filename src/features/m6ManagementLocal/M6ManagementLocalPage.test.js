@@ -42,6 +42,9 @@ describe("M6 Persian RTL local management", () => {
   it("creates, edits and confirms archive with exact version and token header", async () => {
     let current = null;
     const fetcher = vi.fn(async (url, options) => {
+      if (url.endsWith("/lessons")) {
+        return reply({ course_id: ID, course_title: FIRST.title, course_status: "draft", course_version: 1, items: [] });
+      }
       if (options.method === "GET") {
         return reply({ items: current ? [current] : [], limit: 20, offset: 0 });
       }
@@ -161,6 +164,9 @@ describe("M6 Persian RTL local management", () => {
 
   it("reports HTTP 409 without hiding or incorrectly updating the selected version", async () => {
     const fetcher = vi.fn(async (_url, options) => {
+      if (_url.endsWith("/lessons")) {
+        return reply({ course_id: ID, course_title: FIRST.title, course_status: "draft", course_version: 1, items: [] });
+      }
       if (options.method === "GET") {
         return reply({ items: [FIRST], limit: 20, offset: 0 });
       }

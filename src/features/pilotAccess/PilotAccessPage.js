@@ -4,7 +4,7 @@ import { Alert, Box, Button, Chip, CircularProgress, Container, Paper, Stack, Te
 import { ArrowForwardRounded, RefreshRounded } from "@mui/icons-material";
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
 import {
-  decideCourseAccess, listAdminAccessRequests, listStudentAccessRequests,
+  changeCourseAccess, decideCourseAccess, listAdminAccessRequests, listStudentAccessRequests,
   listStudentGrants, requestCourseAccess,
 } from "./pilotAccessApi";
 
@@ -72,6 +72,17 @@ export default function PilotAccessPage({ admin = false }) {
     finally { setBusy(null); }
   }
 
+  async function change(id, action) {
+    if (busy) return;
+    setBusy(id); setError(""); setNotice("");
+    try {
+      await changeCourseAccess(id, action, token);
+      await refresh(token);
+      setNotice(action === "withdraw" ? "درخواست در انتظار بررسی پس گرفته شد." : "دسترسی لغو شد و نشانی درس‌ها دیگر باز نمی‌شود.");
+    } catch (cause) { setError(cause.message || "تغییر دسترسی ناموفق بود."); }
+    finally { setBusy(null); }
+  }
+
   const current = items.find((item) => item.course_id === courseId);
   const active = grants.includes(courseId);
 
@@ -115,9 +126,9 @@ export default function PilotAccessPage({ admin = false }) {
               {!admin && validCourseId(courseId) && (
                 <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
                   <Typography component="h2" variant="h6" fontWeight={800}>درخواست برای دورهٔ انتخاب‌شده</Typography>
-                  {active ? <Alert severity="success" sx={{ mt: 1 }}>دسترسی آزمایشی این دوره فعال است.</Alert>
-                    : current ? <Alert severity={current.status === "rejected" ? "warning" : "info"} sx={{ mt: 1 }}>
-                      وضعیت: {current.status === "pending" ? "در انتظار بررسی" : "ردشده"}
+                  {active ? <Stack spacing={1} sx={{ mt: 1 }}><Alert severity="success">دسترسی آزمایشی این دوره فعال است.</Alert><Button component={Link} to={`/__pilot/learn/${courseId}`} variant="contained">ورود به درس‌های دوره</Button></Stack>
+                    : current ? <Alert severity={["rejected", "withdrawn", "revoked"].includes(current.status) ? "warning" : "info"} sx={{ mt: 1 }}>
+                      وضعیت: {({ pending: "در انتظار بررسی", rejected: "ردشده", withdrawn: "پس‌گرفته‌شده", revoked: "لغوشده" })[current.status] || current.status}
                     </Alert> : <Button sx={{ mt: 1 }} variant="contained" disabled={busy !== null} onClick={submitRequest}>درخواست دسترسی آزمایشی</Button>}
                 </Paper>
               )}
@@ -130,7 +141,7 @@ export default function PilotAccessPage({ admin = false }) {
                       <Typography fontWeight={800}>{item.title}</Typography>
                       <Typography dir="ltr" fontSize=".78rem">{item.course_id}</Typography>
                       <Alert severity={item.access_active ? "success" : item.status === "rejected" ? "warning" : "info"}>
-                        {item.access_active ? "دسترسی فعال آزمایشی" : item.status === "pending" ? "در انتظار بررسی" : "درخواست رد شده"}
+                        {item.access_active ? "دسترسی فعال آزمایشی" : ({ pending: "در انتظار بررسی", rejected: "درخواست رد شده", withdrawn: "درخواست پس گرفته شد", revoked: "دسترسی لغو شده" })[item.status]}
                       </Alert>
                       {admin && item.status === "pending" && (
                         <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
@@ -138,6 +149,9 @@ export default function PilotAccessPage({ admin = false }) {
                           <Button color="error" variant="outlined" disabled={busy !== null} onClick={() => decide(item.id, "reject")}>رد درخواست</Button>
                         </Stack>
                       )}
+                      {!admin && item.status === "pending" && <Button color="warning" disabled={busy !== null} onClick={() => change(item.id, "withdraw")}>پس‌گرفتن درخواست</Button>}
+                      {admin && item.status === "approved" && item.access_active && <Button color="error" variant="outlined" disabled={busy !== null} onClick={() => change(item.id, "revoke")}>لغو دسترسی</Button>}
+                      {!admin && item.access_active && <Button component={Link} to={`/__pilot/learn/${item.course_id}`} variant="contained">ورود به درس‌ها</Button>}
                     </Stack>
                   </Paper>
                 ))}

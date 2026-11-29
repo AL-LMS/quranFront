@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PilotAccessPage from "./PilotAccessPage";
-import { parsePilotAccessRequest } from "./pilotAccessApi";
+import { changeCourseAccess, parsePilotAccessRequest } from "./pilotAccessApi";
 import { pilotAccessPreviewEnabled } from "./pilotAccessGate";
 
 const COURSE = "00000000-0000-0000-0000-00000000a001";
@@ -36,6 +36,19 @@ describe("Pilot-01 synthetic access flow", () => {
     expect(() => parsePilotAccessRequest({ ...ROW, phone: "private" })).toThrow();
     expect(pilotAccessPreviewEnabled({ dev: true, accessFlag: "true", catalogFlag: "true", apiFlag: "true" })).toBe(true);
     expect(pilotAccessPreviewEnabled({ dev: false, accessFlag: "true", catalogFlag: "true", apiFlag: "true" })).toBe(false);
+    expect(parsePilotAccessRequest({ ...ROW, status: "withdrawn" }).status).toBe("withdrawn");
+    expect(parsePilotAccessRequest({ ...ROW, status: "revoked" }).status).toBe("revoked");
+  });
+
+  it("uses role-specific endpoints for student withdrawal and admin revocation", async () => {
+    const fetcher = vi.fn(async (url) => response({ ...ROW, status: url.endsWith("/withdraw") ? "withdrawn" : "revoked" }));
+    vi.stubGlobal("fetch", fetcher);
+    expect((await changeCourseAccess(1, "withdraw", TOKEN)).status).toBe("withdrawn");
+    expect(fetcher.mock.calls[0][0]).toContain("/student/requests/1/withdraw");
+    expect(fetcher.mock.calls[0][1].headers["X-AL-LMS-Pilot-Student-Token"]).toBe(TOKEN);
+    expect((await changeCourseAccess(1, "revoke", TOKEN)).status).toBe("revoked");
+    expect(fetcher.mock.calls[1][0]).toContain("/admin/requests/1/revoke");
+    expect(fetcher.mock.calls[1][1].headers["X-AL-LMS-Pilot-Admin-Token"]).toBe(TOKEN);
   });
 
   it("lets the synthetic student request access and see pending status", async () => {

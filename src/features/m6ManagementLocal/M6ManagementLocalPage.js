@@ -12,6 +12,9 @@ import {
   listManagedCourses,
 } from "./m6ManagementApi";
 import { submitPublicationRequest } from "../m6ReviewLocal/m6ReviewApi";
+import {
+  addManagedLesson, editManagedLesson, listManagedLessons, reorderManagedLessons,
+} from "./lessonManagementApi";
 
 const PAGE_SIZE = 20;
 const LABELS = {
@@ -42,6 +45,14 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
   const [selected, setSelected] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [lessonPage, setLessonPage] = useState(null);
+  const [lessonTitle, setLessonTitle] = useState("");
+  const [lessonBody, setLessonBody] = useState("");
+  const [editingLessonId, setEditingLessonId] = useState("");
+  const [lessonLoading, setLessonLoading] = useState(false);
+  const [lessonError, setLessonError] = useState("");
+  const selectedId = selected?.id;
+  const selectedVersion = selected?.version;
 
   useEffect(() => {
     if (!token) {
@@ -67,6 +78,19 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
       });
     return () => controller.abort();
   }, [token, offset, reloadIndex]);
+
+  useEffect(() => {
+    if (!token || !selectedId) { setLessonPage(null); return undefined; }
+    let active = true;
+    setLessonLoading(true);
+    setLessonError("");
+    listManagedLessons(selectedId, token).then((page) => {
+      if (active) { setLessonPage(page); setLessonLoading(false); }
+    }).catch((cause) => {
+      if (active) { setLessonPage(null); setLessonLoading(false); setLessonError(cause.message); }
+    });
+    return () => { active = false; };
+  }, [token, selectedId, selectedVersion]);
 
   function reload() {
     setReloadIndex((value) => value + 1);
@@ -104,6 +128,38 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
     setConfirmArchive(false);
     setError("");
     setNotice("");
+    setLessonTitle(""); setLessonBody(""); setEditingLessonId("");
+  }
+
+  async function saveLesson(event) {
+    event.preventDefault();
+    if (!selected || !lessonPage || busy || selected.status === "archived") return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const data = { title: lessonTitle, body: lessonBody, expected_version: lessonPage.course_version };
+      const page = editingLessonId
+        ? await editManagedLesson(selected.id, editingLessonId, token, data)
+        : await addManagedLesson(selected.id, token, data);
+      setLessonPage(page); setSelected({ ...selected, status: page.course_status, version: page.course_version });
+      setLessonTitle(""); setLessonBody(""); setEditingLessonId(""); reload();
+      setNotice("درس ذخیره شد. برای انتشار دوباره، بررسی مستقل دوره لازم است.");
+    } catch (cause) { setError(cause.message || "ذخیرهٔ درس ناموفق بود."); if (cause.status === 409) reload(); }
+    finally { setBusy(false); }
+  }
+
+  async function moveLesson(index, delta) {
+    if (!selected || !lessonPage || busy) return;
+    const target = index + delta;
+    if (target < 0 || target >= lessonPage.items.length) return;
+    const ids = lessonPage.items.map((item) => item.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const page = await reorderManagedLessons(selected.id, token, ids, lessonPage.course_version);
+      setLessonPage(page); setSelected({ ...selected, status: page.course_status, version: page.course_version }); reload();
+      setNotice("ترتیب درس‌ها ذخیره شد؛ بررسی انتشار دوباره لازم است.");
+    } catch (cause) { setError(cause.message || "تغییر ترتیب ناموفق بود."); if (cause.status === 409) reload(); }
+    finally { setBusy(false); }
   }
 
   async function create(event) {
@@ -390,6 +446,40 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
                         ویرایش دورهٔ منتشرشده، آن را دوباره پیش‌نویس می‌کند؛
                         هیچ انتشار خودکاری انجام نمی‌شود.
                       </Alert>
+                      <Divider />
+                      <Typography component="h3" variant="h6" fontWeight={800}>درس‌های دوره</Typography>
+                      {lessonLoading && <Typography role="status">در حال دریافت درس‌ها…</Typography>}
+                      {lessonError && <Alert severity="error" role="alert">{lessonError}</Alert>}
+                      {!lessonLoading && lessonPage && lessonPage.items.length === 0 &&
+                        <Alert severity="info">هنوز درسی برای این دوره ثبت نشده است.</Alert>}
+                      {lessonPage?.items.map((lesson, index) => (
+                        <Paper key={lesson.id} variant="outlined" sx={{ p: 1.5 }}>
+                          <Stack spacing={1}>
+                            <Typography fontWeight={700}>{index + 1}. {lesson.title}</Typography>
+                            <Typography sx={{ whiteSpace: "pre-wrap" }} color="text.secondary">{lesson.body}</Typography>
+                            <Stack direction="row" gap={1} flexWrap="wrap">
+                              <Button size="small" disabled={busy || selected.status === "archived"} onClick={() => {
+                                setEditingLessonId(lesson.id); setLessonTitle(lesson.title); setLessonBody(lesson.body);
+                              }}>ویرایش درس</Button>
+                              <Button size="small" disabled={busy || index === 0 || selected.status === "archived"} onClick={() => moveLesson(index, -1)}>جابجایی به بالا</Button>
+                              <Button size="small" disabled={busy || index === lessonPage.items.length - 1 || selected.status === "archived"} onClick={() => moveLesson(index, 1)}>جابجایی به پایین</Button>
+                            </Stack>
+                          </Stack>
+                        </Paper>
+                      ))}
+                      {selected.status !== "archived" && (
+                        <Box component="form" onSubmit={saveLesson}>
+                          <Stack spacing={1.5}>
+                            <Typography component="h4" variant="subtitle1" fontWeight={700}>{editingLessonId ? "ویرایش درس" : "افزودن درس متنی"}</Typography>
+                            <TextField label="عنوان درس" value={lessonTitle} onChange={(event) => setLessonTitle(event.target.value)} required inputProps={{ maxLength: 160 }} disabled={busy} />
+                            <TextField label="متن درس" value={lessonBody} onChange={(event) => setLessonBody(event.target.value)} required multiline minRows={5} inputProps={{ maxLength: 20000 }} disabled={busy} />
+                            <Stack direction="row" gap={1}>
+                              <Button type="submit" variant="contained" disabled={busy || !lessonTitle.trim() || !lessonBody.trim()}>{editingLessonId ? "ذخیرهٔ درس" : "افزودن درس"}</Button>
+                              {editingLessonId && <Button disabled={busy} onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonBody(""); }}>لغو ویرایش</Button>}
+                            </Stack>
+                          </Stack>
+                        </Box>
+                      )}
                       {selected.status !== "archived" && (
                         confirmArchive ? (
                           <Stack spacing={1}>
@@ -416,8 +506,9 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
               </Paper>
             </Box>
             <Alert severity="info" icon={<AutoStoriesOutlined />}>
-              این صفحه تنها برای آزمون محلی است؛ نقش مدیر واقعی و دسترسی دانشجو
-              در آن پیاده نشده است. بررسی انتشار نیز فقط با توکن جداگانه و در دادهٔ ساختگی است.
+              این صفحه فقط آزمایشی است و نقش واقعی مدیر یا هنرجو ایجاد نمی‌کند.
+              هنرجوی ساختگی پس از تأیید انتشار و اعطای دسترسی می‌تواند درس‌ها را بخواند؛
+              بررسی انتشار نیز با توکن جداگانه انجام می‌شود.
             </Alert>
           </Stack>
         )}

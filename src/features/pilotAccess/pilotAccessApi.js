@@ -2,7 +2,7 @@ import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
 
 const ROOT = "/__demo/pilot-access";
 const FIELDS = ["id", "course_id", "title", "status", "access_active"];
-const STATUSES = new Set(["pending", "approved", "rejected"]);
+const STATUSES = new Set(["pending", "approved", "rejected", "withdrawn", "revoked"]);
 
 export class PilotAccessError extends Error {
   constructor(message, status = 0) {
@@ -104,5 +104,15 @@ export async function decideCourseAccess(requestId, decision, token) {
   }
   return parsePilotAccessRequest(await send(`/admin/requests/${requestId}/${decision}`, {
     role: "admin", token, method: "POST",
+  }));
+}
+
+export async function changeCourseAccess(requestId, action, token) {
+  if (!Number.isSafeInteger(requestId) || requestId < 1 || !["withdraw", "revoke"].includes(action)) {
+    throw new PilotAccessError("درخواست دسترسی معتبر نیست.");
+  }
+  const role = action === "withdraw" ? "student" : "admin";
+  return parsePilotAccessRequest(await send(`/${role}/requests/${requestId}/${action}`, {
+    role, token, method: "POST",
   }));
 }
