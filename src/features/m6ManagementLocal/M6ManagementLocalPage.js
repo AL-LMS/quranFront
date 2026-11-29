@@ -12,6 +12,7 @@ import {
   listManagedCourses,
 } from "./m6ManagementApi";
 import { submitPublicationRequest } from "../m6ReviewLocal/m6ReviewApi";
+import { PILOT04_COOKIE_SESSION } from "../pilot04Auth/pilot04Session";
 import {
   addManagedLesson, editManagedLesson, listManagedLessons, reorderManagedLessons,
 } from "./lessonManagementApi";
@@ -29,11 +30,11 @@ const STATUS_COLORS = {
   archived: "default",
 };
 
-export default function M6ManagementLocalPage({ enableLocalReview = false }) {
+export default function M6ManagementLocalPage({ enableLocalReview = false, sessionMode = false }) {
   // Process/component memory only. Never put tokens in URLs, browser storage,
   // logs, error text, HTTP cookies or backend config.
   const [inputToken, setInputToken] = useState("");
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(sessionMode ? PILOT04_COOKIE_SESSION : "");
   const [items, setItems] = useState([]);
   const [offset, setOffset] = useState(0);
   const [reloadIndex, setReloadIndex] = useState(0);
@@ -74,10 +75,10 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
         setItems([]);
         setLoading(false);
         setError(cause.message || "دریافت فهرست ناموفق بود.");
-        if (cause.status === 403) setToken("");
+        if (cause.status === 403 && !sessionMode) setToken("");
       });
     return () => controller.abort();
-  }, [token, offset, reloadIndex]);
+  }, [token, offset, reloadIndex, sessionMode]);
 
   useEffect(() => {
     if (!token || !selectedId) { setLessonPage(null); return undefined; }
@@ -179,7 +180,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
       setNotice("دورهٔ جدید به‌صورت پیش‌نویس ساخته شد؛ انتشار خودکار وجود ندارد.");
     } catch (cause) {
       setError(cause.message || "ساخت دوره ناموفق بود.");
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally {
       setBusy(false);
     }
@@ -206,7 +207,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
     } catch (cause) {
       setError(cause.message || "ویرایش دوره ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally {
       setBusy(false);
     }
@@ -226,7 +227,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
     } catch (cause) {
       setError(cause.message || "ارسال درخواست بررسی ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally {
       setBusy(false);
     }
@@ -251,7 +252,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
     } catch (cause) {
       setError(cause.message || "بایگانی ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally {
       setBusy(false);
     }
@@ -287,11 +288,11 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
                   اتصال به مدیریت محلی
                 </Typography>
               </Stack>
-              <Alert severity="info">
+              {!sessionMode && <Alert severity="info">
                 توکن موقتِ نمایش‌داده‌شده در ترمینال backend را اینجا وارد کنید.
                 توکن فقط در حافظهٔ این صفحه نگه‌داری می‌شود و با ترک صفحه پاک می‌شود.
-              </Alert>
-              <Box component="form" onSubmit={connect} autoComplete="off">
+              </Alert>}
+              {!sessionMode && <Box component="form" onSubmit={connect} autoComplete="off">
                 <Stack spacing={2}>
                   <TextField
                     label="توکن مدیریت محلی"
@@ -304,7 +305,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
                   />
                   <Button variant="contained" type="submit">اتصال به محیط آزمایشی</Button>
                 </Stack>
-              </Box>
+              </Box>}
               {error && <Alert severity="error" role="alert">{error}</Alert>}
             </Stack>
           </Paper>
@@ -312,17 +313,17 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
           <Stack spacing={3} sx={{ mt: 3 }}>
             <Stack direction={{ xs: "column", sm: "row" }} gap={2} alignItems={{ sm: "center" }} justifyContent="space-between">
               <Typography color="text.secondary" fontSize=".9rem">
-                اتصال موقت فعال است؛ توکن در مرورگر ذخیرهٔ دائمی نمی‌شود.
+              {sessionMode ? "نشست امن پایلوت برای مدیر دوره فعال است." : "اتصال موقت فعال است؛ توکن در مرورگر ذخیرهٔ دائمی نمی‌شود."}
               </Typography>
               <Stack direction="row" gap={1} alignItems="center">
-                {enableLocalReview && (
+                {enableLocalReview && !sessionMode && (
                   <Button variant="outlined" href="/__preview/m6-review">
                     صفحهٔ بررسی انتشار
                   </Button>
                 )}
-                <Button variant="outlined" onClick={disconnect} disabled={busy}>
+                {!sessionMode && <Button variant="outlined" onClick={disconnect} disabled={busy}>
                   قطع اتصال و پاک‌کردن توکن
-                </Button>
+                </Button>}
               </Stack>
             </Stack>
             {error && <Alert severity="error" role="alert">{error}</Alert>}

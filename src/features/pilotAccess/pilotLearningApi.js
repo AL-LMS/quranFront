@@ -1,16 +1,18 @@
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
+import { isPilot04CookieSession, localPilotFetch } from "../pilot04Auth/pilot04Session";
 
 const ROOT = "/__demo/pilot-access/courses";
 export class PilotLearningError extends Error {
   constructor(message, status = 0) { super(message); this.name = "PilotLearningError"; this.status = status; }
 }
 function validateToken(token) {
+  if (isPilot04CookieSession(token)) return;
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,200}$/.test(token)) throw new PilotLearningError("توکن هنرجوی محلی معتبر نیست.", 403);
 }
 async function get(path, token) {
   validateToken(token);
   let response;
-  try { response = await fetch(ROOT + path, { credentials: "omit", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "X-AL-LMS-Pilot-Student-Token": token } }); }
+  try { response = await localPilotFetch(token, ROOT + path, { cache: "no-store", redirect: "error", headers: { Accept: "application/json" } }, "X-AL-LMS-Pilot-Student-Token"); }
   catch { throw new PilotLearningError("سرویس آموزش آزمایشی در دسترس نیست."); }
   if (!response.ok) throw new PilotLearningError(response.status === 403 ? "توکن هنرجو پذیرفته نشد." : response.status === 404 ? "دوره یا درس در دسترس نیست؛ دسترسی یا انتشار ممکن است لغو شده باشد." : "دریافت درس ناموفق بود.", response.status);
   if (response.headers.get("X-AL-LMS-Data-Scope") !== "synthetic-only") throw new PilotLearningError("منبع دادهٔ ساختگی تأیید نشد.");

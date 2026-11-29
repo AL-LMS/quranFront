@@ -53,8 +53,12 @@ export default defineConfig(({ mode, command }) => {
     : null;
   const m3AuthPreview = m3SyntheticAuthPreview({ command, mode, env });
   const pilotTarget = pilotAccessTarget({ command, mode, env });
+  const pilot04AuthEnabled = command === "serve" && mode === "development" && env.VITE_ENABLE_PILOT04_AUTH === "true";
 
   const proxy = {
+    ...(pilot04AuthEnabled ? {
+      "/api/pilot04": { target: "http://127.0.0.1:8004", changeOrigin: false },
+    } : {}),
     // This route must precede the broad /api proxy: never reach a real API.
     ...(m3AuthPreview ? { [M3_AUTH_V2_PREFIX]: m3AuthPreview.proxy } : {}),
     ...(pilotTarget ? { [PILOT_ACCESS_PREFIX]: {
@@ -119,7 +123,7 @@ export default defineConfig(({ mode, command }) => {
     ],
     optimizeDeps: { esbuildOptions: legacyJsxEsbuildOptions },
     server: {
-      host: m3AuthPreview || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target
+      host: pilot04AuthEnabled || m3AuthPreview || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target
         || pilotTarget
         ? "127.0.0.1"
         : process.env.VITE_SERVER_HOST || "localhost",

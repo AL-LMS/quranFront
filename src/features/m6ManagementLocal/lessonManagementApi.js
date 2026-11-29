@@ -1,4 +1,5 @@
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
+import { isPilot04CookieSession, localPilotFetch } from "../pilot04Auth/pilot04Session";
 
 const ROOT = "/__demo/m6-management/courses";
 const TOKEN_HEADER = "X-AL-LMS-Local-Admin-Token";
@@ -8,6 +9,7 @@ export class LessonManagementError extends Error {
 }
 
 function validToken(token) {
+  if (isPilot04CookieSession(token)) return;
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,200}$/.test(token)) {
     throw new LessonManagementError("توکن مدیریت محلی معتبر نیست.", 403);
   }
@@ -37,12 +39,12 @@ async function request(courseId, token, method = "GET", payload, suffix = "") {
   if (!validCourseId(courseId)) throw new LessonManagementError("شناسهٔ دوره معتبر نیست.", 404);
   let response;
   try {
-    response = await fetch(`${ROOT}/${courseId}/lessons${suffix}`, {
-      method, credentials: "omit", cache: "no-store", redirect: "error",
-      headers: { Accept: "application/json", [TOKEN_HEADER]: token,
+    response = await localPilotFetch(token, `${ROOT}/${courseId}/lessons${suffix}`, {
+      method, cache: "no-store", redirect: "error",
+      headers: { Accept: "application/json",
         ...(payload ? { "Content-Type": "application/json" } : {}) },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
-    });
+    }, TOKEN_HEADER);
   } catch { throw new LessonManagementError("سرویس درس‌های آزمایشی در دسترس نیست."); }
   if (!response.ok) {
     const messages = { 403: "توکن مدیریت پذیرفته نشد.", 404: "دوره یا درس پیدا نشد.", 409: "نسخهٔ دوره تغییر کرده؛ فهرست را تازه کنید.", 422: "اطلاعات درس معتبر نیست." };

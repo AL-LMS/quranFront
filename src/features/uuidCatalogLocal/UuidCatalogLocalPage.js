@@ -8,7 +8,6 @@ import { AutoStoriesOutlined, ArrowBackRounded, RefreshRounded } from "@mui/icon
 import { getLocalUuidCourse, listLocalUuidCourses, validCourseId } from "./uuidCatalogApi";
 import { pilotAccessPreviewEnabledForBuild } from "../pilotAccess/pilotAccessGate";
 
-const BASE = "/__preview/m5-uuid";
 const PAGE_SIZE = 6;
 
 function useLocalCourses(id, offset) {
@@ -43,7 +42,8 @@ function useLocalCourses(id, offset) {
   return { ...state, retry: () => setRetry((count) => count + 1) };
 }
 
-export default function UuidCatalogLocalPage() {
+export default function UuidCatalogLocalPage({ pilot04Access = false }) {
+  const BASE = pilot04Access ? "/__pilot04/student" : "/__preview/m5-uuid";
   const { courseId } = useParams();
   const [params] = useSearchParams();
   const rawOffset = params.get("offset");
@@ -70,7 +70,7 @@ export default function UuidCatalogLocalPage() {
               {detail ? "جزئیات دوره" : "فهرست دوره‌های قرآن"}
             </Typography>
             <Typography sx={{ opacity: .87, lineHeight: 1.9 }}>
-              پیش‌نمایش محلی دوره‌های UUID؛ بدون حساب کاربری، ثبت‌نام یا پرداخت.
+              {pilot04Access ? "فهرست عمومی دوره‌ها در پایلوت محلی؛ اطلاعات نمایش‌داده‌شده فقط شناسه و عنوان است." : "پیش‌نمایش محلی دوره‌های UUID؛ بدون حساب کاربری، ثبت‌نام یا پرداخت."}
             </Typography>
           </Stack>
         </Paper>
@@ -116,8 +116,8 @@ export default function UuidCatalogLocalPage() {
                   <Alert severity="info">
                     این یک دورهٔ ساختگی است و هیچ دسترسی واقعی به محتوای آموزشی ندارد.
                   </Alert>
-                  {pilotAccessPreviewEnabledForBuild() && (
-                    <Button component={RouterLink} variant="contained" to={`/__pilot/access/${result.item.id}`}>
+                  {(pilot04Access || pilotAccessPreviewEnabledForBuild()) && (
+                    <Button component={RouterLink} variant="contained" to={pilot04Access ? `/__pilot04/student/courses/${result.item.id}/access` : `/__pilot/access/${result.item.id}`}>
                       درخواست دسترسی آزمایشی
                     </Button>
                   )}

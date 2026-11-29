@@ -2,6 +2,7 @@
 
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
 import { ManagementError, readManagedCourse } from "../m6ManagementLocal/m6ManagementApi";
+import { isPilot04CookieSession, localPilotFetch } from "../pilot04Auth/pilot04Session";
 
 const ROOT = "/__demo/m6-review";
 const REQUEST_FIELDS = ["id", "course_id", "course_version", "title", "status"];
@@ -43,6 +44,7 @@ export function readReviewPage(raw, { limit, offset }) {
 }
 
 function checkToken(token) {
+  if (isPilot04CookieSession(token)) return;
   if (typeof token !== "string" || token.length < 24 || token.length > 200 ||
     !/^[A-Za-z0-9_-]+$/.test(token)) {
     throw new ManagementError("توکن آزمایشی معتبر نیست.", 403);
@@ -75,17 +77,16 @@ async function send(path, { token, role, method = "GET", payload, signal }) {
   if (!["manager", "reviewer"].includes(role)) throw new ManagementError("نقش آزمایشی نامعتبر است.");
   const headers = {
     Accept: "application/json",
-    [role === "manager" ? MANAGER_HEADER : REVIEW_HEADER]: token,
     ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
   };
   let response;
   try {
-    response = await fetch(ROOT + path, {
+    response = await localPilotFetch(token, ROOT + path, {
       method,
       headers,
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
-      credentials: "omit", cache: "no-store", redirect: "error", signal,
-    });
+      cache: "no-store", redirect: "error", signal,
+    }, role === "manager" ? MANAGER_HEADER : REVIEW_HEADER);
   } catch (error) {
     if (error?.name === "AbortError") throw error;
     throw new ManagementError("اتصال به سرویس آزمایشی برقرار نشد.", 503);

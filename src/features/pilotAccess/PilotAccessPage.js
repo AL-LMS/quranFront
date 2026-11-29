@@ -3,17 +3,17 @@ import { Link, useParams } from "react-router-dom";
 import { Alert, Box, Button, Chip, CircularProgress, Container, Paper, Stack, TextField, Typography } from "@mui/material";
 import { ArrowForwardRounded, RefreshRounded } from "@mui/icons-material";
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
+import { PILOT04_COOKIE_SESSION } from "../pilot04Auth/pilot04Session";
 import {
   changeCourseAccess, decideCourseAccess, listAdminAccessRequests, listStudentAccessRequests,
   listStudentGrants, requestCourseAccess,
 } from "./pilotAccessApi";
 
-const CATALOG = "/__preview/m5-uuid";
-
-export default function PilotAccessPage({ admin = false }) {
+export default function PilotAccessPage({ admin = false, sessionMode = false }) {
+  const CATALOG = sessionMode ? "/__pilot04/student" : "/__preview/m5-uuid";
   const { courseId = "" } = useParams();
   const [input, setInput] = useState("");
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(sessionMode ? PILOT04_COOKIE_SESSION : "");
   const [items, setItems] = useState([]);
   const [grants, setGrants] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -34,9 +34,9 @@ export default function PilotAccessPage({ admin = false }) {
       setGrants(active);
     } catch (cause) {
       setError(cause.message || "دریافت اطلاعات دسترسی ناموفق بود.");
-      if (cause.status === 403) setToken("");
+      if (cause.status === 403 && !sessionMode) setToken("");
     } finally { setLoading(false); }
-  }, [admin, token]);
+  }, [admin, token, sessionMode]);
 
   useEffect(() => { if (token) refresh(token); /* token is intentionally page-memory only */ }, [token, refresh]);
 
@@ -117,7 +117,7 @@ export default function PilotAccessPage({ admin = false }) {
                 <Chip label={admin ? "نقش مدیر ساختگی" : "هنرجوی ساختگی"} color="primary" />
                 <Stack direction="row" gap={1}>
                   <Button onClick={() => refresh()} startIcon={<RefreshRounded />} disabled={loading || busy !== null}>تازه‌سازی</Button>
-                  <Button onClick={() => { setToken(""); setItems([]); setGrants([]); setNotice(""); }}>قطع اتصال</Button>
+                  {!sessionMode && <Button onClick={() => { setToken(""); setItems([]); setGrants([]); setNotice(""); }}>قطع اتصال</Button>}
                 </Stack>
               </Stack>
               {loading && <Box role="status" sx={{ display: "flex", gap: 1, alignItems: "center" }}><CircularProgress size={20} />در حال بارگذاری…</Box>}
@@ -126,7 +126,7 @@ export default function PilotAccessPage({ admin = false }) {
               {!admin && validCourseId(courseId) && (
                 <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
                   <Typography component="h2" variant="h6" fontWeight={800}>درخواست برای دورهٔ انتخاب‌شده</Typography>
-                  {active ? <Stack spacing={1} sx={{ mt: 1 }}><Alert severity="success">دسترسی آزمایشی این دوره فعال است.</Alert><Button component={Link} to={`/__pilot/learn/${courseId}`} variant="contained">ورود به درس‌های دوره</Button></Stack>
+                  {active ? <Stack spacing={1} sx={{ mt: 1 }}><Alert severity="success">دسترسی آزمایشی این دوره فعال است.</Alert><Button component={Link} to={sessionMode ? `/__pilot04/student/courses/${courseId}/learn` : `/__pilot/learn/${courseId}`} variant="contained">ورود به درس‌های دوره</Button></Stack>
                     : current ? <Alert severity={["rejected", "withdrawn", "revoked"].includes(current.status) ? "warning" : "info"} sx={{ mt: 1 }}>
                       وضعیت: {({ pending: "در انتظار بررسی", rejected: "ردشده", withdrawn: "پس‌گرفته‌شده", revoked: "لغوشده" })[current.status] || current.status}
                     </Alert> : <Button sx={{ mt: 1 }} variant="contained" disabled={busy !== null} onClick={submitRequest}>درخواست دسترسی آزمایشی</Button>}
@@ -151,7 +151,7 @@ export default function PilotAccessPage({ admin = false }) {
                       )}
                       {!admin && item.status === "pending" && <Button color="warning" disabled={busy !== null} onClick={() => change(item.id, "withdraw")}>پس‌گرفتن درخواست</Button>}
                       {admin && item.status === "approved" && item.access_active && <Button color="error" variant="outlined" disabled={busy !== null} onClick={() => change(item.id, "revoke")}>لغو دسترسی</Button>}
-                      {!admin && item.access_active && <Button component={Link} to={`/__pilot/learn/${item.course_id}`} variant="contained">ورود به درس‌ها</Button>}
+                      {!admin && item.access_active && <Button component={Link} to={sessionMode ? `/__pilot04/student/courses/${item.course_id}/learn` : `/__pilot/learn/${item.course_id}`} variant="contained">ورود به درس‌ها</Button>}
                     </Stack>
                   </Paper>
                 ))}

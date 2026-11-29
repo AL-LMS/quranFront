@@ -9,13 +9,14 @@ import {
 import {
   approveReviewRequest, listReviewRequests, rejectReviewRequest, revokePublication,
 } from "./m6ReviewApi";
+import { PILOT04_COOKIE_SESSION } from "../pilot04Auth/pilot04Session";
 
 const PAGE_SIZE = 20;
 
 /** Isolated development-only reviewer UI. Tokens stay in component memory. */
-export default function M6ReviewLocalPage() {
+export default function M6ReviewLocalPage({ sessionMode = false }) {
   const [inputToken, setInputToken] = useState("");
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(sessionMode ? PILOT04_COOKIE_SESSION : "");
   const [items, setItems] = useState([]);
   const [offset, setOffset] = useState(0);
   const [reloadIndex, setReloadIndex] = useState(0);
@@ -50,10 +51,10 @@ export default function M6ReviewLocalPage() {
         setLoading(false);
         setItems([]);
         setError(cause.message || "دریافت درخواست‌ها ناموفق بود.");
-        if (cause.status === 403) setToken("");
+        if (cause.status === 403 && !sessionMode) setToken("");
       });
     return () => controller.abort();
-  }, [token, offset, reloadIndex]);
+  }, [token, offset, reloadIndex, sessionMode]);
 
   function reload() { setReloadIndex((n) => n + 1); }
 
@@ -104,7 +105,7 @@ export default function M6ReviewLocalPage() {
     } catch (cause) {
       setError(cause.message || "تأیید آزمایشی ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally { setBusy(false); }
   }
 
@@ -125,7 +126,7 @@ export default function M6ReviewLocalPage() {
     } catch (cause) {
       setError(cause.message || "رد درخواست آزمایشی ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally { setBusy(false); }
   }
 
@@ -150,7 +151,7 @@ export default function M6ReviewLocalPage() {
     } catch (cause) {
       setError(cause.message || "لغو تأیید ناموفق بود.");
       if (cause.status === 409) reload();
-      if (cause.status === 403) disconnect();
+      if (cause.status === 403 && !sessionMode) disconnect();
     } finally { setBusy(false); }
   }
 
@@ -180,11 +181,11 @@ export default function M6ReviewLocalPage() {
                 <LockOutlined color="primary" />
                 <Typography variant="h6" component="h2" fontWeight={800}>اتصال بررسی محلی</Typography>
               </Stack>
-              <Alert severity="info">
+              {!sessionMode && <Alert severity="info">
                 توکن موقت نقش reviewer را از ترمینال backend بگیرید.
                 آن را ذخیره نکنید یا با توکن مدیریت اشتباه نگیرید.
-              </Alert>
-              <Box component="form" onSubmit={connect} autoComplete="off">
+              </Alert>}
+              {!sessionMode && <Box component="form" onSubmit={connect} autoComplete="off">
                 <Stack spacing={2}>
                   <TextField label="توکن بررسی محلی" type="password"
                     autoComplete="new-password" inputProps={{ maxLength: 200 }}
@@ -192,7 +193,7 @@ export default function M6ReviewLocalPage() {
                     fullWidth />
                   <Button type="submit" variant="contained">اتصال به بررسی آزمایشی</Button>
                 </Stack>
-              </Box>
+              </Box>}
               {error && <Alert severity="error" role="alert">{error}</Alert>}
             </Stack>
           </Paper>
@@ -201,11 +202,11 @@ export default function M6ReviewLocalPage() {
             <Stack direction={{ xs: "column", sm: "row" }} gap={2}
               alignItems={{ sm: "center" }} justifyContent="space-between">
               <Typography fontSize=".9rem" color="text.secondary">
-                اتصال موقت است؛ توکن فقط در حافظهٔ صفحه است.
+                {sessionMode ? "نشست پایلوت بازبین مستقل فعال است." : "اتصال موقت است؛ توکن فقط در حافظهٔ صفحه است."}
               </Typography>
-              <Button variant="outlined" onClick={disconnect} disabled={busy}>
+              {!sessionMode && <Button variant="outlined" onClick={disconnect} disabled={busy}>
                 قطع اتصال و پاک‌کردن توکن
-              </Button>
+              </Button>}
             </Stack>
             {error && <Alert severity="error" role="alert">{error}</Alert>}
             {notice && <Alert severity="success" role="status">{notice}</Alert>}

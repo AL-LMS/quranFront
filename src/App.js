@@ -89,6 +89,10 @@ const LocalDemoAuthRoutes =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_LOCAL_DEMO_AUTH === "true"
     ? lazy(() => import("./features/localDemoAuth/LocalDemoAuthRoutes"))
     : null;
+const Pilot04Routes =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_PILOT04_AUTH === "true"
+    ? lazy(() => import("./features/pilot04Auth/Pilot04Routes"))
+    : null;
 // Never replace the legacy /login routes implicitly. No production V2 auth chunk.
 const V2AuthPreviewRoutes = v2AuthPreviewEnabled({
   dev: import.meta.env.DEV,
@@ -157,6 +161,7 @@ function App() {
   const showEnrollmentPreview = enrollmentPreviewEnabledForBuild();
   const localDemoAuthRouteActive =
     Boolean(LocalDemoAuthRoutes) && location.pathname.startsWith("/local-demo");
+  const pilot04RouteActive = import.meta.env.DEV && Boolean(Pilot04Routes) && location.pathname.startsWith("/__pilot04");
   // The opt-in V2 preview owns its navigation. Never mount the legacy Navbar
   // here: it issues legacy /back_request calls and links outside the preview.
   const v2AuthPreviewRouteActive =
@@ -171,9 +176,10 @@ function App() {
     location.pathname === "/__preview/m6-review";
   return (
     <CacheProvider value={cacheRtl}>
-      {!localDemoAuthRouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
+      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
+        {Pilot04Routes && <Route path="/__pilot04/*" element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Pilot04Routes /></Suspense>} />}
         <Route path="/" element={<HomePage />} />
         {showCatalogPreview && (
           <>

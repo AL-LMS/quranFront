@@ -4,11 +4,12 @@ import { Alert, Box, Button, CircularProgress, Container, Paper, Stack, TextFiel
 import { ArrowForwardRounded } from "@mui/icons-material";
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
 import { getPilotLesson, listPilotLessons } from "./pilotLearningApi";
+import { PILOT04_COOKIE_SESSION } from "../pilot04Auth/pilot04Session";
 
-const CATALOG = "/__preview/m5-uuid";
-export default function PilotLearningPage() {
+export default function PilotLearningPage({ sessionMode = false }) {
+  const CATALOG = sessionMode ? "/__pilot04/student" : "/__preview/m5-uuid";
   const { courseId = "", lessonId = "" } = useParams();
-  const [input, setInput] = useState(""); const [token, setToken] = useState("");
+  const [input, setInput] = useState(""); const [token, setToken] = useState(sessionMode ? PILOT04_COOKIE_SESSION : "");
   const [page, setPage] = useState(null); const [lesson, setLesson] = useState(null);
   const [loading, setLoading] = useState(false); const [error, setError] = useState("");
   useEffect(() => {
@@ -38,7 +39,7 @@ export default function PilotLearningPage() {
       </Stack></Paper> : loading ? <Box role="status"><CircularProgress size={20} /> در حال بررسی دسترسی…</Box> : error ? <Alert severity="error" role="alert">دسترسی رد شد یا دوره/درس در دسترس نیست. {error}</Alert> : page && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(230px, .65fr) 1.7fr" }, gap: 2, alignItems: "start" }}>
         <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}><Typography component="h2" variant="h6" fontWeight={800}>فهرست درس‌ها</Typography>
           {page.items.length === 0 ? <Alert sx={{ mt: 2 }} severity="info">هنوز درسی برای این دوره ثبت نشده است.</Alert> : <Stack spacing={1} sx={{ mt: 1.5 }}>
-            {page.items.map((item, index) => <Button key={item.id} component={Link} to={`/__pilot/learn/${courseId}/lessons/${item.id}`} variant={lesson?.id === item.id ? "contained" : "outlined"} sx={{ justifyContent: "flex-start", textAlign: "right" }}>{index + 1}. {item.title}</Button>)}
+            {page.items.map((item, index) => <Button key={item.id} component={Link} to={sessionMode ? `/__pilot04/student/courses/${courseId}/learn/lessons/${item.id}` : `/__pilot/learn/${courseId}/lessons/${item.id}`} variant={lesson?.id === item.id ? "contained" : "outlined"} sx={{ justifyContent: "flex-start", textAlign: "right" }}>{index + 1}. {item.title}</Button>)}
           </Stack>}
         </Paper>
         <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 4 }, minHeight: 260, borderRadius: 3 }}>

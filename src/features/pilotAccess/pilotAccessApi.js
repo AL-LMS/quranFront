@@ -1,4 +1,5 @@
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
+import { isPilot04CookieSession, localPilotFetch } from "../pilot04Auth/pilot04Session";
 
 const ROOT = "/__demo/pilot-access";
 const FIELDS = ["id", "course_id", "title", "status", "access_active"];
@@ -29,6 +30,7 @@ export function parsePilotAccessRequest(value) {
 }
 
 function validToken(token) {
+  if (isPilot04CookieSession(token)) return;
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{24,200}$/.test(token)) {
     throw new PilotAccessError("توکن موقت محلی معتبر نیست.", 403);
   }
@@ -39,16 +41,14 @@ async function send(path, { role, token, method = "GET" } = {}) {
   if (!["student", "admin"].includes(role)) throw new PilotAccessError("نقش آزمایشی معتبر نیست.");
   let response;
   try {
-    response = await fetch(ROOT + path, {
+    response = await localPilotFetch(token, ROOT + path, {
       method,
-      credentials: "omit",
       cache: "no-store",
       redirect: "error",
       headers: {
         Accept: "application/json",
-        [`X-AL-LMS-Pilot-${role[0].toUpperCase()}${role.slice(1)}-Token`]: token,
       },
-    });
+    }, `X-AL-LMS-Pilot-${role[0].toUpperCase()}${role.slice(1)}-Token`);
   } catch {
     throw new PilotAccessError("سرویس دسترسی آزمایشی محلی در دسترس نیست.");
   }
