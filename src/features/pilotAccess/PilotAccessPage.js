@@ -156,7 +156,7 @@ export default function PilotAccessPage({ admin = false }) {
                   </Paper>
                 ))}
               </Stack>
-              <Alert severity="info">این مجوز فقط یک دادهٔ ساختگی در حافظه است؛ هیچ درس واقعی، پرداخت یا حساب شخصی فعال نمی‌شود.</Alert>
+              <Alert severity="info">این مجوز فقط داده‌ای ساختگی در پایگاه محلی پایلوت است؛ هیچ درس واقعی، پرداخت یا حساب شخصی فعال نمی‌شود.</Alert>
             </Stack>
           )}
         </Stack>

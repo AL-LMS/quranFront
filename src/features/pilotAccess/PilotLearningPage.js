@@ -45,7 +45,7 @@ export default function PilotLearningPage() {
           {lesson ? <><Typography component="h2" variant="h5" fontWeight={800}>{lesson.title}</Typography><Typography component="div" sx={{ mt: 2.5, lineHeight: 2.2, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{lesson.body}</Typography></> : <Alert severity="info">برای شروع، یک درس را از فهرست انتخاب کنید.</Alert>}
         </Paper>
       </Box>}
-      <Alert severity="info">اگر دسترسی یا انتشار لغو شود، بازکردن دوبارهٔ نشانی درس نیز مسدود می‌شود؛ این پایلوت ذخیره‌سازی پایدار ندارد.</Alert>
+      <Alert severity="info">اگر دسترسی یا انتشار لغو شود، بازکردن دوبارهٔ نشانی درس نیز مسدود می‌شود؛ در حالت پایدار، داده‌ها در فایل SQLite محلی باقی می‌مانند.</Alert>
     </Stack></Container>
   </Box>;
 }

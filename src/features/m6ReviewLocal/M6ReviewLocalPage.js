@@ -162,7 +162,7 @@ export default function M6ReviewLocalPage() {
           background: "linear-gradient(115deg, #29275e, #5544ac)", color: "white",
         }}>
           <Stack spacing={1}>
-            <Chip label="فقط پایلوت محلی • SQLite حافظه‌ای • داده ساختگی"
+            <Chip label="فقط پایلوت محلی • SQLite محلی • داده ساختگی"
               sx={{ bgcolor: "rgba(255,255,255,.18)", color: "white", alignSelf: "flex-start" }} />
             <Typography variant="h4" component="h1" fontWeight={800}>بررسی انتشار دوره‌ها</Typography>
             <Typography sx={{ opacity: .9, lineHeight: 1.9 }}>

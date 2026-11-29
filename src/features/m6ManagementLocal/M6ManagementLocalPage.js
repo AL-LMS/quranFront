@@ -266,7 +266,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
           color: "white",
         }}>
           <Stack spacing={1.3}>
-            <Chip label="پایلوت محلی • SQLite حافظه‌ای • دادهٔ ساختگی"
+            <Chip label="پایلوت محلی • SQLite محلی • دادهٔ ساختگی"
               sx={{ bgcolor: "rgba(255,255,255,.17)", color: "white", alignSelf: "flex-start" }} />
             <Typography variant="h4" component="h1" fontWeight={800}>
               مدیریت دوره‌های قرآن
