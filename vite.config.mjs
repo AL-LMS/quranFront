@@ -13,6 +13,7 @@ import {
   localDemoInboxBlockerPlugin,
 } from "./vite-local-demo-auth.mjs";
 import { M3_AUTH_V2_PREFIX, m3SyntheticAuthPreview } from "./vite-m3-auth-preview.mjs";
+import { PILOT_ACCESS_PREFIX, pilotAccessTarget, rewritePilotAccessPath } from "./vite-pilot01-access.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -51,10 +52,14 @@ export default defineConfig(({ mode, command }) => {
     ? discoverLocalDemoAuthTarget(env.AL_LMS_LOCAL_DEMO_COMPOSE_PROJECT)
     : null;
   const m3AuthPreview = m3SyntheticAuthPreview({ command, mode, env });
+  const pilotTarget = pilotAccessTarget({ command, mode, env });
 
   const proxy = {
     // This route must precede the broad /api proxy: never reach a real API.
     ...(m3AuthPreview ? { [M3_AUTH_V2_PREFIX]: m3AuthPreview.proxy } : {}),
+    ...(pilotTarget ? { [PILOT_ACCESS_PREFIX]: {
+      target: pilotTarget, changeOrigin: false, rewrite: rewritePilotAccessPath,
+    } } : {}),
     ...(m6Target && env.VITE_ENABLE_M6_REVIEW_PREVIEW === "true" ? {
       [M6_REVIEW_PREFIX]: {
         target: m6Target,
@@ -115,6 +120,7 @@ export default defineConfig(({ mode, command }) => {
     optimizeDeps: { esbuildOptions: legacyJsxEsbuildOptions },
     server: {
       host: m3AuthPreview || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target
+        || pilotTarget
         ? "127.0.0.1"
         : process.env.VITE_SERVER_HOST || "localhost",
       ...(m3AuthPreview || localDemoAuthEnabled ? { port: 15173, strictPort: true } : {}),
@@ -123,6 +129,7 @@ export default defineConfig(({ mode, command }) => {
     },
     // Keep the deployment artifact directory compatible with the CRA hosting setup.
     build: { outDir: "build" },
+    cacheDir: process.env.AL_LMS_VITE_CACHE_DIR || "node_modules/.vite",
     test: {
       environment: "jsdom",
       globals: true,

@@ -7,7 +7,7 @@ import {
   CheckCircleOutline, LockOutlined, RefreshRounded, VerifiedUserOutlined,
 } from "@mui/icons-material";
 import {
-  approveReviewRequest, listReviewRequests, revokePublication,
+  approveReviewRequest, listReviewRequests, rejectReviewRequest, revokePublication,
 } from "./m6ReviewApi";
 
 const PAGE_SIZE = 20;
@@ -25,6 +25,7 @@ export default function M6ReviewLocalPage() {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState(null);
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const [confirmReject, setConfirmReject] = useState(false);
   const [revokeCourseId, setRevokeCourseId] = useState("");
   const [revokeVersion, setRevokeVersion] = useState("");
   const [confirmRevoke, setConfirmRevoke] = useState(false);
@@ -62,6 +63,7 @@ export default function M6ReviewLocalPage() {
     setItems([]);
     setSelected(null);
     setConfirmApprove(false);
+    setConfirmReject(false);
     setConfirmRevoke(false);
     setRevokeCourseId("");
     setRevokeVersion("");
@@ -106,6 +108,27 @@ export default function M6ReviewLocalPage() {
     } finally { setBusy(false); }
   }
 
+  async function reject() {
+    if (!selected || !confirmReject || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await rejectReviewRequest({
+        token, requestId: selected.id, expectedVersion: selected.course_version,
+      });
+      setConfirmReject(false);
+      setSelected(null);
+      setOffset(0);
+      reload();
+      setNotice("درخواست انتشار در محیط آزمایشی رد شد؛ دوره همچنان پیش‌نویس می‌ماند.");
+    } catch (cause) {
+      setError(cause.message || "رد درخواست آزمایشی ناموفق بود.");
+      if (cause.status === 409) reload();
+      if (cause.status === 403) disconnect();
+    } finally { setBusy(false); }
+  }
+
   async function revoke() {
     if (!confirmRevoke || busy) return;
     const version = /^\d+$/.test(revokeVersion) ? Number(revokeVersion) : 0;
@@ -139,7 +162,7 @@ export default function M6ReviewLocalPage() {
           background: "linear-gradient(115deg, #29275e, #5544ac)", color: "white",
         }}>
           <Stack spacing={1}>
-            <Chip label="فقط توسعه محلی • PostgreSQL موقت • داده ساختگی"
+            <Chip label="فقط پایلوت محلی • SQLite حافظه‌ای • داده ساختگی"
               sx={{ bgcolor: "rgba(255,255,255,.18)", color: "white", alignSelf: "flex-start" }} />
             <Typography variant="h4" component="h1" fontWeight={800}>بررسی انتشار دوره‌ها</Typography>
             <Typography sx={{ opacity: .9, lineHeight: 1.9 }}>
@@ -158,7 +181,7 @@ export default function M6ReviewLocalPage() {
                 <Typography variant="h6" component="h2" fontWeight={800}>اتصال بررسی محلی</Typography>
               </Stack>
               <Alert severity="info">
-                توکن جداگانهٔ X-AL-LMS-Local-Reviewer-Token را از ترمینال backend بگیرید.
+                توکن موقت نقش reviewer را از ترمینال backend بگیرید.
                 آن را ذخیره نکنید یا با توکن مدیریت اشتباه نگیرید.
               </Alert>
               <Box component="form" onSubmit={connect} autoComplete="off">
@@ -209,7 +232,7 @@ export default function M6ReviewLocalPage() {
                         </Typography>
                         <Button size="small" variant="outlined" disabled={busy}
                           onClick={() => {
-                            setSelected(item); setConfirmApprove(false);
+                            setSelected(item); setConfirmApprove(false); setConfirmReject(false);
                             setNotice(""); setError("");
                           }}>
                           انتخاب درخواست
@@ -232,7 +255,7 @@ export default function M6ReviewLocalPage() {
                   <Stack spacing={2}>
                     <Stack direction="row" gap={1} alignItems="center">
                       <VerifiedUserOutlined color="primary" />
-                      <Typography component="h2" variant="h6" fontWeight={800}>تأیید درخواست</Typography>
+                      <Typography component="h2" variant="h6" fontWeight={800}>تصمیم دربارهٔ درخواست</Typography>
                     </Stack>
                     {!selected ? <Alert severity="info">یک درخواست را از فهرست انتخاب کنید.</Alert> : (
                       <>
@@ -245,10 +268,21 @@ export default function M6ReviewLocalPage() {
                               startIcon={<CheckCircleOutline />}>تأیید انتشار آزمایشی</Button>
                             <Button onClick={() => setConfirmApprove(false)} disabled={busy}>انصراف</Button>
                           </Stack>
+                        ) : confirmReject ? (
+                          <Stack spacing={1}>
+                            <Alert severity="warning">درخواست رد می‌شود و این نسخهٔ ارسال‌شده منتشر نخواهد شد.</Alert>
+                            <Button color="error" variant="contained" disabled={busy} onClick={reject}>تأیید رد درخواست</Button>
+                            <Button disabled={busy} onClick={() => setConfirmReject(false)}>انصراف</Button>
+                          </Stack>
                         ) : (
-                          <Button variant="contained" onClick={() => setConfirmApprove(true)} disabled={busy}>
-                            شروع تأیید درخواست
-                          </Button>
+                          <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
+                            <Button variant="contained" onClick={() => setConfirmApprove(true)} disabled={busy}>
+                              شروع تأیید درخواست
+                            </Button>
+                            <Button color="error" variant="outlined" onClick={() => setConfirmReject(true)} disabled={busy}>
+                              رد درخواست انتشار
+                            </Button>
+                          </Stack>
                         )}
                       </>
                     )}

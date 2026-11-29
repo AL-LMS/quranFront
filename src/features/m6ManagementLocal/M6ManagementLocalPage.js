@@ -113,7 +113,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
     setError("");
     setNotice("");
     try {
-      const item = await createManagedCourse({ token, title: createTitle.trim() });
+      const item = await createManagedCourse({ token, title: createTitle });
       setCreateTitle("");
       setSelected(item);
       setEditTitle(item.title);
@@ -140,7 +140,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
         token,
         courseId: selected.id,
         expectedVersion: selected.version,
-        title: editTitle.trim(),
+        title: editTitle,
       });
       setSelected(item);
       setEditTitle(item.title);
@@ -210,7 +210,7 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
           color: "white",
         }}>
           <Stack spacing={1.3}>
-            <Chip label="توسعهٔ محلی • PostgreSQL موقت • دادهٔ ساختگی"
+            <Chip label="پایلوت محلی • SQLite حافظه‌ای • دادهٔ ساختگی"
               sx={{ bgcolor: "rgba(255,255,255,.17)", color: "white", alignSelf: "flex-start" }} />
             <Typography variant="h4" component="h1" fontWeight={800}>
               مدیریت دوره‌های قرآن

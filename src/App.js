@@ -79,6 +79,7 @@ import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPre
 import { catalogPreviewEnabled } from "./features/catalogPreview/catalogPreviewRoutes";
 import { m5UuidCatalogEnabled } from "./features/uuidCatalogLocal/uuidCatalogGate";
 import { m6ManagementPreviewEnabled } from "./features/m6ManagementLocal/m6ManagementGate";
+import { pilotAccessPreviewEnabledForBuild } from "./features/pilotAccess/pilotAccessGate";
 import { v2AuthPreviewEnabled } from "./features/authV2/v2AuthGate";
 import EnrollmentPreviewPage from "./features/enrollmentPreview/EnrollmentPreviewPage";
 import { enrollmentPreviewEnabledForBuild } from "./features/enrollmentPreview/enrollmentPreviewGate";
@@ -135,6 +136,9 @@ const M6ReviewLocalPreview =
   }) && import.meta.env.VITE_ENABLE_M6_REVIEW_PREVIEW === "true"
     ? lazy(() => import("./features/m6ReviewLocal/M6ReviewLocalPage"))
     : null;
+const PilotAccessPreview = pilotAccessPreviewEnabledForBuild()
+  ? lazy(() => import("./features/pilotAccess/PilotAccessPage"))
+  : null;
 
 const cacheRtl = createCache({
   key: "muirtl",
@@ -165,7 +169,7 @@ function App() {
   return (
     <CacheProvider value={cacheRtl}>
       {!localDemoAuthRouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
-        !m6LocalReviewRouteActive && <Navbar />}
+        !m6LocalReviewRouteActive && !(PilotAccessPreview && location.pathname.startsWith("/__pilot/access")) && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         {showCatalogPreview && (
@@ -184,6 +188,12 @@ function App() {
               path="/__preview/m5-uuid/:courseId"
               element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><M5UuidLocalPreview /></Suspense>}
             />
+          </>
+        )}
+        {PilotAccessPreview && (
+          <>
+            <Route path="/__pilot/access/:courseId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview /></Suspense>} />
+            <Route path="/__pilot/access/admin" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview admin /></Suspense>} />
           </>
         )}
         {M6ManagementLocalPreview && (

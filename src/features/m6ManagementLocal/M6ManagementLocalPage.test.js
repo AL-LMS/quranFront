@@ -32,7 +32,7 @@ describe("M6 Persian RTL local management", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<M6ManagementLocalPage />);
     expect(screen.getByRole("heading", { name: "مدیریت دوره‌های قرآن" })).toBeTruthy();
-    expect(screen.getByText(/توسعهٔ محلی.*PostgreSQL/)).toBeTruthy();
+    expect(screen.getByText(/پایلوت محلی.*SQLite/)).toBeTruthy();
     const tokenInput = screen.getByLabelText("توکن مدیریت محلی");
     expect(tokenInput.type).toBe("password");
     expect(screen.queryByText("ساخت پیش‌نویس")).toBeNull();

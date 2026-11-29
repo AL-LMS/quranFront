@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import { AutoStoriesOutlined, ArrowBackRounded, RefreshRounded } from "@mui/icons-material";
 import { getLocalUuidCourse, listLocalUuidCourses, validCourseId } from "./uuidCatalogApi";
+import { pilotAccessPreviewEnabledForBuild } from "../pilotAccess/pilotAccessGate";
 
 const BASE = "/__preview/m5-uuid";
 const PAGE_SIZE = 6;
@@ -115,6 +116,11 @@ export default function UuidCatalogLocalPage() {
                   <Alert severity="info">
                     این یک دورهٔ ساختگی است و هیچ دسترسی واقعی به محتوای آموزشی ندارد.
                   </Alert>
+                  {pilotAccessPreviewEnabledForBuild() && (
+                    <Button component={RouterLink} variant="contained" to={`/__pilot/access/${result.item.id}`}>
+                      درخواست دسترسی آزمایشی
+                    </Button>
+                  )}
                 </Stack>
               </Card>
             )

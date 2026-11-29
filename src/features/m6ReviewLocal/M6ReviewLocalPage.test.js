@@ -104,4 +104,33 @@ describe("M6 local reviewer RTL preview", () => {
     expect(screen.getByLabelText("توکن بررسی محلی").value).toBe("");
     expect(screen.queryByText("private reviewer secret")).toBeNull();
   });
+
+  it("requires a separate confirmation before terminal rejection", async () => {
+    let hasRejected = false;
+    const fetcher = vi.fn(async (url, options) => {
+      if (options.method === "GET") {
+        return reply({ items: hasRejected ? [] : [REQUEST], limit: 20, offset: 0 });
+      }
+      if (url.endsWith("/reject")) {
+        hasRejected = true;
+        return reply({ ...REQUEST, status: "rejected" });
+      }
+      throw new Error("Unexpected reviewer operation");
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<M6ReviewLocalPage />);
+    connect();
+    expect(await screen.findByText(REQUEST.title)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "انتخاب درخواست" }));
+    fireEvent.click(screen.getByRole("button", { name: "رد درخواست انتشار" }));
+    expect(screen.getByText(/این نسخهٔ ارسال‌شده منتشر نخواهد شد/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "تأیید رد درخواست" }));
+    expect(await screen.findByText(/درخواست انتشار در محیط آزمایشی رد شد/)).toBeTruthy();
+    const rejectedCall = fetcher.mock.calls.find(([url, call]) =>
+      call.method === "POST" && url.endsWith("/reject")
+    );
+    expect(rejectedCall[0]).toBe("/__demo/m6-review/requests/" + REQUEST_ID + "/reject");
+    expect(JSON.parse(rejectedCall[1].body)).toEqual({ expected_version: 1 });
+    expect(rejectedCall[1].headers["X-AL-LMS-Local-Reviewer-Token"]).toBe(TOKEN);
+  });
 });

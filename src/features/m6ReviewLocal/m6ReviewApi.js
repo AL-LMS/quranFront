@@ -21,7 +21,7 @@ export function readReviewRequest(raw) {
     !Number.isSafeInteger(raw.course_version) || raw.course_version < 1 ||
     typeof raw.title !== "string" || raw.title.trim() !== raw.title ||
     raw.title.length < 1 || raw.title.length > 160 ||
-    !["submitted", "approved"].includes(raw.status)) {
+    !["submitted", "approved", "rejected"].includes(raw.status)) {
     throw new ManagementError("اطلاعات درخواست بررسی معتبر نیست.");
   }
   return Object.freeze({
@@ -125,6 +125,15 @@ export async function approveReviewRequest({ token, requestId, expectedVersion }
   checkId(requestId);
   checkVersion(expectedVersion);
   return readManagedCourse(await send("/requests/" + requestId + "/approve", {
+    token, role: "reviewer", method: "POST",
+    payload: { expected_version: expectedVersion },
+  }));
+}
+
+export async function rejectReviewRequest({ token, requestId, expectedVersion }) {
+  checkId(requestId);
+  checkVersion(expectedVersion);
+  return readReviewRequest(await send("/requests/" + requestId + "/reject", {
     token, role: "reviewer", method: "POST",
     payload: { expected_version: expectedVersion },
   }));
