@@ -70,6 +70,11 @@ describe("M6 Persian RTL local management", () => {
     fireEvent.click(screen.getByRole("button", { name: "ساخت پیش‌نویس" }));
     expect(await screen.findByText(/دورهٔ جدید به‌صورت پیش‌نویس ساخته شد/)).toBeTruthy();
     await screen.findByRole("button", { name: "مدیریت " + FIRST.title });
+    expect(screen.getByRole("heading", { name: "دورهٔ انتخاب‌شده: " + FIRST.title })).toBeTruthy();
+    expect(await screen.findByTestId("course-status-" + ID))
+      .toHaveClass("MuiChip-colorWarning");
+    expect(screen.getByTestId("selected-course-status"))
+      .toHaveClass("MuiChip-colorWarning");
     expect(screen.getByRole("textbox", { name: /عنوان ویرایش/ }).value).toBe(FIRST.title);
 
     fireEvent.change(screen.getByRole("textbox", { name: /عنوان ویرایش/ }), {
@@ -88,6 +93,12 @@ describe("M6 Persian RTL local management", () => {
     await waitFor(() => {
       expect(screen.getAllByText(/v3/).length).toBeGreaterThan(0);
     });
+    await waitFor(() => {
+      expect(screen.getByTestId("course-status-" + ID))
+        .toHaveClass("MuiChip-colorDefault");
+    });
+    expect(screen.getByTestId("selected-course-status"))
+      .toHaveClass("MuiChip-colorDefault");
     expect(screen.queryByRole("button", { name: "ذخیرهٔ ویرایش" }).disabled).toBe(true);
 
     expect(screen.getByRole("heading", { name: "مدیریت دوره‌های قرآن" })).toBeTruthy();
@@ -119,6 +130,21 @@ describe("M6 Persian RTL local management", () => {
     fireEvent.click(screen.getByRole("button", { name: "قطع اتصال و پاک‌کردن توکن" }));
     expect(screen.getByLabelText("توکن مدیریت محلی").value).toBe("");
     expect(screen.queryByRole("button", { name: "ساخت پیش‌نویس" })).toBeNull();
+  });
+
+  it("distinguishes published courses and names the selected course", async () => {
+    const published = { ...FIRST, title: "دورهٔ منتشرشده", status: "published" };
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ items: [published], limit: 20, offset: 0 })));
+    render(<M6ManagementLocalPage />);
+    connect();
+
+    fireEvent.click(await screen.findByRole("button", { name: "مدیریت " + published.title }));
+    expect(screen.getByTestId("course-status-" + ID))
+      .toHaveClass("MuiChip-colorSuccess");
+    expect(screen.getByTestId("selected-course-status"))
+      .toHaveClass("MuiChip-colorSuccess");
+    expect(screen.getByRole("heading", { name: "دورهٔ انتخاب‌شده: " + published.title })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /عنوان ویرایش/ }).value).toBe(published.title);
   });
 
   it("handles rejected token without displaying backend secrets", async () => {

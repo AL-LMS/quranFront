@@ -20,6 +20,12 @@ const LABELS = {
   archived: "بایگانی‌شده",
 };
 
+const STATUS_COLORS = {
+  draft: "warning",
+  published: "success",
+  archived: "default",
+};
+
 export default function M6ManagementLocalPage({ enableLocalReview = false }) {
   // Process/component memory only. Never put tokens in URLs, browser storage,
   // logs, error text, HTTP cookies or backend config.
@@ -311,7 +317,9 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
                         <Stack spacing={1}>
                           <Stack direction="row" justifyContent="space-between" gap={1} alignItems="start">
                             <Typography fontWeight={700} lineHeight={1.8}>{course.title}</Typography>
-                            <Chip size="small" label={LABELS[course.status]} />
+                            <Chip size="small" color={STATUS_COLORS[course.status] || "default"}
+                              data-testid={`course-status-${course.id}`}
+                              label={LABELS[course.status] || course.status} />
                           </Stack>
                           <Typography color="text.secondary" fontSize=".78rem" dir="ltr">
                             UUID: {course.id} · v{course.version}
@@ -346,7 +354,13 @@ export default function M6ManagementLocalPage({ enableLocalReview = false }) {
                     <Alert severity="info">برای ویرایش یک دوره را از فهرست انتخاب کنید.</Alert>
                   ) : (
                     <>
-                      <Chip label={LABELS[selected.status]} sx={{ alignSelf: "flex-start" }} />
+                      <Typography component="h3" variant="subtitle1" fontWeight={700}>
+                        دورهٔ انتخاب‌شده: {selected.title}
+                      </Typography>
+                      <Chip color={STATUS_COLORS[selected.status] || "default"}
+                        data-testid="selected-course-status"
+                        label={LABELS[selected.status] || selected.status}
+                        sx={{ alignSelf: "flex-start" }} />
                       <Typography fontSize=".82rem" dir="ltr" color="text.secondary">
                         UUID: {selected.id} · v{selected.version}
                       </Typography>
