@@ -79,6 +79,7 @@ import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPre
 import { catalogPreviewEnabled } from "./features/catalogPreview/catalogPreviewRoutes";
 import { m5UuidCatalogEnabled } from "./features/uuidCatalogLocal/uuidCatalogGate";
 import { m6ManagementPreviewEnabled } from "./features/m6ManagementLocal/m6ManagementGate";
+import { pilotAccessPreviewEnabledForBuild } from "./features/pilotAccess/pilotAccessGate";
 import { v2AuthPreviewEnabled } from "./features/authV2/v2AuthGate";
 import EnrollmentPreviewPage from "./features/enrollmentPreview/EnrollmentPreviewPage";
 import { enrollmentPreviewEnabledForBuild } from "./features/enrollmentPreview/enrollmentPreviewGate";
@@ -87,6 +88,10 @@ import { enrollmentPreviewEnabledForBuild } from "./features/enrollmentPreview/e
 const LocalDemoAuthRoutes =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_LOCAL_DEMO_AUTH === "true"
     ? lazy(() => import("./features/localDemoAuth/LocalDemoAuthRoutes"))
+    : null;
+const Pilot04Routes =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_PILOT04_AUTH === "true"
+    ? lazy(() => import("./features/pilot04Auth/Pilot04Routes"))
     : null;
 // Never replace the legacy /login routes implicitly. No production V2 auth chunk.
 const V2AuthPreviewRoutes = v2AuthPreviewEnabled({
@@ -135,6 +140,12 @@ const M6ReviewLocalPreview =
   }) && import.meta.env.VITE_ENABLE_M6_REVIEW_PREVIEW === "true"
     ? lazy(() => import("./features/m6ReviewLocal/M6ReviewLocalPage"))
     : null;
+const PilotAccessPreview = pilotAccessPreviewEnabledForBuild()
+  ? lazy(() => import("./features/pilotAccess/PilotAccessPage"))
+  : null;
+const PilotLearningPreview = pilotAccessPreviewEnabledForBuild()
+  ? lazy(() => import("./features/pilotAccess/PilotLearningPage"))
+  : null;
 
 const cacheRtl = createCache({
   key: "muirtl",
@@ -150,6 +161,7 @@ function App() {
   const showEnrollmentPreview = enrollmentPreviewEnabledForBuild();
   const localDemoAuthRouteActive =
     Boolean(LocalDemoAuthRoutes) && location.pathname.startsWith("/local-demo");
+  const pilot04RouteActive = import.meta.env.DEV && Boolean(Pilot04Routes) && location.pathname.startsWith("/__pilot04");
   // The opt-in V2 preview owns its navigation. Never mount the legacy Navbar
   // here: it issues legacy /back_request calls and links outside the preview.
   const v2AuthPreviewRouteActive =
@@ -164,9 +176,10 @@ function App() {
     location.pathname === "/__preview/m6-review";
   return (
     <CacheProvider value={cacheRtl}>
-      {!localDemoAuthRouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
-        !m6LocalReviewRouteActive && <Navbar />}
+      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
+        !m6LocalReviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
+        {Pilot04Routes && <Route path="/__pilot04/*" element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Pilot04Routes /></Suspense>} />}
         <Route path="/" element={<HomePage />} />
         {showCatalogPreview && (
           <>
@@ -184,6 +197,14 @@ function App() {
               path="/__preview/m5-uuid/:courseId"
               element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><M5UuidLocalPreview /></Suspense>}
             />
+          </>
+        )}
+        {PilotAccessPreview && (
+          <>
+            <Route path="/__pilot/access/:courseId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview /></Suspense>} />
+            <Route path="/__pilot/access/admin" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotAccessPreview admin /></Suspense>} />
+            <Route path="/__pilot/learn/:courseId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotLearningPreview /></Suspense>} />
+            <Route path="/__pilot/learn/:courseId/lessons/:lessonId" element={<Suspense fallback={<div role="status">در حال بارگذاری…</div>}><PilotLearningPreview /></Suspense>} />
           </>
         )}
         {M6ManagementLocalPreview && (

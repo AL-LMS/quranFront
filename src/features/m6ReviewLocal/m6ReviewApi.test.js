@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   approveReviewRequest, listReviewRequests, readReviewPage, readReviewRequest,
-  revokePublication, submitPublicationRequest,
+  rejectReviewRequest, revokePublication, submitPublicationRequest,
 } from "./m6ReviewApi";
 import {
   M6_REVIEW_PREFIX, m6ManagementTarget, rewriteM6ReviewPath,
@@ -70,6 +70,7 @@ describe("M6 local independent review API", () => {
       .mockResolvedValueOnce(reply(REQUEST, 201))
       .mockResolvedValueOnce(reply({ items: [REQUEST], limit: 20, offset: 0 }))
       .mockResolvedValueOnce(reply(PUBLISHED))
+      .mockResolvedValueOnce(reply({ ...REQUEST, status: "rejected" }))
       .mockResolvedValueOnce(reply({ ...PUBLISHED, status: "draft", version: 3 }));
     vi.stubGlobal("fetch", fetcher);
 
@@ -80,6 +81,9 @@ describe("M6 local independent review API", () => {
     expect(await approveReviewRequest({
       token: REVIEWER, requestId: REQUEST_ID, expectedVersion: 1,
     })).toEqual(PUBLISHED);
+    expect((await rejectReviewRequest({
+      token: REVIEWER, requestId: REQUEST_ID, expectedVersion: 1,
+    })).status).toBe("rejected");
     expect((await revokePublication({
       token: REVIEWER, courseId: COURSE_ID, expectedVersion: 2,
     })).version).toBe(3);
@@ -88,10 +92,12 @@ describe("M6 local independent review API", () => {
     expect(calls[0][0]).toBe("/__demo/m6-review/courses/" + COURSE_ID + "/requests");
     expect(calls[1][0]).toBe("/__demo/m6-review/requests?limit=20&offset=0");
     expect(calls[2][0]).toBe("/__demo/m6-review/requests/" + REQUEST_ID + "/approve");
-    expect(calls[3][0]).toBe("/__demo/m6-review/courses/" + COURSE_ID + "/revoke");
+    expect(calls[3][0]).toBe("/__demo/m6-review/requests/" + REQUEST_ID + "/reject");
+    expect(calls[4][0]).toBe("/__demo/m6-review/courses/" + COURSE_ID + "/revoke");
     expect(JSON.parse(calls[0][1].body)).toEqual({ expected_version: 1 });
     expect(JSON.parse(calls[2][1].body)).toEqual({ expected_version: 1 });
-    expect(JSON.parse(calls[3][1].body)).toEqual({ expected_version: 2 });
+    expect(JSON.parse(calls[3][1].body)).toEqual({ expected_version: 1 });
+    expect(JSON.parse(calls[4][1].body)).toEqual({ expected_version: 2 });
 
     expect(calls[0][1].headers["X-AL-LMS-Local-Admin-Token"]).toBe(MANAGER);
     expect(calls[0][1].headers["X-AL-LMS-Local-Reviewer-Token"]).toBeUndefined();

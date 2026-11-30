@@ -1,5 +1,6 @@
 /** M6 synthetic-only course-management client. No stored tokens or real account auth. */
 import { validCourseId } from "../uuidCatalogLocal/uuidCatalogApi";
+import { isPilot04CookieSession, localPilotFetch } from "../pilot04Auth/pilot04Session";
 
 const ROOT = "/__demo/m6-management/courses";
 const ITEM_FIELDS = ["id", "title", "status", "version"];
@@ -52,6 +53,7 @@ export function readManagedCoursePage(raw, { limit, offset }) {
 }
 
 function assertToken(token) {
+  if (isPilot04CookieSession(token)) return;
   if (
     typeof token !== "string" ||
     token.length < 24 || token.length > 200 ||
@@ -91,20 +93,18 @@ async function request(path, { token, method = "GET", payload, signal } = {}) {
   assertToken(token);
   const headers = {
     Accept: "application/json",
-    [TOKEN_HEADER]: token,
     ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
   };
   let response;
   try {
-    response = await fetch(path, {
+    response = await localPilotFetch(token, path, {
       method,
       headers,
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
-      credentials: "omit",
       cache: "no-store",
       redirect: "error",
       signal,
-    });
+    }, TOKEN_HEADER);
   } catch (error) {
     if (error?.name === "AbortError") throw error;
     throw new ManagementError("اتصال به سرویس آزمایشی محلی برقرار نشد.");
