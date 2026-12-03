@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   syntheticInitialAdministrator,
   syntheticInstitution,
@@ -52,9 +52,21 @@ export default function RealMvpAdminPreview({
   const [rows, setRows] = useState(memberships);
   const [selectedId, setSelectedId] = useState(null);
   const [notice, setNotice] = useState("");
+  const [retryCompletedFor, setRetryCompletedFor] = useState(null);
   const selectedMember = rows.find((row) => row.id === selectedId);
-  const statePanel = viewState !== "ready" || rows.length === 0;
-  const effectiveState = viewState === "ready" && rows.length === 0 ? "empty" : viewState;
+
+  useEffect(() => {
+    setRetryCompletedFor((current) => (current === viewState ? current : null));
+  }, [viewState]);
+
+  const displayedViewState = retryCompletedFor === viewState ? "ready" : viewState;
+  const statePanel = displayedViewState !== "ready" || rows.length === 0;
+  const effectiveState = displayedViewState === "ready" && rows.length === 0 ? "empty" : displayedViewState;
+
+  function retryPreview() {
+    setRetryCompletedFor(viewState);
+    onRetry();
+  }
 
   function applyMockAction(member) {
     const nextStatus = member.status === "فعال" ? "معلق" : "فعال";
@@ -77,7 +89,7 @@ export default function RealMvpAdminPreview({
           <span className="real-mvp-admin__demo-pill">بدون اتصال به API</span>
         </header>
 
-        <StatePanel state={effectiveState} onRetry={onRetry} />
+        <StatePanel state={effectiveState} onRetry={retryPreview} />
         {!statePanel && (
           <>
             <section className="real-mvp-admin__overview" aria-label="نمای کلی مؤسسه">

@@ -33,7 +33,7 @@ describe("isolated synthetic institution administration preview", () => {
     rerender(<RealMvpAdminPreview viewState="error" onRetry={onRetry} />);
     fireEvent.click(screen.getByRole("button", { name: "تلاش دوبارهٔ نمایشی" }));
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(screen.queryByText("مدیر آغازین نمونه")).toBeNull();
+    expect(screen.getByText("مدیر آغازین نمونه")).toBeTruthy();
 
     rerender(<RealMvpAdminPreview viewState="denied" />);
     expect(screen.getByRole("alert")).toHaveTextContent("دسترسی به پیش‌نمایش مدیریت");

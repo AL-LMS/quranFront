@@ -22,7 +22,7 @@
 .real-mvp-admin__icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: #edf2ff; color: #465eac; font-size: 1.35rem; }
 .real-mvp-admin__details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.2rem; margin: 0; }
 .real-mvp-admin__details div { min-width: 0; }
-.real-mvp-admin__details dt { margin-bottom: .2rem; color: #748098; font-size: .78rem; }
+.real-mvp-admin__details dt { margin-bottom: .2rem; color: #626e86; font-size: .78rem; }
 .real-mvp-admin__details dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
 .real-mvp-admin__admin-name { margin-bottom: .4rem; font-size: 1.05rem; font-weight: 700; }
 .real-mvp-admin__muted { margin-bottom: .8rem; font-size: .82rem; overflow-wrap: anywhere; }
@@ -46,7 +46,7 @@
 .real-mvp-admin button:focus-visible { outline: 3px solid #7595e8; outline-offset: 2px; }
 .real-mvp-admin__selected, .real-mvp-admin__notice { margin-top: .9rem; border-radius: 10px; padding: .75rem .9rem; background: #f0f5ff; color: #334e8a; font-size: .84rem; }
 .real-mvp-admin__notice { background: #e9f7f2; color: #17684f; }
-.real-mvp-admin__footer { padding: 1rem .25rem 0; color: #6d7890; font-size: .78rem; text-align: center; }
+.real-mvp-admin__footer { padding: 1rem .25rem 0; color: #626e86; font-size: .78rem; text-align: center; }
 .real-mvp-admin__state { margin: 1rem 0; border: 1px solid #e1e7f0; border-radius: 14px; padding: 1.25rem; background: #fff; color: #4c5a73; }
 .real-mvp-admin__state--error, .real-mvp-admin__state--denied { border-color: #f0caca; background: #fff5f5; color: #923d3d; }
 
@@ -66,6 +66,6 @@
   .real-mvp-admin thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
   .real-mvp-admin tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem .8rem; margin-bottom: .75rem; border: 1px solid #edf0f5; border-radius: 12px; padding: .8rem; }
   .real-mvp-admin tbody td { display: flex; flex-direction: column; gap: .2rem; padding: .1rem; border: 0; overflow-wrap: anywhere; }
-  .real-mvp-admin tbody td::before { content: attr(data-label); color: #77829a; font-size: .7rem; }
+  .real-mvp-admin tbody td::before { content: attr(data-label); color: #626e86; font-size: .7rem; }
   .real-mvp-admin tbody td:last-child { grid-column: 1 / -1; }
 }
