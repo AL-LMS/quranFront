@@ -83,6 +83,11 @@ import { pilotAccessPreviewEnabledForBuild } from "./features/pilotAccess/pilotA
 import { v2AuthPreviewEnabled } from "./features/authV2/v2AuthGate";
 import EnrollmentPreviewPage from "./features/enrollmentPreview/EnrollmentPreviewPage";
 import { enrollmentPreviewEnabledForBuild } from "./features/enrollmentPreview/enrollmentPreviewGate";
+import {
+  realMvpAdminPreviewEnabled,
+  isRealMvpAdminPreviewPath,
+  getRealMvpAdminPreviewState,
+} from "./features/real-mvp-admin/realMvpAdminPreviewGate";
 
 // Vite replaces DEV at build time, allowing Rollup to remove this demo-only chunk.
 const LocalDemoAuthRoutes =
@@ -146,6 +151,12 @@ const PilotAccessPreview = pilotAccessPreviewEnabledForBuild()
 const PilotLearningPreview = pilotAccessPreviewEnabledForBuild()
   ? lazy(() => import("./features/pilotAccess/PilotLearningPage"))
   : null;
+const RealMvpAdminPreview = realMvpAdminPreviewEnabled({
+  dev: import.meta.env.DEV,
+  flag: import.meta.env.VITE_ENABLE_REAL_MVP_ADMIN_PREVIEW,
+})
+  ? lazy(() => import("./features/real-mvp-admin/RealMvpAdminPreview"))
+  : null;
 
 const cacheRtl = createCache({
   key: "muirtl",
@@ -174,11 +185,25 @@ function App() {
   const m6LocalReviewRouteActive =
     Boolean(M6ReviewLocalPreview) &&
     location.pathname === "/__preview/m6-review";
+  const realMvpAdminPreviewRouteActive = isRealMvpAdminPreviewPath({
+    routeEnabled: Boolean(RealMvpAdminPreview),
+    pathname: location.pathname,
+  });
   return (
     <CacheProvider value={cacheRtl}>
       {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
-        !m6LocalReviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
+        !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
+        {RealMvpAdminPreview && (
+          <Route
+            path="/__preview/real-mvp-admin"
+            element={
+              <Suspense fallback={<div role="status">در حال بارگذاری مدیریت مؤسسه…</div>}>
+                <RealMvpAdminPreview viewState={getRealMvpAdminPreviewState(location.search)} />
+              </Suspense>
+            }
+          />
+        )}
         {Pilot04Routes && <Route path="/__pilot04/*" element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Pilot04Routes /></Suspense>} />}
         <Route path="/" element={<HomePage />} />
         {showCatalogPreview && (
