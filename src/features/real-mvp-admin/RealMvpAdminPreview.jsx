@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   syntheticInitialAdministrator,
   syntheticInstitution,
@@ -6,6 +6,9 @@ import {
 } from "./fixtures";
 import "./realMvpAdminPreview.css";
 
+const PAGE_SIZE = 5;
+const ROLES = ["مدرس", "هنرجو"];
+const STATUSES = ["فعال", "در انتظار بررسی", "معلق"];
 const STATUS_CLASS = {
   فعال: "real-mvp-admin__status--active",
   "در انتظار بررسی": "real-mvp-admin__status--pending",
@@ -13,31 +16,60 @@ const STATUS_CLASS = {
 };
 
 function StatusBadge({ children }) {
+  return <span className={`real-mvp-admin__status ${STATUS_CLASS[children] || ""}`}>{children}</span>;
+}
+
+function MembershipForm({ member, existingRows, onCancel, onSave }) {
+  const [name, setName] = useState(member?.displayName || "");
+  const [accountId, setAccountId] = useState(member?.accountId || "");
+  const [role, setRole] = useState(member?.roleLabel || ROLES[0]);
+  const [error, setError] = useState("");
+
+  function submit(event) {
+    event.preventDefault();
+    const cleanName = name.trim();
+    const cleanId = accountId.trim();
+    if (cleanName.length < 2) { setError("نام نمایشی باید دست‌کم ۲ نویسه باشد."); return; }
+    if (!/^[a-zA-Z0-9-]{3,48}$/.test(cleanId)) { setError("شناسهٔ نمونه باید ۳ تا ۴۸ نویسهٔ لاتین، عدد یا خط تیره باشد."); return; }
+    if (existingRows.some((row) => row.accountId === cleanId && row.id !== member?.id)) { setError("این شناسهٔ نمونه قبلاً استفاده شده است."); return; }
+    onSave({ displayName: cleanName, accountId: cleanId, roleLabel: role });
+  }
+
   return (
-    <span className={`real-mvp-admin__status ${STATUS_CLASS[children] || ""}`}>
-      {children}
-    </span>
+    <div className="real-mvp-admin__dialog-backdrop">
+      <section className="real-mvp-admin__dialog" role="dialog" aria-modal="true" aria-labelledby="membership-form-title">
+        <div className="real-mvp-admin__dialog-heading">
+          <div><p className="real-mvp-admin__eyebrow">فرم ساختگی · ذخیره در حافظهٔ صفحه</p><h2 id="membership-form-title">{member ? "ویرایش عضویت نمونه" : "افزودن عضویت نمونه"}</h2></div>
+          <button type="button" className="real-mvp-admin__icon-button" onClick={onCancel} aria-label="بستن فرم">×</button>
+        </div>
+        <form onSubmit={submit} noValidate>
+          <label>نام نمایشی<input autoFocus value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(error && name.trim().length < 2)} /></label>
+          <label>شناسهٔ حساب نمونه<input dir="ltr" className="real-mvp-admin__ltr-input" value={accountId} onChange={(event) => setAccountId(event.target.value)} aria-invalid={Boolean(error && !/^[a-zA-Z0-9-]{3,48}$/.test(accountId.trim()))} /></label>
+          <label>نقش مؤسسه‌ای<select value={role} onChange={(event) => setRole(event.target.value)}>{ROLES.map((item) => <option key={item}>{item}</option>)}</select></label>
+          {error && <p className="real-mvp-admin__form-error" role="alert">{error}</p>}
+          <div className="real-mvp-admin__dialog-actions"><button className="real-mvp-admin__button real-mvp-admin__button--primary" type="submit">ذخیرهٔ نمایشی</button><button className="real-mvp-admin__button real-mvp-admin__button--quiet" type="button" onClick={onCancel}>انصراف</button></div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function ConfirmStatus({ member, nextStatus, onCancel, onConfirm }) {
+  return (
+    <div className="real-mvp-admin__dialog-backdrop">
+      <section className="real-mvp-admin__dialog" role="alertdialog" aria-modal="true" aria-labelledby="status-confirm-title" aria-describedby="status-confirm-copy">
+        <p className="real-mvp-admin__eyebrow">تغییر وضعیت ساختگی</p><h2 id="status-confirm-title">{nextStatus === "معلق" ? "تعلیق عضویت؟" : "فعال‌سازی عضویت؟"}</h2>
+        <p id="status-confirm-copy">وضعیت نمایشی عضویت «{member.displayName}» به «{nextStatus}» تغییر می‌کند. این تغییر فقط در حافظهٔ همین صفحه است.</p>
+        <div className="real-mvp-admin__dialog-actions"><button className="real-mvp-admin__button real-mvp-admin__button--primary" autoFocus onClick={onConfirm} type="button">تأیید تغییر</button><button className="real-mvp-admin__button real-mvp-admin__button--quiet" onClick={onCancel} type="button">بازگشت</button></div>
+      </section>
+    </div>
   );
 }
 
 function StatePanel({ state, onRetry }) {
-  if (state === "loading") {
-    return <div className="real-mvp-admin__state" role="status" aria-live="polite">در حال بارگذاری اطلاعات نمونه…</div>;
-  }
-  if (state === "empty") {
-    return <div className="real-mvp-admin__state" role="status">هنوز عضوی برای نمایش وجود ندارد.</div>;
-  }
-  if (state === "error") {
-    return (
-      <div className="real-mvp-admin__state real-mvp-admin__state--error" role="alert">
-        دریافت اطلاعات نمونه ناموفق بود.
-        <button className="real-mvp-admin__text-button" type="button" onClick={onRetry}>تلاش دوبارهٔ نمایشی</button>
-      </div>
-    );
-  }
-  if (state === "denied") {
-    return <div className="real-mvp-admin__state real-mvp-admin__state--denied" role="alert">دسترسی به پیش‌نمایش مدیریت برای این نقش نمونه مجاز نیست.</div>;
-  }
+  if (state === "loading") return <div className="real-mvp-admin__skeleton" role="status" aria-label="در حال بارگذاری اطلاعات نمونه"><span /><span /><span /><span /><span /><span /></div>;
+  if (state === "error") return <div className="real-mvp-admin__state real-mvp-admin__state--error" role="alert"><div><strong>دریافت فهرست عضویت‌ها انجام نشد</strong><p>اطلاعات مؤسسه در دسترس است؛ برای فهرست ساختگی دوباره تلاش کنید.</p></div><button className="real-mvp-admin__button real-mvp-admin__button--primary" type="button" onClick={onRetry}>تلاش دوبارهٔ نمایشی</button></div>;
+  if (state === "denied") return <div className="real-mvp-admin__denied" role="alert"><span aria-hidden="true">⌑</span><h2>این نمای نمونه در دسترس نیست</h2><p>نقش انتخاب‌شده اجازهٔ مشاهدهٔ پیش‌نمایش مدیریت را ندارد.</p><p>این پیام فقط بخشی از داده‌های ساختگی این نمایش است.</p></div>;
   return null;
 }
 
@@ -53,127 +85,107 @@ export default function RealMvpAdminPreview({
   const [selectedId, setSelectedId] = useState(null);
   const [notice, setNotice] = useState("");
   const [retryCompletedFor, setRetryCompletedFor] = useState(null);
+  const [view, setView] = useState("overview");
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [formMember, setFormMember] = useState(undefined);
+  const [pendingStatus, setPendingStatus] = useState(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const selectedMember = rows.find((row) => row.id === selectedId);
 
-  useEffect(() => {
-    setRetryCompletedFor((current) => (current === viewState ? current : null));
-  }, [viewState]);
+  useEffect(() => setRetryCompletedFor((current) => (current === viewState ? current : null)), [viewState]);
+  useEffect(() => { setPage(1); }, [search, roleFilter, statusFilter]);
 
   const displayedViewState = retryCompletedFor === viewState ? "ready" : viewState;
-  const statePanel = displayedViewState !== "ready" || rows.length === 0;
-  const effectiveState = displayedViewState === "ready" && rows.length === 0 ? "empty" : displayedViewState;
+  const dataRows = displayedViewState === "empty" ? [] : rows;
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return dataRows.filter((member) => {
+      const matchesText = !query || `${member.displayName} ${member.accountId}`.toLocaleLowerCase().includes(query);
+      return matchesText && (roleFilter === "all" || member.roleLabel === roleFilter) && (statusFilter === "all" || member.status === statusFilter);
+    });
+  }, [dataRows, search, roleFilter, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const pageRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const activeCount = dataRows.filter((row) => row.status === "فعال").length;
+  const pendingCount = dataRows.filter((row) => row.status === "در انتظار بررسی").length;
+  const suspendedCount = dataRows.filter((row) => row.status === "معلق").length;
 
-  function retryPreview() {
-    setRetryCompletedFor(viewState);
-    onRetry();
+  function retryPreview() { setRetryCompletedFor(viewState); onRetry(); }
+  function saveMember(values) {
+    if (formMember) {
+      setRows((current) => current.map((item) => item.id === formMember.id ? { ...item, ...values } : item));
+      setNotice(`اطلاعات «${values.displayName}» به‌صورت نمایشی و موقت ویرایش شد.`);
+    } else {
+      const id = `demo-membership-new-${Date.now()}`;
+      setRows((current) => [{ ...values, id, status: "فعال" }, ...current]);
+      setNotice(`عضویت نمونهٔ «${values.displayName}» فقط در حافظهٔ این صفحه افزوده شد.`);
+    }
+    setFormMember(undefined);
   }
-
-  function applyMockAction(member) {
-    const nextStatus = member.status === "فعال" ? "معلق" : "فعال";
-    setRows((currentRows) => currentRows.map((row) => (
-      row.id === member.id ? { ...row, status: nextStatus } : row
-    )));
+  function confirmStatus() {
+    const { member, nextStatus } = pendingStatus;
+    setRows((current) => current.map((item) => item.id === member.id ? { ...item, status: nextStatus } : item));
     setNotice(`وضعیت نمایشی «${member.displayName}» به «${nextStatus}» تغییر کرد؛ داده‌ای ذخیره نشد.`);
     onMembershipAction({ membershipId: member.id, status: nextStatus, synthetic: true });
+    setPendingStatus(null);
   }
+  function changeView(nextView) { setView(nextView); setMobileNavOpen(false); }
 
   return (
     <main className="real-mvp-admin" dir="rtl" aria-labelledby="real-mvp-admin-title">
-      <div className="real-mvp-admin__shell">
-        <header className="real-mvp-admin__header">
-          <div>
-            <p className="real-mvp-admin__eyebrow">پیش‌نمایش محلی · فقط دادهٔ ساختگی</p>
-            <h1 id="real-mvp-admin-title">مدیریت مؤسسه</h1>
-            <p className="real-mvp-admin__intro">نمای کلی حساب‌ها و عضویت‌ها در یک محیط نمایشی مستقل.</p>
-          </div>
-          <span className="real-mvp-admin__demo-pill">بدون اتصال به API</span>
-        </header>
+      {displayedViewState === "denied" ? <div className="real-mvp-admin__denied-wrap"><StatePanel state="denied" /></div> : (
+        <div className="real-mvp-admin__app-shell">
+          <aside className={`real-mvp-admin__sidebar ${mobileNavOpen ? "is-open" : ""}`} aria-label="ناوبری پیش‌نمایش">
+            <a className="real-mvp-admin__brand" href="#overview" onClick={(event) => { event.preventDefault(); changeView("overview"); }}><span className="real-mvp-admin__brand-mark">ن</span><span><strong>نور</strong><small>پنل مؤسسه</small></span></a>
+            <div className="real-mvp-admin__sidebar-label">فضای نمونه</div>
+            <nav aria-label="بخش‌های مدیریت">
+              <button type="button" className={`real-mvp-admin__nav-item ${view === "overview" ? "is-active" : ""}`} aria-current={view === "overview" ? "page" : undefined} onClick={() => changeView("overview")}><span aria-hidden="true">◫</span> نمای کلی</button>
+              <button type="button" className={`real-mvp-admin__nav-item ${view === "members" ? "is-active" : ""}`} aria-current={view === "members" ? "page" : undefined} onClick={() => changeView("members")}><span aria-hidden="true">◎</span> عضویت‌ها <span className="real-mvp-admin__nav-count">{rows.length}</span></button>
+            </nav>
+            <div className="real-mvp-admin__sidebar-bottom"><span className="real-mvp-admin__sidebar-dot" /> محیط آزمایشی محلی <small>فقط دادهٔ ساختگی</small></div>
+          </aside>
 
-        <StatePanel state={effectiveState} onRetry={retryPreview} />
-        {!statePanel && (
-          <>
-            <section className="real-mvp-admin__overview" aria-label="نمای کلی مؤسسه">
-              <article className="real-mvp-admin__card real-mvp-admin__institution-card">
-                <div className="real-mvp-admin__card-heading">
-                  <span className="real-mvp-admin__icon" aria-hidden="true">⌂</span>
-                  <div>
-                    <p className="real-mvp-admin__eyebrow">مؤسسه</p>
-                    <h2>{institution.name}</h2>
-                  </div>
-                </div>
-                <dl className="real-mvp-admin__details">
-                  <div><dt>شناسهٔ نمایشی</dt><dd>{institution.id}</dd></div>
-                  <div><dt>کد مؤسسه</dt><dd>{institution.code}</dd></div>
-                  <div><dt>محدوده</dt><dd>{institution.region}</dd></div>
-                  <div><dt>وضعیت</dt><dd><StatusBadge>{institution.status}</StatusBadge></dd></div>
-                </dl>
-              </article>
+          <section className="real-mvp-admin__workspace">
+            <header className="real-mvp-admin__topbar"><button className="real-mvp-admin__menu-button" type="button" aria-label={mobileNavOpen ? "بستن ناوبری" : "بازکردن ناوبری"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(!mobileNavOpen)}>☰</button><div className="real-mvp-admin__crumb">مؤسسه‌ها <span>/</span> {view === "overview" ? "نمای کلی" : "عضویت‌ها"}</div><div className="real-mvp-admin__topbar-meta"><span className="real-mvp-admin__live-dot" /> بدون اتصال به API <span className="real-mvp-admin__avatar" aria-label="مدیر آغازین نمونه">م</span></div></header>
+            <div className="real-mvp-admin__content">
+              <div className="real-mvp-admin__page-heading"><div><p className="real-mvp-admin__eyebrow">پیش‌نمایش محلی · فقط دادهٔ ساختگی</p><h1 id="real-mvp-admin-title">{view === "overview" ? "مدیریت مؤسسه" : "حساب‌ها و عضویت‌ها"}</h1><p className="real-mvp-admin__intro">{view === "overview" ? "نمایی روشن از وضعیت مؤسسه و عضویت‌های نمونه." : "جست‌وجو و بررسی عضویت‌ها در محیط نمایشی مستقل."}</p></div>{view === "members" && <button className="real-mvp-admin__button real-mvp-admin__button--primary" type="button" onClick={() => setFormMember(null)}>＋ افزودن عضویت نمونه</button>}</div>
 
-              <article className="real-mvp-admin__card real-mvp-admin__admin-card">
-                <div className="real-mvp-admin__card-heading">
-                  <span className="real-mvp-admin__icon" aria-hidden="true">✦</span>
-                  <div>
-                    <p className="real-mvp-admin__eyebrow">اطلاعات مدیریتی نمونه</p>
-                    <h2>مدیر آغازین</h2>
-                  </div>
-                </div>
-                <p className="real-mvp-admin__admin-name">{initialAdministrator.displayName}</p>
-                <p className="real-mvp-admin__muted">شناسهٔ نمونه: {initialAdministrator.accountId}</p>
-                <StatusBadge>{initialAdministrator.appointmentStatus}</StatusBadge>
-                <p className="real-mvp-admin__note">این نمایش، انتصاب یا اختیار واقعی ایجاد نمی‌کند.</p>
-              </article>
-            </section>
+              <section className="real-mvp-admin__institution-strip" aria-label="اطلاعات مؤسسه"><div className="real-mvp-admin__institution-mark" aria-hidden="true">ن</div><div className="real-mvp-admin__institution-name"><span>مؤسسهٔ فعال</span><strong>{institution.name}</strong></div><div className="real-mvp-admin__institution-facts"><div><span>شناسهٔ نمایشی</span><b dir="ltr">{institution.id}</b></div><div><span>کد مؤسسه</span><b dir="ltr">{institution.code}</b></div><div><span>محدوده</span><b>{institution.region}</b></div><StatusBadge>{institution.status}</StatusBadge></div></section>
 
-            <section className="real-mvp-admin__members" aria-labelledby="real-mvp-members-title">
-              <div className="real-mvp-admin__section-heading">
-                <div>
-                  <p className="real-mvp-admin__eyebrow">فهرست ساختگی</p>
-                  <h2 id="real-mvp-members-title">حساب‌ها و عضویت‌ها</h2>
-                </div>
-                <span className="real-mvp-admin__count">{rows.length} عضویت</span>
-              </div>
-
-              {notice && <p className="real-mvp-admin__notice" role="status">{notice}</p>}
-              <div className="real-mvp-admin__table-wrap">
-                <table>
-                  <thead><tr><th scope="col">نام نمایشی</th><th scope="col">شناسهٔ حساب</th><th scope="col">نقش مؤسسه‌ای</th><th scope="col">وضعیت عضویت</th><th scope="col">تعامل ساختگی</th></tr></thead>
-                  <tbody>
-                    {rows.map((member) => (
-                      <tr key={member.id} data-testid={`membership-row-${member.id}`}>
-                        <td data-label="نام نمایشی">{member.displayName}</td>
-                        <td data-label="شناسهٔ حساب" className="real-mvp-admin__code">{member.accountId}</td>
-                        <td data-label="نقش مؤسسه‌ای">{member.roleLabel}</td>
-                        <td data-label="وضعیت عضویت"><StatusBadge>{member.status}</StatusBadge></td>
-                        <td data-label="تعامل ساختگی">
-                          <div className="real-mvp-admin__row-actions">
-                            <button
-                              className="real-mvp-admin__text-button"
-                              type="button"
-                              aria-expanded={selectedId === member.id}
-                              onClick={() => setSelectedId(selectedId === member.id ? null : member.id)}
-                            >
-                              {selectedId === member.id ? "بستن جزئیات" : "جزئیات نمایشی"}
-                            </button>
-                            <button className="real-mvp-admin__action-button" type="button" onClick={() => applyMockAction(member)}>
-                              {member.status === "فعال" ? "تعلیق نمایشی" : "فعال‌سازی نمایشی"}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {selectedMember && (
-                <aside className="real-mvp-admin__selected" aria-label="جزئیات عضویت نمونه">
-                  جزئیات نمایشی {selectedMember.displayName}: عضویت در {institution.name} با نقش {selectedMember.roleLabel}.
-                </aside>
+              {displayedViewState === "loading" ? <StatePanel state="loading" /> : displayedViewState === "error" ? <StatePanel state="error" onRetry={retryPreview} /> : (
+                view === "overview" ? <>
+                  <section className="real-mvp-admin__stats" aria-label="آمار عضویت‌ها">
+                    <article className="real-mvp-admin__stat-card"><span className="real-mvp-admin__stat-icon stat-all">◎</span><div><span>کل عضویت‌ها</span><strong>{dataRows.length}</strong><small>عضویت نمونه در این مؤسسه</small></div></article>
+                    <article className="real-mvp-admin__stat-card"><span className="real-mvp-admin__stat-icon stat-active">✓</span><div><span>فعال</span><strong>{activeCount}</strong><small>وضعیت عضویت</small></div></article>
+                    <article className="real-mvp-admin__stat-card"><span className="real-mvp-admin__stat-icon stat-pending">◷</span><div><span>در انتظار بررسی</span><strong>{pendingCount}</strong><small>وضعیت عضویت</small></div></article>
+                    <article className="real-mvp-admin__stat-card"><span className="real-mvp-admin__stat-icon stat-suspended">Ⅱ</span><div><span>معلق</span><strong>{suspendedCount}</strong><small>وضعیت عضویت</small></div></article>
+                  </section>
+                  <section className="real-mvp-admin__panel real-mvp-admin__overview-panel"><div className="real-mvp-admin__panel-heading"><div><h2>عضویت‌های اخیر</h2><p>فهرست ساختگی برای پیش‌نمایش تعامل‌ها</p></div><button type="button" className="real-mvp-admin__link-button" onClick={() => changeView("members")}>مشاهدهٔ همه <span aria-hidden="true">←</span></button></div>
+                    <div className="real-mvp-admin__table-scroll"><table><thead><tr><th>نام نمایشی</th><th>شناسهٔ حساب</th><th>نقش مؤسسه‌ای</th><th>وضعیت</th><th><span className="sr-only">جزئیات</span></th></tr></thead><tbody>{dataRows.slice(0, 5).map((member) => <tr key={member.id}><td><span className="real-mvp-admin__member-avatar">{member.displayName.slice(-1)}</span>{member.displayName}</td><td className="real-mvp-admin__code" dir="ltr">{member.accountId}</td><td>{member.roleLabel}</td><td><StatusBadge>{member.status}</StatusBadge></td><td><button className="real-mvp-admin__text-button" type="button" onClick={() => { setSelectedId(member.id); changeView("members"); }}>جزئیات</button></td></tr>)}</tbody></table></div>
+                    {dataRows.length === 0 && <div className="real-mvp-admin__empty" role="status"><span aria-hidden="true">◎</span><h3>هنوز عضوی برای نمایش وجود ندارد</h3><p>اطلاعات مؤسسه حفظ شده است. با افزودن یک عضویت نمونه، فهرست را آغاز کنید.</p><button className="real-mvp-admin__button real-mvp-admin__button--primary" type="button" onClick={() => { changeView("members"); setFormMember(null); }}>افزودن عضویت نمونه</button></div>}
+                  </section>
+                  <section className="real-mvp-admin__panel real-mvp-admin__admin-summary"><div className="real-mvp-admin__avatar real-mvp-admin__avatar--large">م</div><div><p className="real-mvp-admin__eyebrow">اطلاعات مدیریتی نمونه</p><h2>{initialAdministrator.displayName}</h2><span className="real-mvp-admin__muted">شناسهٔ نمونه: <b dir="ltr">{initialAdministrator.accountId}</b></span></div><StatusBadge>{initialAdministrator.appointmentStatus}</StatusBadge><p className="real-mvp-admin__note">این نمایش، انتصاب یا اختیار واقعی ایجاد نمی‌کند.</p></section>
+                </> : <>
+                  <section className="real-mvp-admin__stats real-mvp-admin__stats--compact" aria-label="آمار عضویت‌ها"><article className="real-mvp-admin__stat-card"><div><span>کل عضویت‌ها</span><strong>{dataRows.length}</strong></div></article><article className="real-mvp-admin__stat-card"><div><span>فعال</span><strong>{activeCount}</strong></div></article><article className="real-mvp-admin__stat-card"><div><span>در انتظار بررسی</span><strong>{pendingCount}</strong></div></article><article className="real-mvp-admin__stat-card"><div><span>معلق</span><strong>{suspendedCount}</strong></div></article></section>
+                  <section className="real-mvp-admin__panel real-mvp-admin__members-panel" aria-labelledby="real-mvp-members-title"><div className="real-mvp-admin__panel-heading"><div><h2 id="real-mvp-members-title">فهرست عضویت‌ها</h2><p>{filteredRows.length} نتیجه از {dataRows.length} عضویت نمونه</p></div></div>
+                    {notice && <p className="real-mvp-admin__notice" role="status">{notice}</p>}
+                    <div className="real-mvp-admin__filters"><label className="real-mvp-admin__search">جست‌وجو<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="نام یا شناسهٔ حساب" /></label><label>نقش<select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="all">همهٔ نقش‌ها</option>{ROLES.map((role) => <option key={role}>{role}</option>)}</select></label><label>وضعیت<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">همهٔ وضعیت‌ها</option>{STATUSES.map((status) => <option key={status}>{status}</option>)}</select></label></div>
+                    {filteredRows.length === 0 ? <div className="real-mvp-admin__empty" role="status"><span aria-hidden="true">⌕</span><h3>عضوی با این مشخصات پیدا نشد</h3><p>عبارت جست‌وجو یا فیلترها را تغییر دهید.</p><button className="real-mvp-admin__link-button" type="button" onClick={() => { setSearch(""); setRoleFilter("all"); setStatusFilter("all"); }}>پاک‌کردن فیلترها</button></div> : <div className="real-mvp-admin__table-scroll"><table><thead><tr><th>نام نمایشی</th><th>شناسهٔ حساب</th><th>نقش مؤسسه‌ای</th><th>وضعیت عضویت</th><th>عملیات</th></tr></thead><tbody>{pageRows.map((member) => <tr key={member.id} data-testid={`membership-row-${member.id}`}><td><span className="real-mvp-admin__member-avatar">{member.displayName.slice(-1)}</span>{member.displayName}</td><td dir="ltr" className="real-mvp-admin__code">{member.accountId}</td><td>{member.roleLabel}</td><td><StatusBadge>{member.status}</StatusBadge></td><td><div className="real-mvp-admin__row-actions"><button className="real-mvp-admin__text-button" type="button" aria-expanded={selectedId === member.id} onClick={() => setSelectedId(selectedId === member.id ? null : member.id)}>جزئیات</button><button className="real-mvp-admin__text-button" type="button" onClick={() => setFormMember(member)}>ویرایش</button>{member.status !== "در انتظار بررسی" && <button className="real-mvp-admin__text-button" type="button" onClick={() => setPendingStatus({ member, nextStatus: member.status === "فعال" ? "معلق" : "فعال" })}>{member.status === "فعال" ? "تعلیق" : "فعال‌سازی"}</button>}</div></td></tr>)}</tbody></table></div>}
+                    {filteredRows.length > 0 && <div className="real-mvp-admin__pagination"><span>صفحهٔ {page} از {pageCount}</span><div><button className="real-mvp-admin__button real-mvp-admin__button--quiet" type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1}>قبلی</button><button className="real-mvp-admin__button real-mvp-admin__button--quiet" type="button" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount}>بعدی</button></div></div>}
+                  </section>
+                  {selectedMember && <aside className="real-mvp-admin__detail-panel" aria-label="جزئیات عضویت نمونه"><div><p className="real-mvp-admin__eyebrow">جزئیات عضویت نمونه</p><h2>{selectedMember.displayName}</h2></div><button className="real-mvp-admin__icon-button" type="button" aria-label="بستن جزئیات عضویت" onClick={() => setSelectedId(null)}>×</button><dl><div><dt>شناسهٔ عضویت</dt><dd dir="ltr">{selectedMember.id}</dd></div><div><dt>شناسهٔ حساب</dt><dd dir="ltr">{selectedMember.accountId}</dd></div><div><dt>نقش مؤسسه‌ای</dt><dd>{selectedMember.roleLabel}</dd></div><div><dt>وضعیت عضویت</dt><dd><StatusBadge>{selectedMember.status}</StatusBadge></dd></div><div><dt>مؤسسه</dt><dd>{institution.name}</dd></div></dl><p>این جزئیات از رکوردهای ساختگی همین صفحه نمایش داده می‌شود.</p></aside>}
+                </>
               )}
-            </section>
-            <footer className="real-mvp-admin__footer">پیش‌نمایش ساختگی است؛ تغییرات فقط در حافظهٔ همین صفحه باقی می‌ماند.</footer>
-          </>
-        )}
-      </div>
+              <footer className="real-mvp-admin__footer">پیش‌نمایش ساختگی است؛ تغییرات فقط در حافظهٔ همین صفحه باقی می‌ماند.</footer>
+            </div>
+          </section>
+        </div>
+      )}
+      {formMember !== undefined && <MembershipForm member={formMember || undefined} existingRows={rows} onCancel={() => setFormMember(undefined)} onSave={saveMember} />}
+      {pendingStatus && <ConfirmStatus member={pendingStatus.member} nextStatus={pendingStatus.nextStatus} onCancel={() => setPendingStatus(null)} onConfirm={confirmStatus} />}
     </main>
   );
 }
