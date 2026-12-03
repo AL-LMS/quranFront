@@ -1,6 +1,6 @@
 .real-mvp-admin {
   --ink: #172b3b;
-  --muted: #647584;
+  --muted: #586a70;
   --line: #e3e9e9;
   --canvas: #f5f8f7;
   --teal: #087c68;
@@ -63,7 +63,7 @@
 .real-mvp-admin__stat-card > div { min-width: 0; }
 .real-mvp-admin__stat-card > div > span { display: block; color: #63747b; font-size: .8rem; }
 .real-mvp-admin__stat-card strong { display: block; margin: .1rem 0; font-size: 1.65rem; line-height: 1.3; }
-.real-mvp-admin__stat-card small { color: #89979a; font-size: .68rem; }
+.real-mvp-admin__stat-card small { color: #5d6b70; font-size: .68rem; }
 .real-mvp-admin__stat-icon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 12px; background: #eaf3f1; color: #287566; font-size: 1.1rem; font-weight: 800; }
 .real-mvp-admin__stat-icon.stat-active { background: #e7f6ed; color: #168052; }
 .real-mvp-admin__stat-icon.stat-pending { background: #fff5df; color: #956b10; }
@@ -71,13 +71,13 @@
 .real-mvp-admin__panel { margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 15px; background: #fff; box-shadow: 0 4px 17px rgb(17 43 54 / 3%); }
 .real-mvp-admin__panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.25rem .85rem; }
 .real-mvp-admin__panel-heading h2 { margin: 0; font-size: 1.03rem; }
-.real-mvp-admin__panel-heading p { margin: .1rem 0 0; color: #7d8b8e; font-size: .75rem; }
+.real-mvp-admin__panel-heading p { margin: .1rem 0 0; color: #586a6f; font-size: .75rem; }
 .real-mvp-admin__link-button, .real-mvp-admin__text-button { border: 0; padding: .45rem .5rem; background: transparent; color: #087763; font-size: .78rem; font-weight: 700; text-decoration: none; }
 .real-mvp-admin__link-button:hover, .real-mvp-admin__text-button:hover { color: #054f45; text-decoration: underline; text-underline-offset: 3px; }
 .real-mvp-admin__table-scroll { overflow-x: auto; }
 .real-mvp-admin table { width: 100%; border-collapse: collapse; text-align: right; }
 .real-mvp-admin th, .real-mvp-admin td { border-bottom: 1px solid #edf1f1; padding: .78rem 1.15rem; vertical-align: middle; }
-.real-mvp-admin th { color: #738187; font-size: .72rem; font-weight: 750; white-space: nowrap; }
+.real-mvp-admin th { color: #586a70; font-size: .72rem; font-weight: 750; white-space: nowrap; }
 .real-mvp-admin td { font-size: .81rem; }
 .real-mvp-admin tbody tr:last-child td { border-bottom: 0; }
 .real-mvp-admin tbody tr:hover { background: #fbfdfc; }
@@ -88,10 +88,10 @@
 .real-mvp-admin__admin-summary .real-mvp-admin__eyebrow { margin: 0; }
 .real-mvp-admin__admin-summary > .real-mvp-admin__status { margin-right: auto; }
 .real-mvp-admin__avatar--large { width: 45px; height: 45px; }
-.real-mvp-admin__muted { color: #75848a; font-size: .73rem; }
+.real-mvp-admin__muted { color: #586a70; font-size: .73rem; }
 .real-mvp-admin__admin-summary .real-mvp-admin__muted { margin: .1rem 0 0; }
 .real-mvp-admin__admin-summary .real-mvp-admin__muted b { font-family: ui-monospace, monospace; font-weight: 500; }
-.real-mvp-admin__note { margin: 0; color: #818b8c; font-size: .7rem; }
+.real-mvp-admin__note { margin: 0; color: #5b686b; font-size: .7rem; }
 .real-mvp-admin__button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: .4rem; border: 1px solid transparent; border-radius: 10px; padding: .52rem .9rem; font-size: .8rem; font-weight: 750; transition: background .15s, border-color .15s, transform .15s; }
 .real-mvp-admin__button:active { transform: translateY(1px); }
 .real-mvp-admin__button--primary { background: var(--teal); color: #fff; }
@@ -105,11 +105,11 @@
 .real-mvp-admin__filters { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(145px, .7fr) minmax(160px, .8fr); gap: .75rem; padding: 0 1.2rem 1rem; }
 .real-mvp-admin__filters label, .real-mvp-admin__dialog form label { display: grid; gap: .3rem; color: #53666d; font-size: .73rem; font-weight: 700; }
 .real-mvp-admin__filters input, .real-mvp-admin__filters select, .real-mvp-admin__dialog input, .real-mvp-admin__dialog select { width: 100%; min-height: 43px; border: 1px solid #dbe4e3; border-radius: 9px; padding: .55rem .7rem; background: #fff; color: var(--ink); font-size: .8rem; }
-.real-mvp-admin__filters input::placeholder { color: #99a6a7; }
+.real-mvp-admin__filters input::placeholder { color: #586a70; }
 .real-mvp-admin__filters input:focus, .real-mvp-admin__filters select:focus, .real-mvp-admin__dialog input:focus, .real-mvp-admin__dialog select:focus { border-color: #58a895; outline: 3px solid rgb(94 177 157 / 18%); }
 .real-mvp-admin__row-actions { display: flex; min-width: 180px; align-items: center; gap: .15rem; }
 .real-mvp-admin__row-actions button { min-height: 36px; white-space: nowrap; }
-.real-mvp-admin__pagination { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #edf1f1; padding: .7rem 1.2rem; color: #738187; font-size: .75rem; }
+.real-mvp-admin__pagination { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #edf1f1; padding: .7rem 1.2rem; color: #586a70; font-size: .75rem; }
 .real-mvp-admin__pagination > div { display: flex; gap: .4rem; }
 .real-mvp-admin__pagination .real-mvp-admin__button { min-height: 36px; padding: .35rem .7rem; }
 .real-mvp-admin__empty { padding: 2.5rem 1rem; text-align: center; }
@@ -120,13 +120,13 @@
 .real-mvp-admin__detail-panel h2 { margin: 0; font-size: 1rem; }
 .real-mvp-admin__detail-panel .real-mvp-admin__eyebrow { margin: 0; }
 .real-mvp-admin__detail-panel dl { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .8rem; margin: 0; }
-.real-mvp-admin__detail-panel dt { color: #78878a; font-size: .7rem; }
+.real-mvp-admin__detail-panel dt { color: #59696d; font-size: .7rem; }
 .real-mvp-admin__detail-panel dd { margin: .15rem 0 0; font-size: .79rem; }
 .real-mvp-admin__detail-panel dd[dir="ltr"] { direction: ltr; text-align: right; font-family: ui-monospace, monospace; font-size: .7rem; }
-.real-mvp-admin__detail-panel > p { grid-column: 1 / -1; margin: 0; color: #78878a; font-size: .7rem; }
+.real-mvp-admin__detail-panel > p { grid-column: 1 / -1; margin: 0; color: #59696d; font-size: .7rem; }
 .real-mvp-admin__icon-button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #dce6e3; border-radius: 10px; background: #fff; color: #52666a; font-size: 1.35rem; line-height: 1; }
 .real-mvp-admin__notice { margin: 0 1.2rem .8rem; border-radius: 9px; padding: .6rem .8rem; background: #e9f7f0; color: #216548; font-size: .78rem; }
-.real-mvp-admin__footer { padding: 1.2rem 0 .3rem; color: #849196; font-size: .71rem; text-align: center; }
+.real-mvp-admin__footer { padding: 1.2rem 0 .3rem; color: #586a70; font-size: .71rem; text-align: center; }
 .real-mvp-admin__state { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; border: 1px solid #eedcbb; border-radius: 13px; padding: 1rem 1.2rem; background: #fffaf0; color: #71571f; }
 .real-mvp-admin__state strong { font-size: .87rem; }
 .real-mvp-admin__state p { margin: .2rem 0 0; font-size: .76rem; }
