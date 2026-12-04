@@ -169,7 +169,14 @@ export default function RealMvpAdminPreview({ viewState = "ready", dataSource, o
     if (displayedViewState === "denied") { setMembershipState("denied"); return undefined; }
     if (displayedViewState === "loading") { setMembershipState("loading"); return undefined; }
     if (displayedViewState === "error") { setMembershipState("unavailable"); return undefined; }
-    if (overviewState !== "ready" || typeof overview?.institution.id !== "string") { setMembershipState("loading"); return undefined; }
+    if (overviewState !== "ready") {
+      setMembershipState(overviewState === "loading" ? "loading" : overviewState);
+      return undefined;
+    }
+    if (typeof overview?.institution.id !== "string") {
+      setMembershipState("unavailable");
+      return undefined;
+    }
     let cancelled = false;
     setMembershipState("loading");
     source.listMemberships({
