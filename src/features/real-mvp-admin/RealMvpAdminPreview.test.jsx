@@ -209,5 +209,8 @@ describe("administration preview consumes the injected data source", () => {
     expect(await screen.findByText("در منبع داده موجود نیست")).toBeTruthy();
     expect(screen.getByText("اطلاعات انتصاب در منبع تأییدشده موجود نیست")).toBeTruthy();
     expect(screen.getByText("در metadata موجود نیست")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /عضویت‌ها/ }));
+    fireEvent.change(screen.getByLabelText("ردهٔ نمایشی"), { target: { value: "unavailable" } });
+    expect(await screen.findByTestId("membership-row-acct-unknown")).toBeTruthy();
   });
 });
