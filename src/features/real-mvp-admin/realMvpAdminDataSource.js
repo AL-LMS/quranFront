@@ -156,7 +156,11 @@ export function createSyntheticRealMvpAdminDataSource({
       const filtered = records.filter((row) => {
         const searchable = `${row.accountId} ${row.displayName || ""}`.toLocaleLowerCase();
         return (!normalizedSearch || searchable.includes(normalizedSearch))
-          && (displayCategory === "all" || row.displayCategory === displayCategory)
+          && (displayCategory === "all" || (
+            displayCategory === "unavailable"
+              ? row.displayCategorySource === "unavailable"
+              : row.displayCategory === displayCategory
+          ))
           && (status === "all" || row.status === status);
       });
       const byStatus = Object.fromEntries(MEMBERSHIP_STATUSES.map((status) => [status, records.filter((row) => row.status === status).length]));
