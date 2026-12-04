@@ -4,6 +4,8 @@ import {
   createSyntheticRealMvpAdminDataSource,
   membershipKey,
   RealMvpAdminSourceError,
+  validateInstitutionOverview,
+  validateMembershipPage,
 } from "./realMvpAdminDataSource";
 import "./realMvpAdminPreview.css";
 
@@ -143,7 +145,8 @@ export default function RealMvpAdminPreview({ viewState = "ready", dataSource, o
     setOverviewState("loading");
     source.readOverview().then((result) => {
       if (cancelled) return;
-      setOverview(result); setOverviewState("ready");
+      const validatedOverview = validateInstitutionOverview(result);
+      setOverview(validatedOverview); setOverviewState("ready");
     }).catch((error) => { if (!cancelled) setOverviewState(sourceErrorState(error)); });
     return () => { cancelled = true; };
   }, [source, displayedViewState === "denied"]);
@@ -178,8 +181,9 @@ export default function RealMvpAdminPreview({ viewState = "ready", dataSource, o
       status: statusFilter,
     }).then((result) => {
       if (cancelled) return;
-      setMembershipPage(result);
-      setMembershipState(result.summary.source === "synthetic" && result.summary.total === 0 ? "empty" : "ready");
+      const validatedPage = validateMembershipPage(result, overview.institution.id);
+      setMembershipPage(validatedPage);
+      setMembershipState(validatedPage.summary.source === "synthetic" && validatedPage.summary.total === 0 ? "empty" : "ready");
     }).catch((error) => { if (!cancelled) setMembershipState(sourceErrorState(error)); });
     return () => { cancelled = true; };
   }, [source, overviewState, overview?.institution.id, page, search, categoryFilter, statusFilter, displayedViewState, reloadVersion]);
