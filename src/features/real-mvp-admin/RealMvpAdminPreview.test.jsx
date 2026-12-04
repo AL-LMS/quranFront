@@ -113,6 +113,35 @@ describe("administration preview consumes the injected data source", () => {
     expect(screen.queryByText(syntheticInstitution.name)).toBeNull();
   });
 
+  it("rejects malformed injected source projections without rendering fixture fallback", async () => {
+    const invalidOverview = createSyntheticRealMvpAdminDataSource();
+    invalidOverview.kind = "read-only";
+    invalidOverview.capabilities = { syntheticMutations: false };
+    invalidOverview.readOverview = async () => ({
+      institution: { ...syntheticInstitution, status: "unknown" },
+      initialAdministrator: { source: "unavailable", accountId: null, displayName: null, appointmentId: null },
+    });
+    render(<RealMvpAdminPreview dataSource={invalidOverview} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("در دسترس نیست");
+    expect(screen.queryByText(syntheticInstitution.name)).toBeNull();
+
+    cleanup();
+    const invalidMemberships = createSyntheticRealMvpAdminDataSource();
+    invalidMemberships.kind = "read-only";
+    invalidMemberships.capabilities = { syntheticMutations: false };
+    const validListMemberships = invalidMemberships.listMemberships.bind(invalidMemberships);
+    invalidMemberships.listMemberships = async (options) => {
+      const page = await validListMemberships(options);
+      return {
+        ...page,
+        items: page.items.map((item) => ({ ...item, institutionId: "other-institution" })),
+      };
+    };
+    render(<RealMvpAdminPreview dataSource={invalidMemberships} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("در دسترس نیست");
+    expect(screen.queryByText("کاربر نمونهٔ یک")).toBeNull();
+  });
+
   it("searches, filters and paginates through the source boundary", async () => {
     render(<RealMvpAdminPreview />);
     await screen.findByText(syntheticInstitution.name);
