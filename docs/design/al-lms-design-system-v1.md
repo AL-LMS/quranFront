@@ -77,3 +77,12 @@ keyboard focus and `prefers-reduced-motion` support.
 The purple course catalog preview remains an explicitly gated synthetic design
 reference. No course catalog, member list, course enrollment, reporting, or
 other future business module is enabled by this design-system change.
+
+## Review screenshots
+
+The committed screenshots below are synthetic preview captures with no real-user credentials or session material:
+
+- Approved M3 reference: `docs/design/screenshots/reference/`.
+- GREENFIELD-07 HTTP integration: `docs/design/screenshots/greenfield07/`.
+
+The full desktop/tablet/mobile flow captures remain in the local acceptance evidence directory.
