@@ -21,7 +21,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
           method: "GET", credentials: "include", cache: "no-store",
           headers: { Accept: "application/json" },
         });
-        if (!csrf.ok) throw new Greenfield07ApiError(csrf.status, "csrf_unavailable");
+        if (!csrf.ok) {
+          let code = "csrf_unavailable";
+          try { code = (await csrf.json())?.code || code; } catch { /* bounded generic response */ }
+          throw new Greenfield07ApiError(csrf.status, code);
+        }
         const payload = await csrf.json();
         if (typeof payload?.csrf_token !== "string" || !payload.csrf_token) {
           throw new Greenfield07ApiError(502, "csrf_unavailable");

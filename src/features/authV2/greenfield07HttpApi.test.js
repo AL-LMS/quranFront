@@ -52,4 +52,12 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(error).toBeInstanceOf(Greenfield07ApiError);
     expect(error.message).not.toContain("password leaked");
   });
+
+  it("preserves a CSRF rejection from the pre-mutation token request without sending the mutation", async () => {
+    const fetcher = vi.fn(async () => json({ code: "csrf_rejected" }, 403));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await expect(api.logout()).rejects.toMatchObject({ status: 403, code: "csrf_rejected" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toMatch(/\/csrf$/);
+  });
 });
