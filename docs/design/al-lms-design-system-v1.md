@@ -1,0 +1,79 @@
+# AL-LMS Design System v1.0
+
+## Approved visual source
+
+The product visual baseline is the M3 premium authentication experience from
+Frontend revision `bd05b91b63811ed983a85b6bdad461b39ce9ff15` (PR #40).
+The GREENFIELD-07 HTTP integration reuses `V2PreviewExperience.jsx`,
+`V2PreviewExperience.css`, and the existing Yekan Bakh font assets. Its
+authentication presentation uses the shared M3 shell and field components;
+the dashboard uses the same purple dashboard layout primitives with current
+institution authority data.
+
+Owner comparison captures are stored at
+`/home/mrq/Dev/out-work/al-lms-ui-comparison/`:
+
+- `purple-password-login-desktop.png` / `purple-password-login-mobile.png`
+- `purple-registration-desktop.png` / `purple-registration-mobile.png`
+- `purple-otp-login-desktop.png` / `purple-otp-login-mobile.png`
+- `purple-otp-verification-desktop.png` / `purple-otp-verification-mobile.png`
+- `purple-registration-verification-desktop.png` / `purple-registration-verification-mobile.png`
+- `purple-dashboard-desktop.png` / `purple-dashboard-mobile.png`
+- `purple-course-catalog-desktop.png` / `purple-course-catalog-mobile.png`
+
+The M3 dashboard and catalog images are visual references. Student learning
+content and synthetic catalog records must not appear in the authenticated
+institution dashboard or real HTTP integration mode.
+
+## Foundations
+
+`src/design-system/alLmsDesignSystem.css` defines the reusable `--al-*` token
+set and primitive classes for type, spacing, buttons, inputs, cards, badges,
+alerts, navigation, dialogs, tables, loading and empty states. Use these
+primitives or the original `m3-*` components and CSS for new product screens;
+do not introduce a parallel module-specific visual language.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--al-color-primary` | `#5146C5` | Primary actions and identity |
+| `--al-color-primary-dark` | `#332B89` | Emphasis and pressed states |
+| `--al-color-text` | `#20264D` | Main text |
+| `--al-color-accent` | `#EFEDFF` | Light purple surfaces |
+| `--al-color-canvas` | `#F7F8FD` | Application canvas |
+| `--al-color-success` | `#218C78` | Semantic success only |
+| `--al-color-warning` | `#9B641E` | Semantic warning only |
+| `--al-color-danger` | `#A83345` | Semantic error only |
+
+Typography uses the existing Yekan Bakh files. Product screens use Persian RTL
+by default and isolate technical identifiers with LTR direction and Unicode
+isolation. Spacing, radii, surface borders, shadows, focus rings and reduced
+motion are tokenized in the same stylesheet.
+
+## Shared components
+
+- Authentication: `AuthShell`, `Brand`, `PhoneField`, `PasswordField`, `Field`,
+  `Feedback`, `PrimaryButton`, and `SecondaryLinks` from
+  `V2PreviewExperience.jsx`.
+- Navigation and cards: original `m3-dashboard-*`, `m3-side-*`, and
+  `m3-content-card` primitives, with semantic HTML and accessible labels.
+- Reusable primitives for future modules: `.al-button`, `.al-input`, `.al-card`,
+  `.al-badge`, `.al-alert`, `.al-nav`, `.al-dialog`, `.al-table-wrap`,
+  `.al-loading`, and `.al-empty-state`.
+
+The design system does not establish authentication, permissions, or product
+data. Those remain server-authoritative. The HTTP integration route keeps its
+development-only gate and uses only the GREENFIELD-07 HTTP adapter; the
+synthetic M3 preview remains on its separate route and provider.
+
+## Responsive guidance
+
+Use the original split-screen authentication hero at desktop widths. At narrow
+widths, retain the original single-column form and hide the decorative hero.
+Institution dashboards retain the purple shell and expose a touch-sized mobile
+navigation. Tables and dialogs must remain usable at 390px without horizontal
+page overflow. Keep labels and secondary text legible, and preserve visible
+keyboard focus and `prefers-reduced-motion` support.
+
+The purple course catalog preview remains an explicitly gated synthetic design
+reference. No course catalog, member list, course enrollment, reporting, or
+other future business module is enabled by this design-system change.
