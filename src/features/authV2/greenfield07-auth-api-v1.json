@@ -5,9 +5,9 @@
   "topology": "same-origin HTTPS reverse proxy; browser and API share host",
   "cookies": {
     "session": {"name": "__Host-al_lms_session", "secure": true, "http_only": true, "domain": null, "path": "/", "same_site": "Strict", "idle_seconds": 1800, "absolute_seconds": 43200},
-    "csrf": {"name": "__Host-al_lms_csrf", "secure": true, "http_only": false, "domain": null, "path": "/", "same_site": "Strict"}
+    "csrf": {"name": "__Host-al_lms_csrf", "secure": true, "http_only": false, "domain": null, "path": "/", "same_site": "Strict", "pre_auth_max_age_seconds": 1800, "authenticated_max_age_seconds": 43200}
   },
-  "csrf": "GET /csrf returns csrf_token and sets a host-only pre-auth CSRF cookie; every POST requires exact configured Origin and matching X-CSRF-Token/cookie. Authenticated mutations additionally validate the session-bound token through the server-side session store.",
+  "csrf": "GET /csrf returns csrf_token. Pre-authentication tokens use a 30-minute host-only cookie. Authenticated tokens use a cookie lifetime matching the 12-hour absolute session limit and remain subject to the 30-minute server-side idle timeout. An active session with a missing or stale CSRF cookie atomically rotates its stored session-bound verifier before returning a replacement; no unbound authenticated token is issued. Every POST requires exact configured Origin and matching X-CSRF-Token/cookie. Authenticated mutations additionally validate the session-bound token through the server-side session store. CSRF or Origin rejection returns 403 csrf_rejected; expired or revoked sessions return 401 unauthenticated and clear both cookies.",
   "endpoints": [
     {"method":"GET","path":"/csrf","auth":false,"response":{"csrf_token":"string"}},
     {"method":"POST","path":"/signup","auth":false,"body":{"phone":"domestic Iranian mobile","password":"string"},"status":202,"response":{"challenge_id":"uuid","expires_in":300}},

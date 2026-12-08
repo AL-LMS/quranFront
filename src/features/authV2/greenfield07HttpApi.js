@@ -100,6 +100,7 @@ export function selectGreenfield07Transport(mode, transports = {}) {
 export function greenfield07ErrorMessage(error) {
   if (!(error instanceof Greenfield07ApiError)) return "درخواست انجام نشد. دوباره تلاش کنید.";
   if (error.status === 401) return "اطلاعات ورود معتبر نیست یا نشست پایان یافته است.";
+  if (error.code === "csrf_rejected") return "درخواست امن تأیید نشد. وضعیت نشست بررسی شده است؛ دوباره خروج را انجام دهید.";
   if (error.status === 403) return "دسترسی به این بخش مجاز نیست.";
   if (error.status === 429) return "درخواست‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.";
   if (error.code === "mutation_outcome_unknown") return "نتیجهٔ درخواست مشخص نیست. پیش از تلاش دوباره وضعیت را بررسی کنید.";

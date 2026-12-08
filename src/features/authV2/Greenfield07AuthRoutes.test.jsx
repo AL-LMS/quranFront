@@ -112,6 +112,45 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     await screen.findByText("سرویس احراز هویت در دسترس نیست. لطفاً بعداً تلاش کنید.");
     expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
+    expect(api.session).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears account and institution content when the authoritative read confirms an expired session", async () => {
+    api.logout.mockRejectedValue({ status: 401, code: "unauthenticated" });
+    api.session.mockResolvedValueOnce({ authenticated: true, account_id: "account-1" })
+      .mockRejectedValueOnce({ status: 401, code: "unauthenticated" });
+    renderAt("/__integration/g07-auth/dashboard");
+    await screen.findByRole("heading", { name: "مؤسسه" });
+    fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
+    await screen.findByRole("heading", { name: "نشست در دسترس نیست" });
+    expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
+    expect(screen.queryByText("account-1")).not.toBeInTheDocument();
+    expect(api.logout).toHaveBeenCalledTimes(1);
+    expect(api.session).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats a CSRF rejection as an active session error, not a successful logout", async () => {
+    api.logout.mockRejectedValue({ status: 403, code: "csrf_rejected" });
+    renderAt("/__integration/g07-auth/dashboard");
+    await screen.findByRole("heading", { name: "مؤسسه" });
+    fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
+    await screen.findByText("درخواست ناموفق");
+    expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
+    expect(screen.getByText("institution-1")).toBeInTheDocument();
+    expect(api.session).toHaveBeenCalledTimes(2);
+    expect(api.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders logout errors on the forbidden-account screen", async () => {
+    api.institutionAuthority.mockRejectedValue({ status: 403 });
+    api.logout.mockRejectedValue({ status: 403, code: "csrf_rejected" });
+    renderAt("/__integration/g07-auth/dashboard");
+    await screen.findByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.");
+    fireEvent.click(screen.getByRole("button", { name: "خروج امن" }));
+    await screen.findByText("درخواست ناموفق");
+    expect(screen.getByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.")).toBeInTheDocument();
+    expect(api.logout).toHaveBeenCalledTimes(1);
+    expect(api.session).toHaveBeenCalledTimes(2);
   });
 
   it("handles expired session and failed HTTP without synthetic fallback", async () => {

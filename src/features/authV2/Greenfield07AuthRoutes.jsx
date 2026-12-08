@@ -203,7 +203,25 @@ function Dashboard() {
     if (loggingOut) return;
     setLoggingOut(true); setActionError("");
     try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); }
-    catch (failure) { setActionError(greenfield07ErrorMessage(failure)); }
+    catch (failure) {
+      // Logout is never retried. A read-only session check distinguishes an
+      // expired/revoked session from CSRF rejection or an unknown mutation result.
+      try {
+        const session = await API.session();
+        if (session?.authenticated !== true || typeof session.account_id !== "string" ||
+            (state.profile && session.account_id !== state.profile.account_id)) {
+          setState({ loading: false, error: { status: 401, code: "unauthenticated" } });
+        } else {
+          setActionError(greenfield07ErrorMessage(failure));
+        }
+      } catch (verificationFailure) {
+        if (verificationFailure?.status === 401) {
+          setState({ loading: false, error: verificationFailure });
+        } else {
+          setActionError(greenfield07ErrorMessage(failure));
+        }
+      }
+    }
     finally { setLoggingOut(false); }
   }
 
@@ -214,6 +232,7 @@ function Dashboard() {
     footer={<Link to={`${ROOT}/login`}>بازگشت به ورود <ChevronLeftRounded fontSize="small" /></Link>}>
     <div className="m3-feedback m3-feedback-error" role="alert">برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.</div>
     <button className="m3-primary-button g07-forbidden-logout" type="button" disabled={loggingOut} onClick={logout}>خروج امن</button>
+    {actionError && <div className="m3-feedback m3-feedback-error" role="alert">{actionError}</div>}
   </PremiumShell>;
   if (state.error) return <PremiumShell eyebrow="نشست امن" title="نشست در دسترس نیست"
     description="نشست پایان یافته است یا سرویس هویت در دسترس نیست. برای ادامه دوباره وارد شوید."
