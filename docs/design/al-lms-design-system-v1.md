@@ -86,3 +86,5 @@ The committed screenshots below are synthetic preview captures with no real-user
 - GREENFIELD-07 HTTP integration: `docs/design/screenshots/greenfield07/`.
 
 The full desktop/tablet/mobile flow captures remain in the local acceptance evidence directory.
+
+The course-catalog screenshots in the reference folder are visual-only M3 fixtures. They are not enabled in the GREENFIELD-07 HTTP integration.
