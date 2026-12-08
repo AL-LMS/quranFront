@@ -14,6 +14,7 @@ import {
 } from "./vite-local-demo-auth.mjs";
 import { M3_AUTH_V2_PREFIX, m3SyntheticAuthPreview } from "./vite-m3-auth-preview.mjs";
 import { PILOT_ACCESS_PREFIX, pilotAccessTarget, rewritePilotAccessPath } from "./vite-pilot01-access.mjs";
+import { greenfield07HttpAuth } from "./vite-g07-auth.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -39,7 +40,7 @@ const legacyJsxInJs = {
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), [
-    "VITE_", "AL_LMS_LOCAL_DEMO_COMPOSE_PROJECT", "AL_LMS_M3_AUTH_V2_",
+    "VITE_", "AL_LMS_LOCAL_DEMO_COMPOSE_PROJECT", "AL_LMS_M3_AUTH_V2_", "AL_LMS_G07_",
   ]);
   const m5DemoTarget = m5TeacherPreviewProxyTarget({ command, mode, env });
   const m5UuidTarget = m5UuidCatalogTarget({ command, mode, env });
@@ -52,6 +53,7 @@ export default defineConfig(({ mode, command }) => {
     ? discoverLocalDemoAuthTarget(env.AL_LMS_LOCAL_DEMO_COMPOSE_PROJECT)
     : null;
   const m3AuthPreview = m3SyntheticAuthPreview({ command, mode, env });
+  const g07HttpAuth = greenfield07HttpAuth({ command, mode, env });
   const pilotTarget = pilotAccessTarget({ command, mode, env });
   const pilot04AuthEnabled = command === "serve" && mode === "development" && env.VITE_ENABLE_PILOT04_AUTH === "true";
 
@@ -61,6 +63,7 @@ export default defineConfig(({ mode, command }) => {
     } : {}),
     // This route must precede the broad /api proxy: never reach a real API.
     ...(m3AuthPreview ? { [M3_AUTH_V2_PREFIX]: m3AuthPreview.proxy } : {}),
+    ...(g07HttpAuth ? { "/api/v2/auth": g07HttpAuth.proxy } : {}),
     ...(pilotTarget ? { [PILOT_ACCESS_PREFIX]: {
       target: pilotTarget, changeOrigin: false, rewrite: rewritePilotAccessPath,
     } } : {}),
@@ -123,12 +126,12 @@ export default defineConfig(({ mode, command }) => {
     ],
     optimizeDeps: { esbuildOptions: legacyJsxEsbuildOptions },
     server: {
-      host: pilot04AuthEnabled || m3AuthPreview || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target
+      host: pilot04AuthEnabled || m3AuthPreview || g07HttpAuth || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target
         || pilotTarget
         ? "127.0.0.1"
         : process.env.VITE_SERVER_HOST || "localhost",
-      ...(m3AuthPreview || localDemoAuthEnabled ? { port: 15173, strictPort: true } : {}),
-      ...(m3AuthPreview ? { https: m3AuthPreview.tls } : {}),
+      ...(m3AuthPreview || g07HttpAuth || localDemoAuthEnabled ? { port: 15173, strictPort: true } : {}),
+      ...(m3AuthPreview || g07HttpAuth ? { https: (g07HttpAuth || m3AuthPreview).tls } : {}),
       proxy,
     },
     // Keep the deployment artifact directory compatible with the CRA hosting setup.

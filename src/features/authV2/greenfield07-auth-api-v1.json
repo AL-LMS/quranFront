@@ -1,0 +1,25 @@
+{
+  "contract": "al-lms-auth-v2",
+  "version": 1,
+  "base_path": "/api/v2/auth",
+  "topology": "same-origin HTTPS reverse proxy; browser and API share host",
+  "cookies": {
+    "session": {"name": "__Host-al_lms_session", "secure": true, "http_only": true, "domain": null, "path": "/", "same_site": "Strict", "idle_seconds": 1800, "absolute_seconds": 43200},
+    "csrf": {"name": "__Host-al_lms_csrf", "secure": true, "http_only": false, "domain": null, "path": "/", "same_site": "Strict"}
+  },
+  "csrf": "GET /csrf returns csrf_token and sets a host-only pre-auth CSRF cookie; every POST requires exact configured Origin and matching X-CSRF-Token/cookie. Authenticated mutations additionally validate the session-bound token through the server-side session store.",
+  "endpoints": [
+    {"method":"GET","path":"/csrf","auth":false,"response":{"csrf_token":"string"}},
+    {"method":"POST","path":"/signup","auth":false,"body":{"phone":"domestic Iranian mobile","password":"string"},"status":202,"response":{"challenge_id":"uuid","expires_in":300}},
+    {"method":"POST","path":"/phone/verify","auth":false,"body":{"challenge_id":"uuid","code":"six ASCII digits"},"response":{"phone_verified":true,"account_id":"uuid"}},
+    {"method":"POST","path":"/signin/password","auth":false,"body":{"phone":"domestic Iranian mobile","password":"string"},"response":{"authenticated":true,"csrf_token":"string"},"sets_session_cookie":true},
+    {"method":"POST","path":"/signin/otp/request","auth":false,"body":{"phone":"domestic Iranian mobile"},"status":202,"response":{"accepted":true,"challenge_id":"uuid","expires_in":300}},
+    {"method":"POST","path":"/signin/otp/verify","auth":false,"body":{"challenge_id":"uuid","code":"six ASCII digits"},"response":{"authenticated":true,"csrf_token":"string"},"sets_session_cookie":true,"continuity":"trusted server-side proof is resolved by challenge; no browser field establishes continuity"},
+    {"method":"GET","path":"/session","auth":true,"response":{"authenticated":true,"account_id":"uuid"}},
+    {"method":"GET","path":"/me","auth":true,"response":{"account_id":"uuid"}},
+    {"method":"GET","path":"/institution-authority","auth":true,"response":{"account_id":"uuid","institution_id":"uuid","institution_name":"string","institution_code":"string","scope":"institution"}},
+    {"method":"POST","path":"/logout","auth":true,"csrf":true,"status":204,"effect":"server revocation and clearing of both cookies"}
+  ],
+  "errors": {"400":"invalid_request","401":"invalid_credentials","403":"forbidden","429":"rate_limited","503":"authentication_unavailable or mutation_outcome_unknown"},
+  "secrets": "Raw session secrets never appear in JSON; frontend keeps CSRF in memory only; no auth secrets in localStorage/sessionStorage. Password login uses keyed per-phone and malformed-input abuse buckets with configurable candidate limits; unknown COMMIT mutations are not automatically retried."
+}
