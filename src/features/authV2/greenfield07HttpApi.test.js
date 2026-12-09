@@ -72,4 +72,21 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "GET", credentials: "include", cache: "no-store" });
     expect(fetcher.mock.calls[1][0]).toBe("/api/v2/admin/institution");
   });
+
+  it("preserves a caller-held idempotency key for an unresolved admin mutation", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ csrf_token: "csrf-session" }))
+      .mockResolvedValueOnce(json({ operation_id: "operation", replayed: true }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminUpdateInstitution("institution-id", {
+      name: "نام تازه", expectedRevision: 4, idempotencyKey: "stable-operation-key-001",
+    });
+    const [path, options] = fetcher.mock.calls[1];
+    expect(path).toBe("/api/v2/admin/institutions/institution-id/institution");
+    expect(options).toMatchObject({ method: "PUT", credentials: "include" });
+    expect(options.headers).toMatchObject({
+      "X-CSRF-Token": "csrf-session", "Idempotency-Key": "stable-operation-key-001",
+    });
+    expect(JSON.parse(options.body)).toEqual({ name: "نام تازه", expected_revision: 4 });
+  });
 });

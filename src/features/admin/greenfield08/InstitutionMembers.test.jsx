@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import InstitutionMembers, { adminIntegrationRoot } from "./InstitutionMembers";
 import adminContract from "./greenfield08-admin-api-v1.json";
+import adminMutationContract from "./greenfield08-admin-api-v2.json";
+import { selectInstitutionAdminScope } from "../../authV2/Greenfield07AuthRoutes";
 
 const api = vi.hoisted(() => ({
   session: vi.fn(), institutionAuthority: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
@@ -33,6 +35,20 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect(adminContract.base_path).toBe("/api/v2/admin");
     expect(adminContract.endpoints.every((endpoint) => endpoint.method === "GET")).toBe(true);
     expect(adminContract.authentication).toContain("never accepted from the request");
+  });
+
+  it("documents the multi-institution contract without trusting a client-selected scope", () => {
+    expect(adminMutationContract.version).toBe(2);
+    expect(adminMutationContract.scope_selection.path).toBe("/institutions");
+    expect(adminMutationContract.mutations.some((operation) => operation.path.includes("appointments/succeed"))).toBe(true);
+    const scopes = [
+      { account_id: "account-a", institution_id: "institution-a" },
+      { account_id: "account-a", institution_id: "institution-b" },
+      { account_id: "account-b", institution_id: "institution-c" },
+    ];
+    expect(selectInstitutionAdminScope(scopes, "account-a", "institution-b")).toEqual(scopes[1]);
+    expect(selectInstitutionAdminScope(scopes, "account-a", "institution-c")).toBeNull();
+    expect(selectInstitutionAdminScope(scopes, "account-a", null)).toBeNull();
   });
 
   it("keeps navigation inside the selected G07 or G08 integration mount", () => {

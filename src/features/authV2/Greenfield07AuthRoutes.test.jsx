@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Greenfield07AuthRoutes from "./Greenfield07AuthRoutes";
+import Greenfield07AuthRoutes, { selectInstitutionAdminScope } from "./Greenfield07AuthRoutes";
 
 const api = vi.hoisted(() => ({
   signup: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
@@ -31,6 +31,17 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
     api.logout.mockResolvedValue(undefined);
+  });
+
+  it("selects only a server-returned institution scope bound to the authenticated account", () => {
+    const scopes = [
+      { account_id: "account-a", institution_id: "institution-a" },
+      { account_id: "account-a", institution_id: "institution-b" },
+      { account_id: "account-b", institution_id: "institution-c" },
+    ];
+    expect(selectInstitutionAdminScope(scopes, "account-a", "institution-b")).toEqual(scopes[1]);
+    expect(selectInstitutionAdminScope(scopes, "account-a", "institution-c")).toBeNull();
+    expect(selectInstitutionAdminScope(scopes, "account-a", null)).toBeNull();
   });
 
   it("submits password login then initializes protected dashboard from server session", async () => {

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
@@ -9,7 +9,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
-import InstitutionMembers, { InstitutionDetails } from "../admin/greenfield08/InstitutionMembers";
+import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
@@ -22,7 +22,15 @@ const ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP =
   : "/__integration/g07-auth";
 const AuthContext = createContext(null);
 const API = createGreenfield07HttpApi();
+const G08_MUTATIONS_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" && import.meta.env.VITE_ENABLE_G08_ADMIN_MUTATIONS === "true";
 const PREMIUM_BOTTOM_NOTE = "هویت و دسترسی شما فقط از وضعیت ثبت‌شده در سامانه بررسی می‌شود.";
+
+export function selectInstitutionAdminScope(scopes, accountId, requestedId) {
+  if (!Array.isArray(scopes) || typeof accountId !== "string") return null;
+  const owned = scopes.filter((scope) => scope?.account_id === accountId && typeof scope.institution_id === "string");
+  if (requestedId) return owned.find((scope) => scope.institution_id === requestedId) || null;
+  return owned.length === 1 ? owned[0] : null;
+}
 
 function Provider({ children }) {
   const [challenge, setChallenge] = useState(null);
@@ -179,6 +187,8 @@ function InstitutionSummary({ institution }) {
 
 function Dashboard() {
   const navigate = useNavigate(); const [state, setState] = useState({ loading: true });
+  const [searchParams] = useSearchParams();
+  const requestedInstitutionId = searchParams.get("institution");
   const [actionError, setActionError] = useState(""); const [loggingOut, setLoggingOut] = useState(false);
   useEffect(() => {
     let active = true;
@@ -186,7 +196,25 @@ function Dashboard() {
       setState({ loading: true });
       try {
         const session = await API.session();
-        const [profile, authority, summary] = await Promise.all([API.profile(), API.institutionAuthority(), API.adminSummary()]);
+        const profile = await API.profile();
+        let authority;
+        let summary;
+        let scopes;
+        if (G08_MUTATIONS_ENABLED) {
+          const response = await API.adminInstitutions();
+          scopes = response?.items;
+          authority = selectInstitutionAdminScope(scopes, session.account_id, requestedInstitutionId);
+          if (!authority && Array.isArray(scopes) && scopes.every((scope) => scope?.account_id === session.account_id && typeof scope.institution_id === "string")) {
+            if (active) setState({ loading: false, needsInstitutionSelection: scopes.length > 1, scopes, account_id: session.account_id });
+            return;
+          }
+          if (!authority) throw { status: 403 };
+          summary = await API.adminScopedSummary(authority.institution_id);
+          authority = { ...authority, scope: "institution", institution_id: authority.institution_id,
+            institution_code: authority.code, institution_name: authority.name };
+        } else {
+          [authority, summary] = await Promise.all([API.institutionAuthority(), API.adminSummary()]);
+        }
         const consistent = session?.authenticated === true && typeof session.account_id === "string" &&
           profile?.account_id === session.account_id && authority?.account_id === session.account_id &&
           authority?.scope === "institution" && typeof authority.institution_id === "string" &&
@@ -195,14 +223,14 @@ function Dashboard() {
           summary.institution.name === authority.institution_name && summary.institution.code === authority.institution_code && summary.institution.status === "active" && Number.isInteger(summary.total) &&
           summary.members && ["active", "suspended", "removed"].every((key) => Number.isInteger(summary.members[key]) && summary.members[key] >= 0) &&
           summary.total === summary.members.active + summary.members.suspended + summary.members.removed;
-        if (active && consistent) setState({ loading: false, profile, authority, summary });
+        if (active && consistent) setState({ loading: false, profile, authority, summary, scopes, account_id: session.account_id });
         else if (active) setState({ loading: false, forbidden: true });
       } catch (error) {
         if (active) setState({ loading: false, error, forbidden: error?.status === 403 });
       }
     })();
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, requestedInstitutionId]);
 
   async function logout() {
     if (loggingOut) return;
@@ -245,21 +273,28 @@ function Dashboard() {
     <div className="m3-feedback m3-feedback-error" role="alert">{greenfield07ErrorMessage(state.error)}</div>
   </PremiumShell>;
 
+  if (state.needsInstitutionSelection) return <PremiumShell eyebrow="محدودهٔ مدیریت" title="انتخاب مؤسسه"
+    description="این حساب در چند مؤسسه دسترسی مدیریتی جاری دارد. برای ادامه یک محدوده را انتخاب کنید.">
+    <div className="g08-scope-list" aria-label="مؤسسه‌های قابل مدیریت">{state.scopes.map((scope) => <Link key={scope.institution_id}
+      className="m3-secondary-button" to={`${ROOT}/dashboard?institution=${encodeURIComponent(scope.institution_id)}`}>{scope.name} · {scope.code}</Link>)}</div>
+  </PremiumShell>;
+
   const { authority } = state;
+  const selectedQuery = G08_MUTATIONS_ENABLED ? `?institution=${encodeURIComponent(authority.institution_id)}` : "";
   return <div className="m3-preview m3-dashboard g07-premium-dashboard" lang="fa" dir="rtl">
     <aside className="m3-dashboard-sidebar">
       <Brand /><div className="m3-sidebar-divider" />
       <div className="m3-sidebar-heading">مدیریت مؤسسه</div>
       <nav className="g07-desktop-nav" aria-label="ناوبری مدیریت مؤسسه">
-        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard`}><SpaceDashboardRounded /> نمای کلی</Link>
-        <Link className="m3-side-link" to={`${ROOT}/members`}><GroupsOutlined /> اعضا</Link>
-        <Link className="m3-side-link" to={`${ROOT}/institution`}><AccountBalanceOutlined /> اطلاعات مؤسسه</Link>
+        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard${selectedQuery}`}><SpaceDashboardRounded /> نمای کلی</Link>
+        <Link className="m3-side-link" to={`${ROOT}/members${selectedQuery}`}><GroupsOutlined /> اعضا</Link>
+        <Link className="m3-side-link" to={`${ROOT}/institution${selectedQuery}`}><AccountBalanceOutlined /> اطلاعات مؤسسه</Link>
         <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /> دوره‌ها <span>به‌زودی</span></button>
       </nav>
       <nav className="g07-mobile-nav" aria-label="ناوبری موبایل مدیریت مؤسسه">
-        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard`}><SpaceDashboardRounded /><span>نمای کلی</span></Link>
-        <Link className="m3-side-link" to={`${ROOT}/members`}><GroupsOutlined /><span>اعضا</span></Link>
-        <Link className="m3-side-link" to={`${ROOT}/institution`}><AccountBalanceOutlined /><span>مؤسسه</span></Link>
+        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard${selectedQuery}`}><SpaceDashboardRounded /><span>نمای کلی</span></Link>
+        <Link className="m3-side-link" to={`${ROOT}/members${selectedQuery}`}><GroupsOutlined /><span>اعضا</span></Link>
+        <Link className="m3-side-link" to={`${ROOT}/institution${selectedQuery}`}><AccountBalanceOutlined /><span>مؤسسه</span></Link>
         <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /><span>دوره‌ها</span></button>
       </nav>
       <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><CheckCircleRounded /><strong>دسترسی تأیید شد</strong><span>عضویت مؤسسه از وضعیت جاری سرور</span></div>
@@ -293,7 +328,7 @@ function Dashboard() {
           <section className="m3-content-card g07-module-empty" aria-labelledby="g07-module-heading">
             <div className="m3-card-heading"><div><span className="m3-card-kicker">ماژول‌های مؤسسه</span><h2 id="g07-module-heading">مدیریت اعضا و دوره‌ها</h2></div><GroupsOutlined /></div>
             <div className="m3-empty-course"><div className="m3-empty-illustration"><GroupsOutlined /></div><h3>مدیریت اعضای مؤسسه</h3>
-              <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. تغییر وضعیت و نقش تا آماده‌شدن گردش‌کار مجاز و ثبت رویداد آن غیرفعال است.</p><Link className="g08-open-members" to={`${ROOT}/members`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
+              <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. تغییر وضعیت و نقش تا آماده‌شدن گردش‌کار مجاز و ثبت رویداد آن غیرفعال است.</p><Link className="g08-open-members" to={`${ROOT}/members${selectedQuery}`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
           </section>
           <InstitutionSummary institution={state.summary.institution} />
         </div>
@@ -309,5 +344,6 @@ export default function Greenfield07AuthRoutes() {
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="dashboard" element={<Dashboard />} /><Route path="institution" element={<InstitutionDetails />} /><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /><Route path="*" element={<Navigate to="login" replace />} />
+    <Route path="invitation/:institutionId/:invitationId" element={<InvitationAcceptance />} />
   </Routes></Provider>;
 }
