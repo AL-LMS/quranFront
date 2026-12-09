@@ -1,4 +1,4 @@
-.g08-persistent-layout{display:block;min-height:100vh;overflow-x:hidden}
+.m3-preview.g08-persistent-layout{display:block;min-height:100vh;overflow-x:hidden}
 .g08-persistent-sidebar{position:fixed;inset-block:0;inset-inline-start:0;z-index:20;width:270px;box-sizing:border-box;overflow-y:auto}
 .g08-layout-brand{display:block;color:inherit;text-decoration:none}
 .g08-layout-brand .m3-brand{margin-inline:auto}
