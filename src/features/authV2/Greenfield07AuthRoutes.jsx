@@ -17,7 +17,9 @@ import "../../design-system/alLmsDesignSystem.css";
 import "./V2PreviewExperience.css";
 import "./greenfield07Premium.css";
 
-const ROOT = "/__integration/g07-auth";
+const ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
+  ? "/__integration/g08-admin"
+  : "/__integration/g07-auth";
 const AuthContext = createContext(null);
 const API = createGreenfield07HttpApi();
 const PREMIUM_BOTTOM_NOTE = "هویت و دسترسی شما فقط از وضعیت ثبت‌شده در سامانه بررسی می‌شود.";

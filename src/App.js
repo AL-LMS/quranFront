@@ -113,6 +113,12 @@ const Greenfield07HttpAuthRoutes =
   })
     ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
     : null;
+// Reuse the accepted purple auth/admin journey with a separate fixed G08
+// loopback proxy. This route is absent from production builds.
+const Greenfield08AdminHttpRoutes =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
+    ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
+    : null;
 // This extra opt-in is a hardcoded build-time dev gate. The chunk and route
 // must not be reachable through the ordinary production app.
 const M5TeacherCoursePreview =
@@ -189,6 +195,8 @@ function App() {
       location.pathname.startsWith("/__preview/m3-auth/"));
   const greenfield07HttpRouteActive = Boolean(Greenfield07HttpAuthRoutes) &&
     location.pathname.startsWith("/__integration/g07-auth");
+  const greenfield08AdminHttpRouteActive = Boolean(Greenfield08AdminHttpRoutes) &&
+    location.pathname.startsWith("/__integration/g08-admin");
   const m6LocalManagementRouteActive =
     Boolean(M6ManagementLocalPreview) &&
     location.pathname === "/__preview/m6-management";
@@ -201,7 +209,7 @@ function App() {
   });
   return (
     <CacheProvider value={cacheRtl}>
-      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !m6LocalManagementRouteActive &&
+      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         {RealMvpAdminPreview && (
@@ -302,6 +310,12 @@ function App() {
           <Route
             path="/__integration/g07-auth/*"
             element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Greenfield07HttpAuthRoutes /></Suspense>}
+          />
+        )}
+        {Greenfield08AdminHttpRoutes && (
+          <Route
+            path="/__integration/g08-admin/*"
+            element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Greenfield08AdminHttpRoutes /></Suspense>}
           />
         )}
         <Route path="/login" element={<Login />} />
