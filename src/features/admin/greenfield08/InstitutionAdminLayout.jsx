@@ -164,4 +164,3 @@ export function InstitutionAdminLayout() {
     </div>
   </AdminContext.Provider>;
 }
-
