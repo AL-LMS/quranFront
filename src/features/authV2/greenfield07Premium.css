@@ -1,0 +1,100 @@
+/* Integration route uses the accepted M3 components. These selectors only tune
+   the real-HTTP presentation and the institution-specific dashboard content. */
+.m3-preview {
+  --m3-ink: var(--al-color-text);
+  --m3-brand: var(--al-color-primary);
+  --m3-brand-dark: var(--al-color-primary-dark);
+  --m3-line: var(--al-color-border);
+  font-family: var(--al-font-body);
+}
+.m3-preview, .m3-preview * { font-family: var(--al-font-body) !important; }
+.m3-preview button:focus-visible, .m3-preview a:focus-visible, .m3-preview input:focus-visible,
+.m3-preview summary:focus-visible { outline: 3px solid #776BD5; outline-offset: 3px; }
+.m3-auth-lead, .m3-field-hint, .m3-form-secure, .m3-under-card, .m3-code-help,
+.m3-otp-callout small, .m3-brand small { color: #555D78; }
+.m3-auth-showcase .m3-brand-light small { color: #EEEAFE; }
+.m3-field > label { color: #34395F; }
+.m3-input-wrap input::placeholder { color: #68718A; }
+.m3-subtle-notice { color: #545E78; }
+.m3-form-help-unavailable { color: #555D78; font-size: 12px; text-align: left; }
+.m3-otp-intro { color: #4F478F; }
+.g07-premium-dashboard { min-height: 100dvh; }
+.g07-premium-dashboard .m3-dashboard-sidebar { z-index: 2; }
+.g07-premium-dashboard .m3-sidebar-heading { color: #535C78; }
+.g07-premium-dashboard .m3-sidebar-support { color: #4D438F; }
+.g07-premium-dashboard .m3-sidebar-support span { color: #4F5875; line-height: 1.7; }
+.g07-premium-dashboard .m3-dashboard-subtitle { color: #535D79; }
+.g07-premium-dashboard .m3-dashboard-footnote { color: #535D79; }
+.g07-admin-welcome { min-height: 218px; }
+.g07-admin-welcome .m3-welcome-content { max-width: 760px; }
+.g07-admin-welcome .m3-welcome-content h2 { overflow-wrap: anywhere; }
+.g07-admin-welcome .m3-welcome-actions > span { line-height: 1.9; overflow-wrap: anywhere; }
+.g07-admin-welcome .m3-welcome-actions bdi { color: #FFFFFF; font-size: 12px; }
+.g07-admin-welcome .m3-welcome-book svg { font-size: 60px; }
+.g07-admin-summary .m3-summary-card { min-height: 96px; }
+.g07-admin-summary .m3-summary-card strong { color: #34395F; }
+.g07-admin-summary .m3-summary-card small { color: #535D79; line-height: 1.7; }
+.g07-admin-summary .m3-summary-active { color: #176B58; }
+.g07-summary-id { margin-right: auto; max-width: 145px; overflow-wrap: anywhere; color: #393674; font-size: 11px; font-weight: 750; text-align: left; }
+.g07-admin-content { align-items: stretch; }
+.g07-admin-content .m3-content-card { min-width: 0; }
+.g07-admin-content .m3-card-kicker { color: #514783; }
+.g07-admin-content .m3-card-heading h2 { color: #30345F; }
+.g07-module-empty .m3-empty-course { min-height: 250px; display: flex; flex-direction: column; justify-content: center; }
+.g07-module-empty .m3-empty-course p { color: #535D79; }
+.g07-module-empty .m3-empty-course > span { color: #5145A6; }
+.g07-authority-list { display: grid; gap: 0; margin: 0; }
+.g07-authority-list > div { display: grid; grid-template-columns: minmax(100px, .7fr) minmax(0, 1.3fr); gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid #E8E9F2; }
+.g07-authority-list > div:last-child { border-bottom: 0; }
+.g07-authority-list dt { color: #535D79; font-size: 13px; }
+.g07-authority-list dd { min-width: 0; margin: 0; color: #30345F; font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+.g07-technical-id { direction: ltr; text-align: left; unicode-bidi: isolate; font-size: 11px !important; }
+.g07-desktop-nav .g07-future-nav { position: relative; text-align: right; }
+.g07-future-nav:disabled { opacity: 1; cursor: not-allowed; color: #606985 !important; }
+.g07-future-nav > span { margin-right: auto; color: #535D79; font-size: 10px; white-space: nowrap; }
+.g07-premium-dashboard .g07-mobile-nav { display: none; }
+.g07-premium-dashboard .m3-header-logout { min-width: 42px; min-height: 42px; }
+.m3-preview .m3-visibility { width: 44px; height: 44px; }
+.g07-premium-dashboard .m3-header-logout:disabled,
+.g07-premium-dashboard .m3-logout-side:disabled { opacity: .58; }
+.g07-premium-dashboard .m3-dashboard-error { color: #842D3B; background: #FFF0F2; }
+.g07-premium-dashboard .m3-dashboard-loading { color: #535D79; }
+
+@media (max-width: 1200px) {
+  .g07-admin-summary .m3-summary-card { align-items: flex-start; }
+  .g07-summary-id { max-width: 125px; }
+}
+@media (max-width: 1030px) {
+  .g07-premium-dashboard .m3-dashboard-body { padding-inline: 24px; }
+  .g07-admin-content { grid-template-columns: 1fr; }
+  .g07-admin-summary { grid-template-columns: 1fr; }
+  .g07-admin-summary .m3-summary-card { min-height: 80px; }
+  .g07-summary-id { max-width: 45%; }
+}
+@media (max-width: 660px) {
+  .m3-form-help-unavailable { max-width: 58%; line-height: 1.7; }
+  .g07-premium-dashboard .m3-dashboard-sidebar { padding: 8px 14px 10px; }
+  .g07-premium-dashboard .m3-dashboard-sidebar .m3-brand { margin: 0; }
+  .g07-premium-dashboard .m3-dashboard-sidebar .m3-brand small { display: none; }
+  .g07-premium-dashboard .m3-sidebar-divider,
+  .g07-premium-dashboard .m3-sidebar-heading,
+  .g07-premium-dashboard .g07-desktop-nav,
+  .g07-premium-dashboard .m3-sidebar-bottom { display: none; }
+  .g07-premium-dashboard .g07-mobile-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+  .g07-premium-dashboard .g07-mobile-nav .m3-side-link { min-width: 0; min-height: 46px; justify-content: center; gap: 6px; padding: 4px 5px; border-radius: 10px; font-size: 11px; }
+  .g07-premium-dashboard .g07-mobile-nav .m3-side-link svg { font-size: 17px; }
+  .g07-premium-dashboard .g07-mobile-nav .g07-future-nav > span { display: none; }
+  .g07-premium-dashboard .m3-dashboard-header { padding: 0 14px; }
+  .g07-premium-dashboard .m3-header-logout { min-width: 44px; min-height: 44px; }
+  .g07-premium-dashboard .m3-dashboard-body { padding: 22px 15px 34px; }
+  .g07-admin-welcome .m3-welcome-content { padding: 21px 19px; }
+  .g07-admin-welcome .m3-welcome-content h2 { font-size: 22px; }
+  .g07-admin-welcome .m3-welcome-content p { font-size: 12px; }
+  .g07-admin-welcome .m3-welcome-actions { gap: 5px; }
+  .g07-admin-welcome .m3-welcome-actions > span { font-size: 10px; }
+  .g07-admin-summary { gap: 8px; }
+  .g07-admin-summary .m3-summary-card { align-items: center; }
+  .g07-summary-id { max-width: 41%; font-size: 10px; }
+  .g07-authority-list > div { grid-template-columns: 1fr; gap: 4px; }
+  .g07-module-empty .m3-empty-course { padding-inline: 16px; }
+}

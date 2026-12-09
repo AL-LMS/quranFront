@@ -39,7 +39,7 @@ function Mark({ light = false }) {
   );
 }
 
-function Brand({ light = false }) {
+export function Brand({ light = false }) {
   return (
     <div className={`m3-brand ${light ? "m3-brand-light" : ""}`}>
       <Mark light={light} />
@@ -52,12 +52,26 @@ function PreviewNotice() {
   return <span className="m3-preview-chip"><span className="m3-preview-dot" /> پیش‌نمایش آزمایشی</span>;
 }
 
-function AuthShell({ eyebrow, title, description, children, footer }) {
+export function AuthShell({
+  eyebrow,
+  title,
+  description,
+  children,
+  footer,
+  root = ROOT,
+  preview = true,
+  helpHref = `${ROOT}/recovery`,
+  topbarLabel = "ورود امن",
+  bottomNote = "ارتباط محلی و آزمایشی · اطلاعات واقعی وارد نکنید",
+}) {
   return (
     <div className="m3-preview m3-auth-screen" lang="fa" dir="rtl">
       <header className="m3-topbar">
-        <Link className="m3-topbar-brand" to={`${ROOT}/login`} aria-label="دارالقرآن — صفحهٔ ورود"><Brand /></Link>
-        <div className="m3-topbar-actions"><PreviewNotice /><Link className="m3-topbar-help" to={`${ROOT}/recovery`}><SupportAgentOutlined fontSize="small" /> راهنمای ورود</Link></div>
+        <Link className="m3-topbar-brand" to={`${root}/login`} aria-label="دارالقرآن — صفحهٔ ورود"><Brand /></Link>
+        <div className="m3-topbar-actions">
+          {preview ? <PreviewNotice /> : <span className="m3-preview-chip"><span className="m3-preview-dot" /> {topbarLabel}</span>}
+          {helpHref && <Link className="m3-topbar-help" to={helpHref}><SupportAgentOutlined fontSize="small" /> راهنمای ورود</Link>}
+        </div>
       </header>
       <div className="m3-auth-layout">
         <div className="m3-auth-content">
@@ -68,7 +82,7 @@ function AuthShell({ eyebrow, title, description, children, footer }) {
             {children}
             {footer && <div className="m3-auth-footer">{footer}</div>}
           </div>
-          <div className="m3-under-card"><LockOutlined fontSize="small" /> ارتباط محلی و آزمایشی · اطلاعات واقعی وارد نکنید</div>
+          <div className="m3-under-card"><LockOutlined fontSize="small" /> {bottomNote}</div>
         </div>
         <aside className="m3-auth-showcase" aria-label="معرفی سامانه دارالقرآن">
           <div className="m3-showcase-mesh" />
@@ -89,7 +103,7 @@ function AuthShell({ eyebrow, title, description, children, footer }) {
   );
 }
 
-function Field({ label, name, value, onChange, error, type = "text", inputMode, autoComplete, placeholder, endAdornment, hint, maxLength }) {
+export function Field({ label, name, value, onChange, error, type = "text", inputMode, autoComplete, placeholder, endAdornment, hint, maxLength }) {
   const generatedId = useId();
   const fieldId = `m3-${name}-${generatedId.replace(/:/g, "")}`;
   return (
@@ -106,27 +120,27 @@ function Field({ label, name, value, onChange, error, type = "text", inputMode, 
   );
 }
 
-function PasswordField({ name = "password", label = "رمز عبور", value, onChange, error, autoComplete = "current-password", hint }) {
+export function PasswordField({ name = "password", label = "رمز عبور", value, onChange, error, autoComplete = "current-password", hint }) {
   const [visible, setVisible] = useState(false);
   return <Field name={name} label={label} value={value} onChange={onChange} error={error} type={visible ? "text" : "password"}
     autoComplete={autoComplete} hint={hint} endAdornment={<button type="button" className="m3-visibility" aria-label={visible ? `مخفی کردن ${label}` : `نمایش ${label}`}
       onClick={() => setVisible((current) => !current)}>{visible ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}</button>} />;
 }
 
-function PhoneField({ name = "phone", label = "شماره تلفن", value, onChange, error, autoComplete = "tel-national" }) {
+export function PhoneField({ name = "phone", label = "شماره تلفن", value, onChange, error, autoComplete = "tel-national" }) {
   return <Field name={name} label={label} value={value} onChange={(event) => onChange(v2DomesticPhoneEntry(event.target.value))}
     error={error} inputMode="tel" autoComplete={autoComplete} placeholder="0912 000 0001" maxLength={32} />;
 }
 
-function Feedback({ error, success }) {
+export function Feedback({ error, success }) {
   return <>{error && <div className="m3-feedback m3-feedback-error" role="alert">{error}</div>}{success && <div className="m3-feedback m3-feedback-success" role="status"><CheckCircleRounded fontSize="small" />{success}</div>}</>;
 }
 
-function PrimaryButton({ children, busy = false }) {
+export function PrimaryButton({ children, busy = false }) {
   return <button className="m3-primary-button" type="submit" disabled={busy}><span>{busy ? "لطفاً صبر کنید…" : children}</span><ArrowBackRounded fontSize="small" /></button>;
 }
 
-function SecondaryLinks({ children }) {
+export function SecondaryLinks({ children }) {
   return <div className="m3-secondary-links">{children}</div>;
 }
 

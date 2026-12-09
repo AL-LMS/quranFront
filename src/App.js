@@ -81,6 +81,7 @@ import { m5UuidCatalogEnabled } from "./features/uuidCatalogLocal/uuidCatalogGat
 import { m6ManagementPreviewEnabled } from "./features/m6ManagementLocal/m6ManagementGate";
 import { pilotAccessPreviewEnabledForBuild } from "./features/pilotAccess/pilotAccessGate";
 import { v2AuthPreviewEnabled } from "./features/authV2/v2AuthGate";
+import { greenfield07HttpAuthEnabled } from "./features/authV2/greenfield07AuthGate";
 import EnrollmentPreviewPage from "./features/enrollmentPreview/EnrollmentPreviewPage";
 import { enrollmentPreviewEnabledForBuild } from "./features/enrollmentPreview/enrollmentPreviewGate";
 import {
@@ -105,6 +106,13 @@ const V2AuthPreviewRoutes = v2AuthPreviewEnabled({
 })
   ? lazy(() => import("./features/authV2/V2AuthPreviewRoutes"))
   : null;
+const Greenfield07HttpAuthRoutes =
+  greenfield07HttpAuthEnabled({
+    dev: import.meta.env.DEV,
+    flag: import.meta.env.VITE_ENABLE_G07_HTTP_AUTH,
+  })
+    ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
+    : null;
 // This extra opt-in is a hardcoded build-time dev gate. The chunk and route
 // must not be reachable through the ordinary production app.
 const M5TeacherCoursePreview =
@@ -179,6 +187,8 @@ function App() {
     Boolean(V2AuthPreviewRoutes) &&
     (location.pathname === "/__preview/m3-auth" ||
       location.pathname.startsWith("/__preview/m3-auth/"));
+  const greenfield07HttpRouteActive = Boolean(Greenfield07HttpAuthRoutes) &&
+    location.pathname.startsWith("/__integration/g07-auth");
   const m6LocalManagementRouteActive =
     Boolean(M6ManagementLocalPreview) &&
     location.pathname === "/__preview/m6-management";
@@ -191,7 +201,7 @@ function App() {
   });
   return (
     <CacheProvider value={cacheRtl}>
-      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !m6LocalManagementRouteActive &&
+      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         {RealMvpAdminPreview && (
@@ -286,6 +296,12 @@ function App() {
                 <V2AuthPreviewRoutes />
               </Suspense>
             }
+          />
+        )}
+        {Greenfield07HttpAuthRoutes && (
+          <Route
+            path="/__integration/g07-auth/*"
+            element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Greenfield07HttpAuthRoutes /></Suspense>}
           />
         )}
         <Route path="/login" element={<Login />} />

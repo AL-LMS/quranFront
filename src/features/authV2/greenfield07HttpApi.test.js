@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+import { createGreenfield07HttpApi, Greenfield07ApiError, selectGreenfield07Transport } from "./greenfield07HttpApi";
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+describe("GREENFIELD-07 HTTP authentication transport", () => {
+  it("uses cookie credentials, obtains CSRF, never sends role or account identity, and accepts only no-bearer session responses", async () => {
+    const fetcher = vi.fn(async (path) => {
+      if (path.endsWith("/csrf")) return json({ csrf_token: "csrf-memory" });
+      if (path.endsWith("/signin/password")) return json({ authenticated: true, csrf_token: "csrf-session" });
+      if (path.endsWith("/session")) return json({ authenticated: true, account_id: "2edff5af-d232-4000-8000-000000000001" });
+      throw new Error("unexpected API call");
+    });
+    const api = createGreenfield07HttpApi({ fetcher });
+    expect(await api.signinPassword("09120000001", "not-a-real-password")).toEqual({ authenticated: true });
+    expect((await api.session()).authenticated).toBe(true);
+    const post = fetcher.mock.calls.find(([path]) => path.endsWith("/signin/password"));
+    expect(post[1].credentials).toBe("include");
+    expect(post[1].headers["X-CSRF-Token"]).toBe("csrf-memory");
+    expect(JSON.parse(post[1].body)).toEqual({ phone: "09120000001", password: "not-a-real-password" });
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include")).toBe(true);
+  });
+
+  it("maps registration and OTP wire fields and accepts no browser continuity proof", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) :
+      path.endsWith("/signup") ? json({ challenge_id: "c1", expires_in: 300 }, 202) :
+      path.endsWith("/phone/verify") ? json({ phone_verified: true, account_id: "account" }) :
+      path.endsWith("/signin/otp/request") ? json({ accepted: true, challenge_id: "c2", expires_in: 300 }, 202) :
+      path.endsWith("/signin/otp/verify") ? json({ authenticated: true, csrf_token: "csrf-session" }) : json({ code: "invalid_request" }, 400));
+    const api = createGreenfield07HttpApi({ fetcher });
+    expect((await api.signup({ phone: "09120000001", password: "synthetic-only-password" })).challengeId).toBe("c1");
+    expect(await api.verifyPhone("c1", "123456")).toEqual({ accountId: "account" });
+    expect((await api.requestSigninOtp("09120000001")).challengeId).toBe("c2");
+    expect(await api.signinOtp("c2", "123456")).toEqual({ authenticated: true });
+    expect(fetcher.mock.calls.every(([path]) => path.startsWith("/api/v2/auth"))).toBe(true);
+  });
+
+  it("does not fall back after network or server failures", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) : json({ code: "authentication_unavailable", detail: "secret" }, 503));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await expect(api.signinPassword("09120000001", "x")).rejects.toMatchObject({ status: 503, code: "authentication_unavailable" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(selectGreenfield07Transport("http", { http: api })).toBe(api);
+    expect(() => selectGreenfield07Transport("http", { synthetic: {} })).toThrow();
+  });
+
+  it("never surfaces unsafe response bodies", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) : json({ code: "invalid_credentials", detail: "password leaked" }, 401));
+    const api = createGreenfield07HttpApi({ fetcher });
+    let error;
+    try { await api.signinPassword("09120000001", "x"); } catch (caught) { error = caught; }
+    expect(error).toBeInstanceOf(Greenfield07ApiError);
+    expect(error.message).not.toContain("password leaked");
+  });
+
+  it("preserves a CSRF rejection from the pre-mutation token request without sending the mutation", async () => {
+    const fetcher = vi.fn(async () => json({ code: "csrf_rejected" }, 403));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await expect(api.logout()).rejects.toMatchObject({ status: 403, code: "csrf_rejected" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toMatch(/\/csrf$/);
+  });
+});
