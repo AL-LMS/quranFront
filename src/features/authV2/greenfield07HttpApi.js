@@ -12,7 +12,7 @@ export class Greenfield07ApiError extends Error {
 export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args) } = {}) {
   let csrfToken = "";
 
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, basePath = PREFIX } = {}) {
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (method !== "GET") {
@@ -39,7 +39,7 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     }
     let response;
     try {
-      response = await fetcher(`${PREFIX}${path}`, {
+      response = await fetcher(`${basePath}${path}`, {
         method, credentials: "include", cache: "no-store", headers,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
@@ -85,6 +85,18 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
     async institutionAuthority() { return request("/institution-authority"); },
+    async adminInstitution() { return request("/institution", { basePath: "/api/v2/admin" }); },
+    async adminSummary() { return request("/dashboard-summary", { basePath: "/api/v2/admin" }); },
+    async adminMembers({ page = 1, pageSize = 25, status, search } = {}) {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+      if (status) query.set("status", status);
+      if (search) query.set("search", search);
+      return request(`/members?${query}`, { basePath: "/api/v2/admin" });
+    },
+    async adminMember(accountId) {
+      if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) throw new Greenfield07ApiError(400, "invalid_request");
+      return request(`/members/${encodeURIComponent(accountId)}`, { basePath: "/api/v2/admin" });
+    },
     async csrf() {
       const payload = await request("/csrf");
       if (typeof payload?.csrf_token !== "string" || !payload.csrf_token) throw new Greenfield07ApiError(502, "invalid_response");

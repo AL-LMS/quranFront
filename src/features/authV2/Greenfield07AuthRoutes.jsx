@@ -9,6 +9,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
+import InstitutionMembers, { InstitutionDetails } from "../admin/greenfield08/InstitutionMembers";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
@@ -163,14 +164,13 @@ function LoadingPanel() {
   return <div className="m3-dashboard-loading" role="status" aria-live="polite">در حال دریافت اطلاعات نشست امن…</div>;
 }
 
-function InstitutionSummary({ authority, profile }) {
+function InstitutionSummary({ institution }) {
   return <section className="g07-authority-card m3-content-card" aria-labelledby="g07-institution-heading">
     <div className="m3-card-heading"><div><span className="m3-card-kicker">هویت سازمانی</span><h2 id="g07-institution-heading">اطلاعات مؤسسه</h2></div><AccountBalanceOutlined /></div>
     <dl className="g07-authority-list">
-      <div><dt>نام مؤسسه</dt><dd>{authority.institution_name}</dd></div>
-      <div><dt>کد مؤسسه</dt><dd dir="ltr" className="g07-technical-id">{authority.institution_code}</dd></div>
-      <div><dt>شناسهٔ مؤسسه</dt><dd dir="ltr" className="g07-technical-id">{authority.institution_id}</dd></div>
-      <div><dt>شناسهٔ حساب</dt><dd dir="ltr" className="g07-technical-id">{profile.account_id}</dd></div>
+      <div><dt>نام مؤسسه</dt><dd>{institution.name}</dd></div>
+      <div><dt>کد مؤسسه</dt><dd dir="ltr" className="g07-technical-id">{institution.code}</dd></div>
+      <div><dt>وضعیت مؤسسه</dt><dd>{{ active: "فعال", suspended: "متوقف", closed: "بسته" }[institution.status] || "نامشخص"}</dd></div>
     </dl>
   </section>;
 }
@@ -184,13 +184,16 @@ function Dashboard() {
       setState({ loading: true });
       try {
         const session = await API.session();
-        const [profile, authority] = await Promise.all([API.profile(), API.institutionAuthority()]);
+        const [profile, authority, summary] = await Promise.all([API.profile(), API.institutionAuthority(), API.adminSummary()]);
         const consistent = session?.authenticated === true && typeof session.account_id === "string" &&
           profile?.account_id === session.account_id && authority?.account_id === session.account_id &&
           authority?.scope === "institution" && typeof authority.institution_id === "string" &&
           typeof authority.institution_code === "string" && typeof authority.institution_name === "string" &&
-          authority.institution_name.trim().length > 0;
-        if (active && consistent) setState({ loading: false, profile, authority });
+          authority.institution_name.trim().length > 0 && summary?.institution?.institution_id === authority.institution_id &&
+          summary.institution.name === authority.institution_name && summary.institution.code === authority.institution_code && summary.institution.status === "active" && Number.isInteger(summary.total) &&
+          summary.members && ["active", "suspended", "removed"].every((key) => Number.isInteger(summary.members[key]) && summary.members[key] >= 0) &&
+          summary.total === summary.members.active + summary.members.suspended + summary.members.removed;
+        if (active && consistent) setState({ loading: false, profile, authority, summary });
         else if (active) setState({ loading: false, forbidden: true });
       } catch (error) {
         if (active) setState({ loading: false, error, forbidden: error?.status === 403 });
@@ -240,19 +243,21 @@ function Dashboard() {
     <div className="m3-feedback m3-feedback-error" role="alert">{greenfield07ErrorMessage(state.error)}</div>
   </PremiumShell>;
 
-  const { profile, authority } = state;
+  const { authority } = state;
   return <div className="m3-preview m3-dashboard g07-premium-dashboard" lang="fa" dir="rtl">
     <aside className="m3-dashboard-sidebar">
       <Brand /><div className="m3-sidebar-divider" />
       <div className="m3-sidebar-heading">مدیریت مؤسسه</div>
       <nav className="g07-desktop-nav" aria-label="ناوبری مدیریت مؤسسه">
         <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard`}><SpaceDashboardRounded /> نمای کلی</Link>
-        <button className="m3-side-link g07-future-nav" type="button" disabled><GroupsOutlined /> اعضا <span>به‌زودی</span></button>
+        <Link className="m3-side-link" to={`${ROOT}/members`}><GroupsOutlined /> اعضا</Link>
+        <Link className="m3-side-link" to={`${ROOT}/institution`}><AccountBalanceOutlined /> اطلاعات مؤسسه</Link>
         <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /> دوره‌ها <span>به‌زودی</span></button>
       </nav>
       <nav className="g07-mobile-nav" aria-label="ناوبری موبایل مدیریت مؤسسه">
         <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard`}><SpaceDashboardRounded /><span>نمای کلی</span></Link>
-        <button className="m3-side-link g07-future-nav" type="button" disabled><GroupsOutlined /><span>اعضا</span></button>
+        <Link className="m3-side-link" to={`${ROOT}/members`}><GroupsOutlined /><span>اعضا</span></Link>
+        <Link className="m3-side-link" to={`${ROOT}/institution`}><AccountBalanceOutlined /><span>مؤسسه</span></Link>
         <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /><span>دوره‌ها</span></button>
       </nav>
       <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><CheckCircleRounded /><strong>دسترسی تأیید شد</strong><span>عضویت مؤسسه از وضعیت جاری سرور</span></div>
@@ -280,14 +285,15 @@ function Dashboard() {
           <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><AccountBalanceOutlined /></span><div><strong>کد مؤسسه</strong><small>دریافت‌شده از مرجع سازمانی</small></div><bdi dir="ltr" className="g07-summary-id">{authority.institution_code}</bdi></div>
           <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-mint"><AccountCircleOutlined /></span><div><strong>حساب کاربری</strong><small>هویت تأییدشدهٔ نشست</small></div><span className="m3-summary-value m3-summary-active">فعال</span></div>
           <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-peach"><LockOutlined /></span><div><strong>وضعیت دسترسی</strong><small>عضویت و انتصاب جاری</small></div><span className="m3-summary-value m3-summary-active">تأییدشده</span></div>
+          <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><GroupsOutlined /></span><div><strong>اعضای فعال</strong><small>آمار زندهٔ مؤسسه</small></div><span className="m3-summary-value">{new Intl.NumberFormat("fa-IR").format(state.summary.members.active)}</span></div>
         </section>
         <div className="m3-content-columns g07-admin-content">
           <section className="m3-content-card g07-module-empty" aria-labelledby="g07-module-heading">
             <div className="m3-card-heading"><div><span className="m3-card-kicker">ماژول‌های مؤسسه</span><h2 id="g07-module-heading">مدیریت اعضا و دوره‌ها</h2></div><GroupsOutlined /></div>
-            <div className="m3-empty-course"><div className="m3-empty-illustration"><MenuBookRounded /></div><h3>ماژول‌های مدیریتی هنوز متصل نشده‌اند</h3>
-              <p>این نسخه فقط هویت مؤسسه و دسترسی جاری شما را نمایش می‌دهد. فهرست اعضا، دوره‌ها و گزارش‌ها تا آماده‌شدن سرویس مربوط در دسترس نیست.</p><span>داده یا آماری در این بخش ساخته نمی‌شود</span></div>
+            <div className="m3-empty-course"><div className="m3-empty-illustration"><GroupsOutlined /></div><h3>مدیریت اعضای مؤسسه</h3>
+              <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. تغییر وضعیت و نقش تا آماده‌شدن گردش‌کار مجاز و ثبت رویداد آن غیرفعال است.</p><Link className="g08-open-members" to={`${ROOT}/members`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
           </section>
-          <InstitutionSummary authority={authority} profile={profile} />
+          <InstitutionSummary institution={state.summary.institution} />
         </div>
         <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
       </main>
@@ -300,6 +306,6 @@ export default function Greenfield07AuthRoutes() {
     <Route index element={<Navigate to="login" replace />} /><Route path="login" element={<Login />} />
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
-    <Route path="dashboard" element={<Dashboard />} /><Route path="*" element={<Navigate to="login" replace />} />
+    <Route path="dashboard" element={<Dashboard />} /><Route path="institution" element={<InstitutionDetails />} /><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /><Route path="*" element={<Navigate to="login" replace />} />
   </Routes></Provider>;
 }

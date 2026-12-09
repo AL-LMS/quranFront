@@ -1,0 +1,71 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import InstitutionMembers from "./InstitutionMembers";
+import adminContract from "./greenfield08-admin-api-v1.json";
+
+const api = vi.hoisted(() => ({
+  session: vi.fn(), institutionAuthority: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
+}));
+const MEMBER_ID = "00000000-0000-0000-0000-000000000022";
+vi.mock("../../authV2/greenfield07HttpApi", () => ({
+  createGreenfield07HttpApi: () => api,
+  greenfield07ErrorMessage: () => "سرویس در دسترس نیست.",
+}));
+
+function renderAt(path) {
+  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Routes>} /></Routes></MemoryRouter>);
+}
+
+describe("GREENFIELD-08 institution member screens", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.session.mockResolvedValue({ authenticated: true, account_id: "admin-account" });
+    api.institutionAuthority.mockResolvedValue({ account_id: "admin-account", scope: "institution" });
+    api.adminMembers.mockResolvedValue({ items: [
+      { account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", joined_at: "2026-01-01T00:00:00Z" },
+    ], page: 1, page_size: 25, total: 1 });
+    api.adminMember.mockResolvedValue({ account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", joined_at: "2026-01-01T00:00:00Z" });
+  });
+
+  it("keeps the mirrored v1 contract read-only and institution-scoped", () => {
+    expect(adminContract.version).toBe(1);
+    expect(adminContract.base_path).toBe("/api/v2/admin");
+    expect(adminContract.endpoints.every((endpoint) => endpoint.method === "GET")).toBe(true);
+    expect(adminContract.authentication).toContain("never accepted from the request");
+  });
+
+  it("loads server-scoped members and hides account UUIDs from ordinary rows", async () => {
+    renderAt("/__integration/g07-auth/members");
+    expect(await screen.findByText("اعضای مؤسسه")).toBeInTheDocument();
+    expect((await screen.findAllByRole("row")).length).toBe(2);
+    expect(screen.getByRole("row", { name: /فعال/ })).toBeInTheDocument();
+    expect(screen.queryByText(MEMBER_ID)).not.toBeInTheDocument();
+    expect(api.adminMembers).toHaveBeenCalledWith({ page: 1, pageSize: 25, status: undefined, search: undefined });
+    fireEvent.click(screen.getByRole("link", { name: "مشاهده" }));
+    expect(await screen.findByRole("button", { name: /تغییر وضعیت عضویت/ })).toBeDisabled();
+  });
+
+  it("applies bounded search and status filters and pages through server results", async () => {
+    renderAt("/__integration/g07-auth/members");
+    await screen.findByText("عضو ۱");
+    fireEvent.change(screen.getByLabelText("جست‌وجوی کد عضو"), { target: { value: "abcd" } });
+    fireEvent.change(screen.getByLabelText("وضعیت عضویت"), { target: { value: "suspended" } });
+    fireEvent.click(screen.getByRole("button", { name: "جست‌وجو" }));
+    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "suspended", search: "abcd" }));
+  });
+
+  it("loads a member detail only after session and authority verification", async () => {
+    renderAt(`/__integration/g07-auth/members/${MEMBER_ID}`);
+    expect(await screen.findByRole("heading", { name: "اطلاعات عضو" })).toBeInTheDocument();
+    expect(api.adminMember).toHaveBeenCalledWith(MEMBER_ID);
+    expect(screen.getByText("وضعیت عضویت")).toBeInTheDocument();
+  });
+
+  it("does not request member data when institution authority is denied", async () => {
+    api.institutionAuthority.mockRejectedValue({ status: 403 });
+    renderAt("/__integration/g07-auth/members");
+    expect(await screen.findByText("دسترسی جاری مدیریت مؤسسه تأیید نشد.")).toBeInTheDocument();
+    expect(api.adminMembers).not.toHaveBeenCalled();
+  });
+});

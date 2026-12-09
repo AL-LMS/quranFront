@@ -6,6 +6,7 @@ import Greenfield07AuthRoutes from "./Greenfield07AuthRoutes";
 const api = vi.hoisted(() => ({
   signup: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
+  adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
 }));
 vi.mock("./greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -28,6 +29,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.session.mockResolvedValue({ authenticated: true, account_id: "account-1" });
     api.profile.mockResolvedValue({ account_id: "account-1" });
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
+    api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
     api.logout.mockResolvedValue(undefined);
   });
 
@@ -39,10 +41,11 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
     await screen.findByRole("heading", { name: "مؤسسه" });
     expect(screen.getByRole("heading", { name: "داشبورد مؤسسه" })).toBeInTheDocument();
-    expect(screen.getByText("institution-1")).toHaveAttribute("dir", "ltr");
-    expect(screen.getAllByText("account-1")).toHaveLength(1);
-    expect(screen.getByText("account-1")).toHaveAttribute("dir", "ltr");
-    expect(screen.getByText(/فهرست اعضا، دوره‌ها و گزارش‌ها/)).toBeInTheDocument();
+    expect(screen.getAllByText("DEMO-1").some((node) => node.getAttribute("dir") === "ltr")).toBe(true);
+    expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
+    expect(screen.queryByText("account-1")).not.toBeInTheDocument();
+    expect(screen.getByText("۳")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /مشاهدهٔ اعضا/ })).toHaveAttribute("href", "/__integration/g07-auth/members");
     expect(api.signinPassword).toHaveBeenCalledWith("09120000001", "synthetic-password");
     expect(api.session).toHaveBeenCalledTimes(1);
     expect(api.institutionAuthority).toHaveBeenCalledTimes(1);
@@ -136,7 +139,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
     await screen.findByText("درخواست ناموفق");
     expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
-    expect(screen.getByText("institution-1")).toBeInTheDocument();
+    expect(screen.getAllByText("DEMO-1").length).toBeGreaterThan(0);
     expect(api.session).toHaveBeenCalledTimes(2);
     expect(api.logout).toHaveBeenCalledTimes(1);
   });
