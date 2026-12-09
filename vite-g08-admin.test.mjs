@@ -32,4 +32,23 @@ describe("GREENFIELD-08 development-only loopback proxy", () => {
     expect(config.proxy["/api/v2/auth"].target).toBe("http://127.0.0.1:18009");
     expect(config.proxy["/api/v2/admin"].target).not.toBe("http://127.0.0.1:18007");
   });
+
+  it("supports the separately approved loopback pair without changing the existing defaults", () => {
+    const config = greenfield08AdminHttp({
+      ...base,
+      env: { ...base.env, AL_LMS_G08_BACKEND_PORT: "18010", AL_LMS_G08_FRONTEND_PORT: "15176" },
+      readFile,
+    });
+    expect(config.proxy["/api/v2/auth"].target).toBe("http://127.0.0.1:18010");
+    expect(config.frontendPort).toBe(15176);
+  });
+
+  it("rejects ports outside the two approved local preview pairs", () => {
+    expect(() => greenfield08AdminHttp({
+      ...base, env: { ...base.env, AL_LMS_G08_BACKEND_PORT: "18011" }, readFile,
+    })).toThrow(/approved loopback pairs/);
+    expect(() => greenfield08AdminHttp({
+      ...base, env: { ...base.env, AL_LMS_G08_FRONTEND_PORT: "0.0.0.0:15176" }, readFile,
+    })).toThrow(/approved loopback pairs/);
+  });
 });

@@ -133,7 +133,7 @@ export default defineConfig(({ mode, command }) => {
         || pilotTarget
         ? "127.0.0.1"
         : process.env.VITE_SERVER_HOST || "localhost",
-      ...(g08AdminHttp ? { port: 15175, strictPort: true, https: g08AdminHttp.tls } : {}),
+      ...(g08AdminHttp ? { port: g08AdminHttp.frontendPort, strictPort: true, https: g08AdminHttp.tls } : {}),
       ...(m3AuthPreview || g07HttpAuth || localDemoAuthEnabled ? { port: 15173, strictPort: true } : {}),
       ...(m3AuthPreview || g07HttpAuth ? { https: (g07HttpAuth || m3AuthPreview).tls } : {}),
       proxy,
