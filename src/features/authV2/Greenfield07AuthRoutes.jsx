@@ -1,15 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
-import LogoutRounded from "@mui/icons-material/LogoutRounded";
-import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
-import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
+import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
@@ -22,7 +20,6 @@ const ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP =
   : "/__integration/g07-auth";
 const AuthContext = createContext(null);
 const API = createGreenfield07HttpApi();
-const G08_MUTATIONS_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" && import.meta.env.VITE_ENABLE_G08_ADMIN_MUTATIONS === "true";
 const PREMIUM_BOTTOM_NOTE = "هویت و دسترسی شما فقط از وضعیت ثبت‌شده در سامانه بررسی می‌شود.";
 
 export function selectInstitutionAdminScope(scopes, accountId, requestedId) {
@@ -170,10 +167,6 @@ function Verify({ registration }) {
   </PremiumShell>;
 }
 
-function LoadingPanel() {
-  return <div className="m3-dashboard-loading" role="status" aria-live="polite">در حال دریافت اطلاعات نشست امن…</div>;
-}
-
 function InstitutionSummary({ institution }) {
   return <section className="g07-authority-card m3-content-card" aria-labelledby="g07-institution-heading">
     <div className="m3-card-heading"><div><span className="m3-card-kicker">هویت سازمانی</span><h2 id="g07-institution-heading">اطلاعات مؤسسه</h2></div><AccountBalanceOutlined /></div>
@@ -186,156 +179,35 @@ function InstitutionSummary({ institution }) {
 }
 
 function Dashboard() {
-  const navigate = useNavigate(); const [state, setState] = useState({ loading: true });
-  const [searchParams] = useSearchParams();
-  const requestedInstitutionId = searchParams.get("institution");
-  const [actionError, setActionError] = useState(""); const [loggingOut, setLoggingOut] = useState(false);
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      setState({ loading: true });
-      try {
-        const session = await API.session();
-        const profile = await API.profile();
-        let authority;
-        let summary;
-        let scopes;
-        if (G08_MUTATIONS_ENABLED) {
-          const response = await API.adminInstitutions();
-          scopes = response?.items;
-          authority = selectInstitutionAdminScope(scopes, session.account_id, requestedInstitutionId);
-          if (!authority && Array.isArray(scopes) && scopes.every((scope) => scope?.account_id === session.account_id && typeof scope.institution_id === "string")) {
-            if (active) setState({ loading: false, needsInstitutionSelection: scopes.length > 1, scopes, account_id: session.account_id });
-            return;
-          }
-          if (!authority) throw { status: 403 };
-          summary = await API.adminScopedSummary(authority.institution_id);
-          authority = { ...authority, scope: "institution", institution_id: authority.institution_id,
-            institution_code: authority.code, institution_name: authority.name };
-        } else {
-          [authority, summary] = await Promise.all([API.institutionAuthority(), API.adminSummary()]);
-        }
-        const consistent = session?.authenticated === true && typeof session.account_id === "string" &&
-          profile?.account_id === session.account_id && authority?.account_id === session.account_id &&
-          authority?.scope === "institution" && typeof authority.institution_id === "string" &&
-          typeof authority.institution_code === "string" && typeof authority.institution_name === "string" &&
-          authority.institution_name.trim().length > 0 && summary?.institution?.institution_id === authority.institution_id &&
-          summary.institution.name === authority.institution_name && summary.institution.code === authority.institution_code && summary.institution.status === "active" && Number.isInteger(summary.total) &&
-          summary.members && ["active", "suspended", "removed"].every((key) => Number.isInteger(summary.members[key]) && summary.members[key] >= 0) &&
-          summary.total === summary.members.active + summary.members.suspended + summary.members.removed;
-        if (active && consistent) setState({ loading: false, profile, authority, summary, scopes, account_id: session.account_id });
-        else if (active) setState({ loading: false, forbidden: true });
-      } catch (error) {
-        if (active) setState({ loading: false, error, forbidden: error?.status === 403 });
-      }
-    })();
-    return () => { active = false; };
-  }, [navigate, requestedInstitutionId]);
-
-  async function logout() {
-    if (loggingOut) return;
-    setLoggingOut(true); setActionError("");
-    try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); }
-    catch (failure) {
-      // Logout is never retried. A read-only session check distinguishes an
-      // expired/revoked session from CSRF rejection or an unknown mutation result.
-      try {
-        const session = await API.session();
-        if (session?.authenticated !== true || typeof session.account_id !== "string" ||
-            (state.profile && session.account_id !== state.profile.account_id)) {
-          setState({ loading: false, error: { status: 401, code: "unauthenticated" } });
-        } else {
-          setActionError(greenfield07ErrorMessage(failure));
-        }
-      } catch (verificationFailure) {
-        if (verificationFailure?.status === 401) {
-          setState({ loading: false, error: verificationFailure });
-        } else {
-          setActionError(greenfield07ErrorMessage(failure));
-        }
-      }
-    }
-    finally { setLoggingOut(false); }
-  }
-
-  if (state.loading) return <PremiumShell eyebrow="مدیریت مؤسسه" title="در حال بررسی نشست امن"
-    description="وضعیت حساب و دسترسی سازمانی از سرور دریافت می‌شود."><LoadingPanel /></PremiumShell>;
-  if (state.forbidden) return <PremiumShell eyebrow="دسترسی سازمانی" title="دسترسی مجاز نیست"
-    description="مدیریت مؤسسه فقط با عضویت و انتصاب جاری و معتبر امکان‌پذیر است."
-    footer={<Link to={`${ROOT}/login`}>بازگشت به ورود <ChevronLeftRounded fontSize="small" /></Link>}>
-    <div className="m3-feedback m3-feedback-error" role="alert">برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.</div>
-    <button className="m3-primary-button g07-forbidden-logout" type="button" disabled={loggingOut} onClick={logout}>خروج امن</button>
-    {actionError && <div className="m3-feedback m3-feedback-error" role="alert">{actionError}</div>}
-  </PremiumShell>;
-  if (state.error) return <PremiumShell eyebrow="نشست امن" title="نشست در دسترس نیست"
-    description="نشست پایان یافته است یا سرویس هویت در دسترس نیست. برای ادامه دوباره وارد شوید."
-    footer={<Link to={`${ROOT}/login`}>ورود دوباره <ChevronLeftRounded fontSize="small" /></Link>}>
-    <div className="m3-feedback m3-feedback-error" role="alert">{greenfield07ErrorMessage(state.error)}</div>
-  </PremiumShell>;
-
-  if (state.needsInstitutionSelection) return <PremiumShell eyebrow="محدودهٔ مدیریت" title="انتخاب مؤسسه"
-    description="این حساب در چند مؤسسه دسترسی مدیریتی جاری دارد. برای ادامه یک محدوده را انتخاب کنید.">
-    <div className="g08-scope-list" aria-label="مؤسسه‌های قابل مدیریت">{state.scopes.map((scope) => <Link key={scope.institution_id}
-      className="m3-secondary-button" to={`${ROOT}/dashboard?institution=${encodeURIComponent(scope.institution_id)}`}>{scope.name} · {scope.code}</Link>)}</div>
-  </PremiumShell>;
-
-  const { authority } = state;
-  const selectedQuery = G08_MUTATIONS_ENABLED ? `?institution=${encodeURIComponent(authority.institution_id)}` : "";
-  return <div className="m3-preview m3-dashboard g07-premium-dashboard" lang="fa" dir="rtl">
-    <aside className="m3-dashboard-sidebar">
-      <Brand /><div className="m3-sidebar-divider" />
-      <div className="m3-sidebar-heading">مدیریت مؤسسه</div>
-      <nav className="g07-desktop-nav" aria-label="ناوبری مدیریت مؤسسه">
-        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard${selectedQuery}`}><SpaceDashboardRounded /> نمای کلی</Link>
-        <Link className="m3-side-link" to={`${ROOT}/members${selectedQuery}`}><GroupsOutlined /> اعضا</Link>
-        <Link className="m3-side-link" to={`${ROOT}/institution${selectedQuery}`}><AccountBalanceOutlined /> اطلاعات مؤسسه</Link>
-        <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /> دوره‌ها <span>به‌زودی</span></button>
-      </nav>
-      <nav className="g07-mobile-nav" aria-label="ناوبری موبایل مدیریت مؤسسه">
-        <Link className="m3-side-link m3-side-active" to={`${ROOT}/dashboard${selectedQuery}`}><SpaceDashboardRounded /><span>نمای کلی</span></Link>
-        <Link className="m3-side-link" to={`${ROOT}/members${selectedQuery}`}><GroupsOutlined /><span>اعضا</span></Link>
-        <Link className="m3-side-link" to={`${ROOT}/institution${selectedQuery}`}><AccountBalanceOutlined /><span>مؤسسه</span></Link>
-        <button className="m3-side-link g07-future-nav" type="button" disabled><MenuBookRounded /><span>دوره‌ها</span></button>
-      </nav>
-      <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><CheckCircleRounded /><strong>دسترسی تأیید شد</strong><span>عضویت مؤسسه از وضعیت جاری سرور</span></div>
-        <button className="m3-side-link m3-logout-side" type="button" disabled={loggingOut} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>
-    </aside>
-    <div className="m3-dashboard-main">
-      <header className="m3-dashboard-header"><div className="m3-dashboard-breadcrumb"><span>مدیریت</span><ChevronLeftRounded fontSize="small" /><strong>نمای کلی</strong></div>
-        <div className="m3-dashboard-header-actions"><span className="m3-preview-chip"><span className="m3-preview-dot" /> مدیریت مؤسسه</span>
-          <span className="m3-profile-avatar" aria-hidden="true"><AccountCircleOutlined /></span>
-          <button type="button" className="m3-header-logout" aria-label="خروج امن از حساب" disabled={loggingOut} onClick={logout}><LogoutRounded fontSize="small" /></button>
-        </div></header>
-      <main className="m3-dashboard-body">
-        <div className="m3-dashboard-section-label"><span /> مدیریت مؤسسه</div>
-        <h1 className="m3-dashboard-title">داشبورد مؤسسه</h1>
-        <p className="m3-dashboard-subtitle">نمایی از هویت سازمانی و وضعیت دسترسی تأییدشدهٔ شما.</p>
-        {actionError && <div className="m3-dashboard-error" role="alert">{actionError}</div>}
-        <section className="m3-welcome-banner g07-admin-welcome">
-          <div className="m3-welcome-content"><div className="m3-welcome-tag"><CheckCircleRounded fontSize="small" /> عضویت و انتصاب جاری تأیید شد</div>
-            <h2>{authority.institution_name}</h2><p>دسترسی مدیریتی این حساب بر اساس وضعیت فعلی مؤسسه از سرور تأیید شده است.</p>
-            <div className="m3-welcome-actions"><span>دسترسی به حساب و مؤسسه از وضعیت جاری سرور تأیید شده است.</span></div>
-          </div>
-          <div className="m3-welcome-visual" aria-hidden="true"><div className="m3-welcome-ring" /><div className="m3-welcome-book"><AccountBalanceOutlined /></div><span className="m3-sparkle-a">✦</span><span className="m3-sparkle-b">✧</span></div>
-        </section>
-        <section className="m3-dashboard-grid g07-admin-summary" aria-label="خلاصهٔ هویت سازمانی">
-          <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><AccountBalanceOutlined /></span><div><strong>کد مؤسسه</strong><small>دریافت‌شده از مرجع سازمانی</small></div><bdi dir="ltr" className="g07-summary-id">{authority.institution_code}</bdi></div>
-          <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-mint"><AccountCircleOutlined /></span><div><strong>حساب کاربری</strong><small>هویت تأییدشدهٔ نشست</small></div><span className="m3-summary-value m3-summary-active">فعال</span></div>
-          <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-peach"><LockOutlined /></span><div><strong>وضعیت دسترسی</strong><small>عضویت و انتصاب جاری</small></div><span className="m3-summary-value m3-summary-active">تأییدشده</span></div>
-          <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><GroupsOutlined /></span><div><strong>اعضای فعال</strong><small>آمار زندهٔ مؤسسه</small></div><span className="m3-summary-value">{new Intl.NumberFormat("fa-IR").format(state.summary.members.active)}</span></div>
-        </section>
-        <div className="m3-content-columns g07-admin-content">
-          <section className="m3-content-card g07-module-empty" aria-labelledby="g07-module-heading">
-            <div className="m3-card-heading"><div><span className="m3-card-kicker">ماژول‌های مؤسسه</span><h2 id="g07-module-heading">مدیریت اعضا و دوره‌ها</h2></div><GroupsOutlined /></div>
-            <div className="m3-empty-course"><div className="m3-empty-illustration"><GroupsOutlined /></div><h3>مدیریت اعضای مؤسسه</h3>
-              <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. تغییر وضعیت و نقش تا آماده‌شدن گردش‌کار مجاز و ثبت رویداد آن غیرفعال است.</p><Link className="g08-open-members" to={`${ROOT}/members${selectedQuery}`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
-          </section>
-          <InstitutionSummary institution={state.summary.institution} />
-        </div>
-        <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
-      </main>
+  const state = useInstitutionAdminContext();
+  const { authority, summary, query = "" } = state;
+  return <main className="m3-dashboard-body g08-dashboard-content" lang="fa" dir="rtl">
+    <div className="m3-dashboard-section-label"><span /> مدیریت مؤسسه</div>
+    <h1 className="m3-dashboard-title">داشبورد مؤسسه</h1>
+    <p className="m3-dashboard-subtitle">نمایی از هویت سازمانی و وضعیت دسترسی تأییدشدهٔ شما.</p>
+    <section className="m3-welcome-banner g07-admin-welcome">
+      <div className="m3-welcome-content"><div className="m3-welcome-tag"><CheckCircleRounded fontSize="small" /> عضویت و انتصاب جاری تأیید شد</div>
+        <h2>{authority.institution_name}</h2><p>دسترسی مدیریتی این حساب بر اساس وضعیت فعلی مؤسسه از سرور تأیید شده است.</p>
+        <div className="m3-welcome-actions"><span>دسترسی به حساب و مؤسسه از وضعیت جاری سرور تأیید شده است.</span></div>
+      </div>
+      <div className="m3-welcome-visual" aria-hidden="true"><div className="m3-welcome-ring" /><div className="m3-welcome-book"><AccountBalanceOutlined /></div><span className="m3-sparkle-a">✦</span><span className="m3-sparkle-b">✧</span></div>
+    </section>
+    <section className="m3-dashboard-grid g07-admin-summary" aria-label="خلاصهٔ هویت سازمانی">
+      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><AccountBalanceOutlined /></span><div><strong>کد مؤسسه</strong><small>دریافت‌شده از مرجع سازمانی</small></div><bdi dir="ltr" className="g07-summary-id">{authority.institution_code}</bdi></div>
+      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-mint"><AccountCircleOutlined /></span><div><strong>حساب کاربری</strong><small>هویت تأییدشدهٔ نشست</small></div><span className="m3-summary-value m3-summary-active">فعال</span></div>
+      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-peach"><LockOutlined /></span><div><strong>وضعیت دسترسی</strong><small>عضویت و انتصاب جاری</small></div><span className="m3-summary-value m3-summary-active">تأییدشده</span></div>
+      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><GroupsOutlined /></span><div><strong>اعضای فعال</strong><small>آمار زندهٔ مؤسسه</small></div><span className="m3-summary-value">{new Intl.NumberFormat("fa-IR").format(summary.members.active)}</span></div>
+    </section>
+    <div className="m3-content-columns g07-admin-content">
+      <section className="m3-content-card g07-module-empty" aria-labelledby="g07-module-heading">
+        <div className="m3-card-heading"><div><span className="m3-card-kicker">ماژول‌های مؤسسه</span><h2 id="g07-module-heading">مدیریت اعضا و دوره‌ها</h2></div><GroupsOutlined /></div>
+        <div className="m3-empty-course"><div className="m3-empty-illustration"><GroupsOutlined /></div><h3>مدیریت اعضای مؤسسه</h3>
+          <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. ماژول‌های آینده تا آماده‌شدن گردش‌کار مجاز غیرفعال هستند.</p><Link className="g08-open-members" to={`${ROOT}/members${query}`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
+      </section>
+      <InstitutionSummary institution={summary.institution} />
     </div>
-  </div>;
+    <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
+  </main>;
 }
 
 export default function Greenfield07AuthRoutes() {
@@ -343,7 +215,20 @@ export default function Greenfield07AuthRoutes() {
     <Route index element={<Navigate to="login" replace />} /><Route path="login" element={<Login />} />
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
-    <Route path="dashboard" element={<Dashboard />} /><Route path="institution" element={<InstitutionDetails />} /><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /><Route path="*" element={<Navigate to="login" replace />} />
+    <Route element={<InstitutionAdminLayout />}>
+      <Route path="dashboard" element={<Dashboard />} />
+      <Route path="institution" element={<InstitutionDetails />} />
+      <Route path="members" element={<InstitutionMembers />} />
+      <Route path="members/:accountId" element={<InstitutionMembers />} />
+      <Route path="invitations" element={<UnavailableAdminPage title="دعوت‌های عضویت" />} />
+      <Route path="roles" element={<UnavailableAdminPage title="نقش‌های مؤسسه" />} />
+      <Route path="succession" element={<UnavailableAdminPage title="جانشینی مدیر" />} />
+    </Route>
+    <Route path="*" element={<Navigate to="login" replace />} />
     <Route path="invitation/:institutionId/:invitationId" element={<InvitationAcceptance />} />
   </Routes></Provider>;
+}
+
+function UnavailableAdminPage({ title }) {
+  return <main className="g08-members-page" dir="rtl"><header className="g08-members-heading"><div><span className="g08-kicker">مدیریت مؤسسه</span><h1>{title}</h1></div></header><section className="g08-members-card"><p className="g08-unavailable-note">این گردش‌کار هنوز در نسخهٔ جاری فعال نیست. داده یا عملیات شبیه‌سازی‌شده نمایش داده نمی‌شود.</p></section></main>;
 }

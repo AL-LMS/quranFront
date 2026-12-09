@@ -21,6 +21,13 @@
 .g08-member-table th,.g08-member-table td{padding:14px 12px;border-bottom:1px solid #ECECF4;white-space:nowrap}
 .g08-member-table th{color:#535D79;background:#F7F8FD;font-size:13px}
 .g08-member-table td{font-size:14px}
+.g08-status-badge{display:inline-flex;align-items:center;min-height:27px;padding:3px 10px;border-radius:999px;background:#F1F1F6;color:#535D79;font-size:12px;font-weight:800;white-space:nowrap}
+.g08-status-positive{background:#E8F4EE;color:#286342}
+.g08-status-warning{background:#FFF3DF;color:#795318}
+.g08-status-neutral{background:#EFEDFF;color:#443A9F}
+.g08-role-badges{display:flex;flex-wrap:wrap;gap:5px}
+.g08-row-action{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:4px 11px;border:1px solid #DCD9F6;border-radius:9px;background:#fff;color:#5146C5;font-weight:800;text-decoration:none}
+.g08-row-action:hover,.g08-row-action:focus-visible{background:#EFEDFF;outline:2px solid #5146C5;outline-offset:1px}
 .g08-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:18px;color:#535D79}
 .g08-pagination>div{display:flex;align-items:center;gap:12px}
 .g08-pagination button{background:#EFEDFF;color:#332B89}

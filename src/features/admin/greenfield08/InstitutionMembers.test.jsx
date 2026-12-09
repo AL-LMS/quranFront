@@ -2,12 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import InstitutionMembers, { adminIntegrationRoot } from "./InstitutionMembers";
+import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
 import { selectInstitutionAdminScope } from "../../authV2/Greenfield07AuthRoutes";
 
 const api = vi.hoisted(() => ({
-  session: vi.fn(), institutionAuthority: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
+  session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), adminSummary: vi.fn(),
+  adminMembers: vi.fn(), adminMember: vi.fn(),
 }));
 const MEMBER_ID = "00000000-0000-0000-0000-000000000022";
 vi.mock("../../authV2/greenfield07HttpApi", () => ({
@@ -16,14 +18,16 @@ vi.mock("../../authV2/greenfield07HttpApi", () => ({
 }));
 
 function renderAt(path) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Routes>} /></Routes></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route element={<InstitutionAdminLayout />}><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Route></Routes>} /></Routes></MemoryRouter>);
 }
 
 describe("GREENFIELD-08 institution member screens", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.session.mockResolvedValue({ authenticated: true, account_id: "admin-account" });
-    api.institutionAuthority.mockResolvedValue({ account_id: "admin-account", scope: "institution" });
+    api.profile.mockResolvedValue({ account_id: "admin-account" });
+    api.institutionAuthority.mockResolvedValue({ account_id: "admin-account", scope: "institution", institution_id: "institution-a", institution_code: "A", institution_name: "مؤسسه A" });
+    api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-a", code: "A", name: "مؤسسه A", status: "active" }, members: { active: 1, suspended: 0, removed: 0 }, total: 1 });
     api.adminMembers.mockResolvedValue({ items: [
       { account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", joined_at: "2026-01-01T00:00:00Z" },
     ], page: 1, page_size: 25, total: 1 });

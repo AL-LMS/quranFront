@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   signup: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
+  adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
 }));
 vi.mock("./greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -30,6 +31,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.profile.mockResolvedValue({ account_id: "account-1" });
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
+    api.adminInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
+    api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
+    api.adminMembers.mockResolvedValue({ items: [], page: 1, page_size: 25, total: 0 });
     api.logout.mockResolvedValue(undefined);
   });
 
@@ -99,7 +103,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("denies missing institution authority and supports logout", async () => {
     api.institutionAuthority.mockRejectedValue({ status: 403 });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.");
+    await screen.findByText("دسترسی جاری مدیریت مؤسسه تأیید نشد.");
     fireEvent.click(screen.getByRole("button", { name: "خروج امن" }));
     await waitFor(() => expect(api.logout).toHaveBeenCalledTimes(1));
   });
@@ -107,8 +111,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("denies incomplete server authority instead of filling unsupported institution fields", async () => {
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", scope: "institution", institution_name: "مؤسسه" });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.");
-    expect(screen.queryByText("مؤسسه")).not.toBeInTheDocument();
+    await screen.findByText("دسترسی جاری مدیریت مؤسسه تأیید نشد.");
+    expect(screen.getByRole("heading", { name: "دسترسی مجاز نیست" })).toBeInTheDocument();
   });
 
   it("uses premium completion and non-recovery copy on password entry", () => {
@@ -122,7 +126,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.logout.mockRejectedValue({ status: 503, code: "mutation_outcome_unknown" });
     renderAt("/__integration/g07-auth/dashboard");
     await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
     await screen.findByText("سرویس احراز هویت در دسترس نیست. لطفاً بعداً تلاش کنید.");
     expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
@@ -135,8 +139,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
       .mockRejectedValueOnce({ status: 401, code: "unauthenticated" });
     renderAt("/__integration/g07-auth/dashboard");
     await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
-    await screen.findByRole("heading", { name: "نشست در دسترس نیست" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
+    await screen.findByRole("heading", { name: "خوشحالیم دوباره می‌بینیمت!" });
     expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
     expect(screen.queryByText("account-1")).not.toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
@@ -147,7 +151,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.logout.mockRejectedValue({ status: 403, code: "csrf_rejected" });
     renderAt("/__integration/g07-auth/dashboard");
     await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("button", { name: "خروج امن از حساب" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
     await screen.findByText("درخواست ناموفق");
     expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
     expect(screen.getAllByText("DEMO-1").length).toBeGreaterThan(0);
@@ -159,10 +163,10 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.institutionAuthority.mockRejectedValue({ status: 403 });
     api.logout.mockRejectedValue({ status: 403, code: "csrf_rejected" });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.");
+    await screen.findByText("دسترسی جاری مدیریت مؤسسه تأیید نشد.");
     fireEvent.click(screen.getByRole("button", { name: "خروج امن" }));
     await screen.findByText("درخواست ناموفق");
-    expect(screen.getByText("برای این حساب، دسترسی جاری به مؤسسه تأیید نشد.")).toBeInTheDocument();
+    expect(screen.getByText("دسترسی جاری مدیریت مؤسسه تأیید نشد.")).toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
     expect(api.session).toHaveBeenCalledTimes(2);
   });
@@ -170,8 +174,30 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("handles expired session and failed HTTP without synthetic fallback", async () => {
     api.session.mockRejectedValue({ status: 401 });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByText("نشست پایان یافته");
+    await screen.findByRole("heading", { name: "نشست در دسترس نیست" });
     expect(api.signinPassword).not.toHaveBeenCalled();
     expect(api.signup).not.toHaveBeenCalled();
+  });
+
+  it("keeps the authenticated shell mounted while navigating between administration pages", async () => {
+    renderAt("/__integration/g07-auth/dashboard");
+    await screen.findByRole("heading", { name: "داشبورد مؤسسه" });
+    const sidebar = screen.getByRole("navigation", { name: "ناوبری اصلی" });
+    fireEvent.click(within(sidebar).getByRole("link", { name: /اطلاعات مؤسسه/ }));
+    await screen.findByRole("heading", { name: "اطلاعات مؤسسه" });
+    expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBe(sidebar);
+    expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toHaveTextContent("نمای کلی");
+    expect(screen.getByText("اطلاعات مؤسسه", { selector: "strong" })).toBeInTheDocument();
+  });
+
+  it("opens the responsive navigation drawer and retains route context", async () => {
+    renderAt("/__integration/g07-auth/dashboard");
+    await screen.findByRole("heading", { name: "داشبورد مؤسسه" });
+    fireEvent.click(screen.getByRole("button", { name: "باز کردن ناوبری" }));
+    const mobileNav = screen.getByRole("navigation", { name: "ناوبری موبایل" });
+    fireEvent.click(within(mobileNav).getByRole("link", { name: /اعضا/ }));
+    await screen.findByRole("heading", { name: "اعضای مؤسسه" });
+    expect(screen.queryByRole("navigation", { name: "ناوبری موبایل" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
   });
 });
