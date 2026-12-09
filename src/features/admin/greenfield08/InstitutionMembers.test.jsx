@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import InstitutionMembers, { adminIntegrationRoot } from "./InstitutionMembers";
+import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage } from "./InstitutionMembers";
 import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
@@ -58,6 +58,15 @@ describe("GREENFIELD-08 institution member screens", () => {
   it("keeps navigation inside the selected G07 or G08 integration mount", () => {
     expect(adminIntegrationRoot("/__integration/g08-admin/members")).toBe("/__integration/g08-admin");
     expect(adminIntegrationRoot("/__integration/g07-auth/members")).toBe("/__integration/g07-auth");
+  });
+
+  it("reports a mutation conflict as a stale request, not an unavailable service", () => {
+    expect(adminMutationErrorMessage({ status: 409, code: "conflict" })).toBe(
+      "وضعیت تغییر کرده یا با درخواست قبلی ناسازگار است؛ اطلاعات را تازه‌سازی کنید.",
+    );
+    expect(adminMutationErrorMessage({ status: 503, code: "mutation_outcome_unknown" })).toContain(
+      "درخواست را دوباره ارسال نکنید",
+    );
   });
 
   it("loads server-scoped members and hides account UUIDs from ordinary rows", async () => {

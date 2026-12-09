@@ -19,12 +19,15 @@ const api = createGreenfield07HttpApi();
 const stateLabel = { active: "فعال", suspended: "متوقف", removed: "خارج‌شده", pending_verification: "در انتظار تأیید", closed: "بسته", suspended_account: "معلق" };
 const roleLabel = { institution_administrator: "مدیر مؤسسه", member: "عضو", teacher: "مدرس", student: "هنرجو" };
 
-function safeError(error) {
+export function adminMutationErrorMessage(error) {
   if (error?.status === 403) return "دسترسی جاری مدیریت مؤسسه تأیید نشد.";
   if (error?.status === 401) return "نشست پایان یافته است. دوباره وارد شوید.";
   if (error?.code === "mutation_outcome_unknown") return "نتیجهٔ تغییر مشخص نیست. درخواست را دوباره ارسال نکنید؛ ابتدا وضعیت را تازه‌سازی کنید.";
+  if (error?.status === 409) return "وضعیت تغییر کرده یا با درخواست قبلی ناسازگار است؛ اطلاعات را تازه‌سازی کنید.";
   return greenfield07ErrorMessage(error);
 }
+
+const safeError = adminMutationErrorMessage;
 
 function StatusBadge({ value, label }) {
   const tone = value === "active" ? "positive" : ["suspended", "closed", "suspended_account"].includes(value) ? "warning" : "neutral";
