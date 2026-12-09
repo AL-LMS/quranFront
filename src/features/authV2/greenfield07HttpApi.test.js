@@ -66,9 +66,9 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
       .mockResolvedValueOnce(json({ items: [], page: 1, page_size: 25, total: 0 }))
       .mockResolvedValueOnce(json({ institution_id: "target" }));
     const api = createGreenfield07HttpApi({ fetcher });
-    await api.adminMembers({ page: 2, pageSize: 50, status: "active", search: "abcd" });
+    await api.adminMembers({ page: 2, pageSize: 50, status: "active", role: "member", search: "abcd" });
     await api.adminInstitution();
-    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/members?page=2&page_size=50&status=active&search=abcd");
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/members?page=2&page_size=50&status=active&role=member&search=abcd");
     expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "GET", credentials: "include", cache: "no-store" });
     expect(fetcher.mock.calls[1][0]).toBe("/api/v2/admin/institution");
   });

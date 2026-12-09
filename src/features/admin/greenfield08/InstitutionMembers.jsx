@@ -39,6 +39,8 @@ function MembersList() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [appliedStatus, setAppliedStatus] = useState("");
+  const [role, setRole] = useState("");
+  const [appliedRole, setAppliedRole] = useState("");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [result, setResult] = useState(null);
@@ -50,21 +52,22 @@ function MembersList() {
     let active = true;
     setBusy(true); setError("");
     setResult(null);
-    api.adminMembers({ page, pageSize: 25, status: appliedStatus || undefined, search: appliedSearch || undefined })
+    api.adminMembers({ page, pageSize: 25, status: appliedStatus || undefined, role: appliedRole || undefined, search: appliedSearch || undefined })
       .then((value) => { if (active) setResult(value); })
       .catch((failure) => { if (active) setError(safeError(failure)); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [session.loading, session.error, session.forbidden, page, appliedStatus, appliedSearch]);
+  }, [session.loading, session.error, session.forbidden, page, appliedStatus, appliedRole, appliedSearch]);
 
   if (session.loading) return <main className="g08-members-page" role="status">در حال بررسی دسترسی امن…</main>;
   if (session.forbidden || session.error) return <main className="g08-members-page"><div role="alert" className="g08-admin-alert">{safeError(session.error || { status: 403 })}</div><Link to={`${ROOT}/login`}>ورود دوباره</Link></main>;
   return <main className="g08-members-page" dir="rtl"><AdminNavigation />
     <header className="g08-members-heading"><div><span className="g08-kicker">مدیریت مؤسسه</span><h1>اعضای مؤسسه</h1><p>وضعیت عضویت‌ها از دادهٔ جاری مؤسسه دریافت می‌شود.</p></div><Link className="g08-back-link" to={`${ROOT}/dashboard`}><ChevronLeftRounded /> بازگشت به داشبورد</Link></header>
     <section className="g08-members-card" aria-label="فهرست اعضا">
-      <form className="g08-member-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setAppliedStatus(status); setAppliedSearch(search.trim()); }}>
+      <form className="g08-member-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setAppliedStatus(status); setAppliedRole(role); setAppliedSearch(search.trim()); }}>
         <label>جست‌وجوی کد عضو<input value={search} maxLength={36} onChange={(event) => setSearch(event.target.value)} placeholder="کد داخلی عضو" /></label>
         <label>وضعیت عضویت<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">همهٔ وضعیت‌ها</option><option value="active">فعال</option><option value="suspended">متوقف</option><option value="removed">خارج‌شده</option></select></label>
+        <label>نقش مؤسسه<select value={role} onChange={(event) => setRole(event.target.value)}><option value="">همهٔ نقش‌ها</option><option value="institution_administrator">مدیر مؤسسه</option><option value="member">عضو</option></select></label>
         <button type="submit" disabled={busy}>جست‌وجو</button>
       </form>
       {error && <div className="g08-admin-alert" role="alert">{error}</div>}

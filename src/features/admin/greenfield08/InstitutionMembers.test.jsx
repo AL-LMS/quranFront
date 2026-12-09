@@ -41,7 +41,7 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect((await screen.findAllByRole("row")).length).toBe(2);
     expect(screen.getByRole("row", { name: /فعال/ })).toBeInTheDocument();
     expect(screen.queryByText(MEMBER_ID)).not.toBeInTheDocument();
-    expect(api.adminMembers).toHaveBeenCalledWith({ page: 1, pageSize: 25, status: undefined, search: undefined });
+    expect(api.adminMembers).toHaveBeenCalledWith({ page: 1, pageSize: 25, status: undefined, role: undefined, search: undefined });
     fireEvent.click(screen.getByRole("link", { name: "مشاهده" }));
     expect(await screen.findByRole("button", { name: /تغییر وضعیت عضویت/ })).toBeDisabled();
   });
@@ -51,8 +51,9 @@ describe("GREENFIELD-08 institution member screens", () => {
     await screen.findByText("عضو ۱");
     fireEvent.change(screen.getByLabelText("جست‌وجوی کد عضو"), { target: { value: "abcd" } });
     fireEvent.change(screen.getByLabelText("وضعیت عضویت"), { target: { value: "suspended" } });
+    fireEvent.change(screen.getByLabelText("نقش مؤسسه"), { target: { value: "member" } });
     fireEvent.click(screen.getByRole("button", { name: "جست‌وجو" }));
-    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "suspended", search: "abcd" }));
+    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "suspended", role: "member", search: "abcd" }));
   });
 
   it("loads a member detail only after session and authority verification", async () => {

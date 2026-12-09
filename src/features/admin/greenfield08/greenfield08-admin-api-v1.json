@@ -5,10 +5,12 @@
   "authentication": "Same-origin HTTPS GREENFIELD-07 server-side session cookie; reads require an active session and a unique current institution-admin appointment. Institution scope is derived from the authenticated account and is never accepted from the request.",
   "pagination": {"page": "1-based integer, default 1, maximum 100000", "page_size": "integer 1..100, default 25", "ordering": "account_id ascending; stable across requests", "search": "optional account UUID prefix only; no phone or credential search"},
   "membership_status": ["active", "suspended", "removed"],
+  "institution_role": ["institution_administrator", "member"],
+  "role_filter": "Optional; institution_administrator is derived only from an active account, active membership, and current effective, unexpired, unrevoked appointment. Other eligible rows are member.",
   "endpoints": [
     {"method":"GET","path":"/institution","response":{"institution_id":"uuid","code":"string","name":"string","status":"active|suspended|closed","revision":"integer","created_at":"timestamp","updated_at":"timestamp"}},
     {"method":"GET","path":"/dashboard-summary","response":{"institution":"institution response","members":{"active":"integer","suspended":"integer","removed":"integer"},"total":"integer"}},
-    {"method":"GET","path":"/members?page=1&page_size=25&status=active&search=<uuid-prefix>","response":{"items":[{"account_id":"uuid (internal reference)","account_status":"pending_verification|active|suspended|closed","membership_status":"active|suspended|removed","institution_role":"institution_administrator|member (derived from current valid appointment)","joined_at":"timestamp","revision":"integer"}],"page":"integer","page_size":"integer","total":"integer"}},
+    {"method":"GET","path":"/members?page=1&page_size=25&status=active&role=member&search=<uuid-prefix>","response":{"items":[{"account_id":"uuid (internal reference)","account_status":"pending_verification|active|suspended|closed","membership_status":"active|suspended|removed","institution_role":"institution_administrator|member (derived from current valid appointment)","joined_at":"timestamp","revision":"integer"}],"page":"integer","page_size":"integer","total":"integer"}},
     {"method":"GET","path":"/members/{account_id}","response":{"account_id":"uuid (internal reference)","account_status":"pending_verification|active|suspended|closed","membership_status":"active|suspended|removed","institution_role":"institution_administrator|member (derived from current valid appointment)","joined_at":"timestamp","updated_at":"timestamp","revision":"integer"}}
   ],
   "errors": {"401":"unauthenticated", "403":"forbidden", "404":"not_found", "400":"invalid_request", "503":"authentication_unavailable"},

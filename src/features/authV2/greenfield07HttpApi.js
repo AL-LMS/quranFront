@@ -87,9 +87,10 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async institutionAuthority() { return request("/institution-authority"); },
     async adminInstitution() { return request("/institution", { basePath: "/api/v2/admin" }); },
     async adminSummary() { return request("/dashboard-summary", { basePath: "/api/v2/admin" }); },
-    async adminMembers({ page = 1, pageSize = 25, status, search } = {}) {
+    async adminMembers({ page = 1, pageSize = 25, status, role, search } = {}) {
       const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (status) query.set("status", status);
+      if (role) query.set("role", role);
       if (search) query.set("search", search);
       return request(`/members?${query}`, { basePath: "/api/v2/admin" });
     },
