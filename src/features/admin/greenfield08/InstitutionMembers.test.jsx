@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import InstitutionMembers from "./InstitutionMembers";
+import InstitutionMembers, { adminIntegrationRoot } from "./InstitutionMembers";
 import adminContract from "./greenfield08-admin-api-v1.json";
 
 const api = vi.hoisted(() => ({
@@ -33,6 +33,11 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect(adminContract.base_path).toBe("/api/v2/admin");
     expect(adminContract.endpoints.every((endpoint) => endpoint.method === "GET")).toBe(true);
     expect(adminContract.authentication).toContain("never accepted from the request");
+  });
+
+  it("keeps navigation inside the selected G07 or G08 integration mount", () => {
+    expect(adminIntegrationRoot("/__integration/g08-admin/members")).toBe("/__integration/g08-admin");
+    expect(adminIntegrationRoot("/__integration/g07-auth/members")).toBe("/__integration/g07-auth");
   });
 
   it("loads server-scoped members and hides account UUIDs from ordinary rows", async () => {

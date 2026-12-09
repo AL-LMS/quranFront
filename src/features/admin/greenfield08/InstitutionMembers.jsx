@@ -6,7 +6,12 @@ import { Brand } from "../../authV2/V2PreviewExperience";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./institutionMembers.css";
 
-const ROOT = "/__integration/g07-auth";
+export function adminIntegrationRoot(pathname = window.location.pathname) {
+  return pathname.startsWith("/__integration/g08-admin")
+    ? "/__integration/g08-admin"
+    : "/__integration/g07-auth";
+}
+const ROOT = adminIntegrationRoot();
 const api = createGreenfield07HttpApi();
 const stateLabel = { active: "فعال", suspended: "متوقف", removed: "خارج‌شده", pending_verification: "در انتظار تأیید", closed: "بسته", suspended_account: "معلق" };
 const roleLabel = { institution_administrator: "مدیر مؤسسه", member: "عضو" };
