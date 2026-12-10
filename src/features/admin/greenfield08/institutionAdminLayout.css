@@ -1,0 +1,34 @@
+.m3-preview.g08-persistent-layout{display:flex;align-items:stretch;min-height:100vh;overflow-x:hidden}
+.g08-persistent-layout .g08-persistent-sidebar{position:sticky;inset-block-start:0;align-self:flex-start;z-index:20;flex:0 0 270px;width:270px;height:100vh;box-sizing:border-box;overflow-y:auto}
+.g08-layout-brand{display:block;color:inherit;text-decoration:none}
+.g08-layout-brand .m3-brand{margin-inline:auto}
+.g08-layout-links{display:grid;gap:7px;margin-top:24px}
+.g08-layout-links .m3-side-link{width:100%;box-sizing:border-box;border:0;background:transparent;text-align:right;font:inherit;text-decoration:none;cursor:pointer}
+.g08-layout-links .m3-side-link small{margin-inline-start:auto;font-size:10px}
+.g08-persistent-layout .g08-persistent-main{flex:1 1 0%;margin:0;min-width:0}
+.g08-persistent-header{position:sticky;top:0;z-index:10}
+.g08-header-start{display:flex;align-items:center;gap:12px;min-width:0}
+.g08-dashboard-breadcrumb{display:flex;align-items:center;gap:8px;min-width:0}
+.g08-dashboard-breadcrumb a{color:inherit;text-decoration:none}
+.g08-dashboard-breadcrumb strong{white-space:nowrap}
+.g08-institution-select select{max-width:min(32vw,260px);min-height:40px;padding:7px 12px;border:1px solid #E1E0F2;border-radius:12px;background:#fff;color:#332B89;font:inherit}
+.g08-profile-menu{position:relative}
+.g08-profile-menu summary{display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;list-style:none}
+.g08-profile-menu summary::-webkit-details-marker{display:none}
+.g08-profile-menu summary>span:first-child{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g08-profile-menu [role=menu]{position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:30;min-width:190px;padding:12px;border:1px solid #e8e7f2;border-radius:14px;background:#fff;box-shadow:0 12px 30px #332b8920}
+.g08-profile-menu [role=menu] p{margin:4px 8px 10px;color:#535d79}
+.g08-profile-menu [role=menu] button{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:8px;border:0;border-radius:9px;background:#EFEDFF;color:#332B89;font:inherit;text-align:right;cursor:pointer}
+.g08-layout-content{min-width:0;padding:clamp(18px,3vw,42px)}
+.g08-layout-content .g08-members-page{min-height:0;padding:0;background:transparent}
+.g08-layout-content .g08-admin-topbar{display:none}
+.g08-layout-content .g08-members-card,.g08-layout-content .g08-members-heading,.g08-layout-content .g08-admin-alert{max-width:1180px}
+.g08-mobile-menu-button,.g08-mobile-scrim,.g08-mobile-drawer{display:none}
+.g08-layout-gate{display:grid;min-height:100vh;place-items:center;padding:24px;background:#F7F8FD;color:#20264D;font-family:"Yekan Bakh",sans-serif;direction:rtl}
+.g08-layout-gate section{max-width:560px;padding:30px;border:1px solid #e8e7f2;border-radius:20px;background:#fff;box-shadow:0 12px 36px #332b8914}
+.g08-layout-gate h1{color:#332B89}.g08-layout-gate a{display:inline-flex;margin:5px;padding:10px 14px;border-radius:10px;background:#EFEDFF;color:#332B89;text-decoration:none}
+.g08-gate-logout{display:inline-flex;margin:5px;padding:10px 14px;border:0;border-radius:10px;background:#5146C5;color:#fff;font:inherit;cursor:pointer}
+.g08-layout-scope{display:block!important}
+.g08-persistent-layout .g08-members-heading{margin-inline:auto}
+@media(max-width:1200px){.g08-persistent-layout .g08-persistent-sidebar{flex-basis:230px;width:230px}.g08-layout-content{padding:18px}}
+@media(max-width:650px){.g08-persistent-layout .g08-persistent-sidebar{display:none}.g08-persistent-main{margin:0}.g08-persistent-header{padding:10px 13px}.g08-mobile-menu-button{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border:0;border-radius:12px;background:#EFEDFF;color:#332B89}.g08-mobile-scrim{display:block;position:fixed;inset:0;z-index:29;border:0;background:#17133b70}.g08-mobile-drawer{display:block;position:fixed;inset-block:0;inset-inline-start:0;z-index:30;width:min(84vw,310px);box-sizing:border-box;padding:24px;background:#fff;box-shadow:8px 0 30px #17133b30}.g08-layout-mobile-links{display:grid;gap:8px}.g08-layout-mobile-links .m3-side-link{width:100%;box-sizing:border-box;border:0;background:transparent;text-align:right;font:inherit;text-decoration:none}.g08-mobile-drawer>.m3-side-link{margin-top:24px}.g08-dashboard-breadcrumb span,.g08-dashboard-breadcrumb a{display:none}.g08-profile-menu summary>span:first-child{display:none}.g08-institution-select select{max-width:38vw;min-height:38px;font-size:12px}.g08-layout-content{padding:15px 12px}.g08-layout-content .g08-members-heading{margin-bottom:16px}}

@@ -1,0 +1,26 @@
+{
+  "contract": "al-lms-institution-admin-api",
+  "version": 2,
+  "base_path": "/api/v2/admin",
+  "authentication": "Same-origin HTTPS GREENFIELD-07 server-side session cookie. Every institution UUID is only a scope selector; each resource and mutation revalidates the authenticated account's live appointment, membership, account and institution inside its own verified transaction.",
+  "scope_selection": {"method":"GET","path":"/institutions","response":{"items":[{"institution_id":"uuid","account_id":"authenticated subject","code":"string","name":"string","appointment_revision":"integer"}]},"ordering":"institution_id ascending"},
+  "reads": [
+    {"method":"GET","path":"/institutions/{institution_id}/institution","response":{"institution_id":"uuid","code":"string","name":"string","status":"active|suspended|closed","revision":"integer"}},
+    {"method":"GET","path":"/institutions/{institution_id}/dashboard-summary","response":{"institution":"institution response","members":{"active":"integer","suspended":"integer","removed":"integer"},"total":"integer"}},
+    {"method":"GET","path":"/institutions/{institution_id}/members?page=1&page_size=25&status=active&role=teacher&search=<uuid-prefix>","filters":{"status":["active","suspended","removed"],"role":["institution_administrator","member","teacher","student"]},"response":{"items":[{"account_id":"uuid","account_status":"pending_verification|active|suspended|closed","membership_status":"active|suspended|removed","institution_role":"primary display label","institution_roles":["institution_administrator|teacher|student|member"],"revision":"integer"}],"page":"integer","page_size":"integer","total":"integer"}},
+    {"method":"GET","path":"/institutions/{institution_id}/members/{account_id}","response":"Same allowlisted member fields plus active role_assignments [{assignment_id, role, revision}]"}
+  ],
+  "mutations": [
+    {"method":"PUT","path":"/institutions/{institution_id}/institution","body":{"name":"string","expected_revision":"integer"},"headers":{"Idempotency-Key":"16..128 characters","X-CSRF-Token":"session-bound token","Origin":"exact configured origin"},"result":"operation_id, institution_id, revision, replayed"},
+    {"method":"POST","path":"/institutions/{institution_id}/members/{account_id}/invitations","headers":{"Idempotency-Key":"required","X-CSRF-Token":"required","Origin":"required"},"result":"invitation id; one-time invitation token only in first acknowledgement; existing active account only"},
+    {"method":"POST","path":"/institutions/{institution_id}/invitations/{invitation_id}/accept","body":{"invitation_token":"one-time token"},"headers":{"Idempotency-Key":"required","X-CSRF-Token":"required","Origin":"required"},"rule":"authenticated account must equal invitation target; creates only a member membership"},
+    {"method":"POST","path":"/institutions/{institution_id}/members/{account_id}/membership","body":{"status":"active|suspended","expected_revision":"integer","reason_code":"bounded code"},"rule":"membership-only; administrator membership changes require succession"},
+    {"method":"POST","path":"/institutions/{institution_id}/members/{account_id}/roles","body":{"role":"teacher|student"},"rule":"active member only; no self-assignment or administrator grant"},
+    {"method":"POST","path":"/institutions/{institution_id}/roles/{assignment_id}/revoke","body":{"expected_revision":"integer","reason_code":"bounded code"},"rule":"scoped revocation"},
+    {"method":"POST","path":"/institutions/{institution_id}/appointments/succeed","body":{"successor_account_id":"uuid","expected_appointment_revision":"integer","reason_code":"bounded code"},"rule":"current administrator nominates another active member; transfer is atomic; last administrator remains"}
+  ],
+  "optional_gates": {"administrator_succession": {"default":"disabled","backend_opt_in":"AL_LMS_G08_ADMIN_SUCCESSION_ENABLED=true","frontend_opt_in":"VITE_ENABLE_G08_ADMIN_SUCCESSION=true","requires":"local development mutation mode and verified writer; endpoint is not registered without backend opt-in"}},
+  "errors": {"400":"invalid_request","401":"unauthenticated","403":"forbidden","404":"not_found","409":"conflict","503":"authentication_unavailable|mutation_outcome_unknown"},
+  "security": "Mutations require exact Origin, synchronizer CSRF token, session-bound CSRF verification, idempotency key, fresh SERIALIZABLE transaction, actual writer connection verification and live authority revalidation. Unknown commit outcomes are never retried automatically. Institution creation is a separate grant-verified service contract and is not exposed to institution administrators. No global account suspension, credential change, platform authority or arbitrary tenant selector is trusted.",
+  "inventory": {"schema":"al_lms_admin","tables":["institution_admin_operations","institution_invitations","institution_role_assignments","institution_admin_events"],"revision":"real_mvp_institution_administration","parent":"real_mvp_identity_authentication","appointment_index":"per-institution initial appointment uniqueness"}
+}
