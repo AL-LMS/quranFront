@@ -162,8 +162,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای معلم" });
-    expect(screen.getByText(/امکان مدیریت معلمان دیگر را ندارد/)).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" });
+    expect(screen.queryByRole("link", { name: /مدیریت معلمان/ })).not.toBeInTheDocument();
   });
 
   it("does not claim registration activation when confirmation context is absent", async () => {
