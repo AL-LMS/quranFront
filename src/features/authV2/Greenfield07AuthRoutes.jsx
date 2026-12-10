@@ -9,7 +9,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
-import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
+import { AuthShell, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
 import "../../design-system/alLmsDesignSystem.css";
@@ -63,7 +63,7 @@ function Login() {
     setError(null);
     if (!v2DomesticPhonePattern.test(phone) || !password) { setError({ status: 400, code: "invalid_request" }); return; }
     setBusy(true);
-    try { await API.signinPassword(phone, password); navigate(`${ROOT}/dashboard`); }
+    try { await API.signinPassword(phone, password); navigate(landingFor(await API.profile())); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="خوش آمدید" title="خوشحالیم دوباره می‌بینیمت!"
@@ -81,9 +81,15 @@ function Login() {
   </PremiumShell>;
 }
 
+function landingFor(profile) {
+  if (!profile || !["approved", "not_required"].includes(profile.approval_state)) throw new Error("وضعیت نقش حساب معتبر نیست.");
+  return ({ institution: `${ROOT}/dashboard`, teacher: `${ROOT}/teacher`, student: `${ROOT}/student`, platform_admin: `${ROOT}/platform` })[profile.primary_role] || `${ROOT}/login`;
+}
+
 function Signup() {
   const navigate = useNavigate(); const { setChallenge } = useChallenge();
   const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
+  const [requestedRole, setRequestedRole] = useState("student");
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
   async function submit(event) {
     event.preventDefault();
@@ -91,7 +97,7 @@ function Signup() {
     setError(null);
     if (!v2DomesticPhonePattern.test(phone) || password.length < 12) { setError({ status: 400, code: "invalid_request" }); return; }
     setBusy(true);
-    try { const challenge = await API.signup({ phone, password }); setChallenge({ ...challenge, phone, purpose: "registration" }); navigate(`${ROOT}/verify-registration`); }
+    try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration" }); navigate(`${ROOT}/verify-registration`); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="شروع یک مسیر تازه" title="حساب یادگیری‌ات را بساز"
@@ -99,6 +105,12 @@ function Signup() {
     footer={<>از قبل حساب دارید؟ <Link to={`${ROOT}/login`}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link></>}>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={setPhone} />
+      <label className="g07-role-select">نوع حساب
+        <select aria-label="نوع حساب" value={requestedRole} onChange={(event) => setRequestedRole(event.target.value)}>
+          <option value="student">دانش‌آموز</option><option value="teacher">معلم</option><option value="institution">مؤسسه</option>
+        </select>
+        <small>حساب دانش‌آموز پس از تأیید شماره فعال می‌شود. حساب معلم و مؤسسه نیازمند تأیید مدیر سامانه است.</small>
+      </label>
       <Password newPassword value={password} onChange={(event) => setPassword(event.target.value)} />
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>دریافت کد تأیید</Submit>
@@ -144,8 +156,16 @@ function Verify({ registration }) {
     if (!challenge || !/^\d{6}$/.test(code)) { setError({ status: 400, code: "invalid_request" }); return; }
     setBusy(true);
     try {
-      if (registration) { await API.verifyPhone(challenge.challengeId, code); setChallenge(null); navigate(`${ROOT}/login`, { replace: true }); }
-      else { await API.signinOtp(challenge.challengeId, code); setChallenge(null); navigate(`${ROOT}/dashboard`, { replace: true }); }
+      if (registration) {
+        const outcome = await API.verifyPhone(challenge.challengeId, code);
+        setChallenge({ ...challenge, outcome });
+        navigate(`${ROOT}/registration-complete`, { replace: true });
+      } else {
+        await API.signinOtp(challenge.challengeId, code);
+        const profile = await API.profile();
+        setChallenge(null);
+        navigate(landingFor(profile), { replace: true });
+      }
     } catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   if (!challenge || challenge.purpose !== (registration ? "registration" : "login")) {
@@ -165,6 +185,45 @@ function Verify({ registration }) {
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>{registration ? "تأیید و ادامه به ورود" : "ورود"}</Submit>
     </form>
+  </PremiumShell>;
+}
+
+function RegistrationComplete() {
+  const { challenge } = useChallenge();
+  const outcome = challenge?.outcome;
+  if (!outcome) return <Navigate to={`${ROOT}/signup`} replace />;
+  const pending = outcome?.approvalState === "pending";
+  return <PremiumShell eyebrow="ثبت‌نام" title={pending ? "درخواست شما ثبت شد" : "شمارهٔ همراه تأیید شد"}
+    description={pending ? "حساب شما پس از بررسی و تأیید مدیر سامانه فعال می‌شود." : "حساب دانش‌آموزی شما فعال است و می‌توانید وارد شوید."}
+    footer={<Link to={`${ROOT}/login`}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link>}>
+    <div className="m3-subtle-notice">{outcome?.primaryRole === "teacher" ? "درخواست حساب معلم" : outcome?.primaryRole === "institution" ? "درخواست حساب مؤسسه" : "حساب دانش‌آموزی"} · {pending ? "در انتظار تأیید" : "فعال"}</div>
+  </PremiumShell>;
+}
+
+function RoleLanding({ role, title, description }) {
+  const [valid, setValid] = useState(null);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    API.profile().then((profile) => {
+      if (active) setValid(profile?.primary_role === role && ["approved", "not_required"].includes(profile?.approval_state));
+    }).catch(() => { if (active) setValid(false); });
+    return () => { active = false; };
+  }, [role]);
+  async function logout() {
+    setError("");
+    try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); }
+    catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+  }
+  if (valid === null) return <PremiumShell title="در حال بررسی حساب" description="وضعیت حساب از سامانه دریافت می‌شود."><div role="status">در حال بارگذاری…</div></PremiumShell>;
+  if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
+  return <PremiumShell eyebrow="فضای کاربری" title={title} description={description}>
+    <Feedback error={error} />
+    {role === "teacher" && <p>حساب معلم مستقل است و در این نسخه امکان مدیریت معلمان دیگر را ندارد.</p>}
+    {role === "student" && <p>امکانات آموزشی در گام‌های بعدی ارائه می‌شود.</p>}
+    {role === "platform_admin" && <p>ابزار مدیریت سامانه هنوز در این نسخه ارائه نشده است.</p>}
+    <button className="m3-primary-button" type="button" onClick={logout}><span>خروج امن</span><ChevronLeftRounded fontSize="small" /></button>
   </PremiumShell>;
 }
 
@@ -215,7 +274,11 @@ export default function Greenfield07AuthRoutes() {
   return <Provider><Routes>
     <Route index element={<Navigate to="login" replace />} /><Route path="login" element={<Login />} />
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
+    <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
+    <Route path="student" element={<RoleLanding role="student" title="فضای دانش‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
+    <Route path="teacher" element={<RoleLanding role="teacher" title="فضای معلم" description="درخواست حساب معلم شما تأیید شده است." />} />
+    <Route path="platform" element={<RoleLanding role="platform_admin" title="مدیریت سامانه" description="فضای مدیریت سامانه." />} />
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

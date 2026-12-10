@@ -74,11 +74,16 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
   }
 
   return Object.freeze({
-    async signup({ phone, password }) { return challenge(await request("/signup", { method: "POST", body: { phone, password } })); },
+    async signup({ phone, password, requestedRole = "student" }) {
+      if (!["student", "teacher", "institution"].includes(requestedRole)) throw new Greenfield07ApiError(400, "invalid_request");
+      return challenge(await request("/signup", { method: "POST", body: { phone, password, requested_role: requestedRole } }));
+    },
     async verifyPhone(challengeId, code) {
       const payload = await request("/phone/verify", { method: "POST", body: { challenge_id: challengeId, code } });
-      if (payload?.phone_verified !== true || typeof payload.account_id !== "string") throw new Greenfield07ApiError(502, "invalid_response");
-      return { accountId: payload.account_id };
+      if (payload?.phone_verified !== true || typeof payload.account_id !== "string" ||
+          !["student", "teacher", "institution"].includes(payload.primary_role) ||
+          !["not_required", "pending", "approved", "rejected"].includes(payload.approval_state)) throw new Greenfield07ApiError(502, "invalid_response");
+      return { accountId: payload.account_id, primaryRole: payload.primary_role, approvalState: payload.approval_state };
     },
     async signinPassword(phone, password) { return signedIn(await request("/signin/password", { method: "POST", body: { phone, password } })); },
     async requestSigninOtp(phone) { return challenge(await request("/signin/otp/request", { method: "POST", body: { phone } })); },

@@ -24,12 +24,14 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
   it("maps registration and OTP wire fields and accepts no browser continuity proof", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) :
       path.endsWith("/signup") ? json({ challenge_id: "c1", expires_in: 300 }, 202) :
-      path.endsWith("/phone/verify") ? json({ phone_verified: true, account_id: "account" }) :
+      path.endsWith("/phone/verify") ? json({ phone_verified: true, account_id: "account", primary_role: "student", approval_state: "not_required" }) :
       path.endsWith("/signin/otp/request") ? json({ accepted: true, challenge_id: "c2", expires_in: 300 }, 202) :
       path.endsWith("/signin/otp/verify") ? json({ authenticated: true, csrf_token: "csrf-session" }) : json({ code: "invalid_request" }, 400));
     const api = createGreenfield07HttpApi({ fetcher });
-    expect((await api.signup({ phone: "09120000001", password: "synthetic-only-password" })).challengeId).toBe("c1");
-    expect(await api.verifyPhone("c1", "123456")).toEqual({ accountId: "account" });
+    expect((await api.signup({ phone: "09120000001", password: "synthetic-only-password", requestedRole: "teacher" })).challengeId).toBe("c1");
+    expect(await api.verifyPhone("c1", "123456")).toEqual({ accountId: "account", primaryRole: "student", approvalState: "not_required" });
+    const signup = fetcher.mock.calls.find(([path]) => path.endsWith("/signup"));
+    expect(JSON.parse(signup[1].body)).toEqual({ phone: "09120000001", password: "synthetic-only-password", requested_role: "teacher" });
     expect((await api.requestSigninOtp("09120000001")).challengeId).toBe("c2");
     expect(await api.signinOtp("c2", "123456")).toEqual({ authenticated: true });
     expect(fetcher.mock.calls.every(([path]) => path.startsWith("/api/v2/auth"))).toBe(true);
