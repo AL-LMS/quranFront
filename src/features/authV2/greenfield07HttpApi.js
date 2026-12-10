@@ -113,6 +113,24 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) throw new Greenfield07ApiError(400, "invalid_request");
       return request(`/institutions/${encodeURIComponent(institutionId)}/members/${encodeURIComponent(accountId)}`, { basePath: "/api/v2/admin" });
     },
+    async adminCourses(institutionId, { status } = {}) {
+      const query = new URLSearchParams();
+      if (status) query.set("status", status);
+      const suffix = query.size ? `?${query}` : "";
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses${suffix}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCourse(institutionId, courseId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCreateCourse(institutionId, { title, description }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses`, { method: "POST", basePath: "/api/v2/admin", body: { title, description } });
+    },
+    async adminUpdateCourse(institutionId, courseId, { title, description, status, expectedRevision }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}`, {
+        method: "PUT", basePath: "/api/v2/admin",
+        body: { title, description, status, expected_revision: expectedRevision },
+      });
+    },
     async adminUpdateInstitution(institutionId, { name, expectedRevision, idempotencyKey }) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { method: "PUT", basePath: "/api/v2/admin", body: { name, expected_revision: expectedRevision }, extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() } });
     },

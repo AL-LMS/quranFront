@@ -119,4 +119,29 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(JSON.parse(mutations[3][1].body)).toEqual({ role: "teacher" });
     expect(JSON.parse(mutations[4][1].body)).toEqual({ expected_revision: 1, reason_code: "administrator_decision" });
   });
+
+  it("maps course management to same-origin institution-scoped requests", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "bound-csrf" }) :
+      path.endsWith("/courses") ? json({ items: [] }) :
+      path.endsWith("/course-id") ? json({ id: "course-id", status: "draft", revision: 1 }) :
+      json({ id: "course-id", status: "published", revision: 2 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCourses("institution-id", { status: "draft" });
+    await api.adminCourse("institution-id", "course-id");
+    await api.adminCreateCourse("institution-id", { title: "دوره", description: "توضیح" });
+    await api.adminUpdateCourse("institution-id", "course-id", {
+      title: "دورهٔ تازه", description: "توضیح", status: "published", expectedRevision: 1,
+    });
+    const calls = fetcher.mock.calls;
+    expect(calls[0][0]).toBe("/api/v2/admin/institutions/institution-id/courses?status=draft");
+    expect(calls[1][0]).toBe("/api/v2/admin/institutions/institution-id/courses/course-id");
+    expect(calls[2][0]).toBe("/api/v2/auth/csrf");
+    expect(calls[3][0]).toBe("/api/v2/admin/institutions/institution-id/courses");
+    expect(calls[4][0]).toBe("/api/v2/auth/csrf");
+    expect(calls[5][0]).toBe("/api/v2/admin/institutions/institution-id/courses/course-id");
+    expect(JSON.parse(calls[3][1].body)).toEqual({ title: "دوره", description: "توضیح" });
+    expect(JSON.parse(calls[5][1].body)).toEqual({ title: "دورهٔ تازه", description: "توضیح", status: "published", expected_revision: 1 });
+    expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(calls[3][1].headers["X-CSRF-Token"]).toBe("bound-csrf");
+  });
 });

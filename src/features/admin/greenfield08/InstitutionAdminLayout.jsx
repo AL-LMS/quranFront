@@ -6,6 +6,7 @@ import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
+import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import { Brand } from "../../authV2/V2PreviewExperience";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./institutionMembers.css";
@@ -27,6 +28,7 @@ function safeMessage(error) {
 
 function activeFor(path, pathname) {
   if (path === "members") return pathname.includes("/members");
+  if (path === "courses") return pathname.includes("/courses");
   return pathname.endsWith(`/${path}`);
 }
 
@@ -101,7 +103,9 @@ export function InstitutionAdminLayout() {
       : location.pathname.endsWith("/institution") ? "اطلاعات مؤسسه"
         : location.pathname.endsWith("/invitations") ? "دعوت‌ها"
           : location.pathname.endsWith("/roles") ? "نقش‌ها"
-            : location.pathname.endsWith("/succession") ? "جانشینی مدیر" : "نمای کلی";
+      : location.pathname.endsWith("/succession") ? "جانشینی مدیر"
+        : location.pathname.includes("/courses/") ? "ویرایش دوره"
+          : location.pathname.endsWith("/courses") ? "دوره‌ها" : "نمای کلی";
 
   async function logout() {
     if (loggingOut) return;
@@ -127,6 +131,7 @@ export function InstitutionAdminLayout() {
     { path: "dashboard", label: "نمای کلی", icon: <SpaceDashboardRounded /> },
     { path: "institution", label: "اطلاعات مؤسسه", icon: <AccountBalanceOutlined /> },
     { path: "members", label: "اعضا", icon: <GroupsOutlined /> },
+    ...(G08_SCOPES_ENABLED ? [{ path: "courses", label: "دوره‌ها", icon: <SchoolOutlined /> }] : []),
   ];
   const nav = (mobile = false) => <nav className={mobile ? "g08-layout-mobile-links" : "g08-layout-links"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
     {links.map((item) => <NavLink key={item.path} to={`${ROOT}/${item.path}${query}`} end={item.path !== "members"}

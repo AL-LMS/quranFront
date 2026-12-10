@@ -7,6 +7,7 @@ import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
+import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
@@ -220,6 +221,8 @@ export default function Greenfield07AuthRoutes() {
       <Route path="institution" element={<InstitutionDetails />} />
       <Route path="members" element={<InstitutionMembers />} />
       <Route path="members/:accountId" element={<InstitutionMembers />} />
+      <Route path="courses" element={<InstitutionCourses />} />
+      <Route path="courses/:courseId" element={<InstitutionCourses />} />
       <Route path="invitations" element={<UnavailableAdminPage title="دعوت‌های عضویت" />} />
       <Route path="roles" element={<UnavailableAdminPage title="نقش‌های مؤسسه" />} />
       <Route path="succession" element={<UnavailableAdminPage title="جانشینی مدیر" />} />
