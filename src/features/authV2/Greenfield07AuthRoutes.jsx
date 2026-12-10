@@ -237,7 +237,10 @@ function ApplicantApplicationPage() {
   useEffect(() => { API.myApplication().then((value) => { setProfile(value); setForm({ display_name: value.display_name || "", organization_name: value.organization_name || "", organization_code: value.organization_code || "", summary: value.summary || "" }); }).catch((failure) => setError(greenfield07ErrorMessage(failure))); }, []);
   async function save(event) {
     event.preventDefault(); if (busy) return; setBusy(true); setError(""); setNotice("");
-    try { const result = await API.updateMyApplication(form); setProfile(result); setForm({ display_name: result.display_name || "", organization_name: result.organization_name || "", organization_code: result.organization_code || "", summary: result.summary || "" }); setNotice("اطلاعات درخواست ذخیره شد."); }
+    const payload = profile.primary_role === "institution"
+      ? form
+      : { display_name: form.display_name, summary: form.summary };
+    try { const result = await API.updateMyApplication(payload); setProfile(result); setForm({ display_name: result.display_name || "", organization_name: result.organization_name || "", organization_code: result.organization_code || "", summary: result.summary || "" }); setNotice("اطلاعات درخواست ذخیره شد."); }
     catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); }
   }
   async function logout() { try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } }

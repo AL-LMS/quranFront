@@ -74,7 +74,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("معرفی کوتاه"), { target: { value: "معرفی تکمیل‌شدهٔ آزمایشی" } });
     fireEvent.click(screen.getByRole("button", { name: "اصلاح و ارسال دوباره" }));
     await screen.findByText("اطلاعات درخواست ذخیره شد.");
-    expect(api.updateMyApplication).toHaveBeenCalledWith(expect.objectContaining({ summary: "معرفی تکمیل‌شدهٔ آزمایشی" }));
+    expect(api.updateMyApplication).toHaveBeenCalledWith({ display_name: "معلم آزمایشی", summary: "معرفی تکمیل‌شدهٔ آزمایشی" });
   });
 
   it("renders real platform application operations inside a separate purple shell", async () => {
