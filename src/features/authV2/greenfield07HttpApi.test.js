@@ -170,4 +170,24 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
     expect(calls[3][1].headers["X-CSRF-Token"]).toBe("bound-csrf");
   });
+
+  it("maps approved teacher course ownership to session-scoped same-origin routes", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "teacher-csrf" }) :
+      path.endsWith("/courses") ? json({ items: [] }) : json({ id: "course-id", owner_type: "teacher", institution_id: null, revision: 1 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherCourses({ status: "draft" });
+    await api.teacherCreateCourse({ title: "دورهٔ من", description: "" });
+    await api.teacherCourse("course-id");
+    await api.teacherUpdateCourse("course-id", { title: "تازه", description: "", status: "draft", expectedRevision: 1 });
+    const calls = fetcher.mock.calls;
+    expect(calls.map(([path]) => path)).toEqual([
+      "/api/v2/teacher/courses?status=draft", "/api/v2/auth/csrf",
+      "/api/v2/teacher/courses", "/api/v2/teacher/courses/course-id",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-id",
+    ]);
+    expect(JSON.parse(calls[2][1].body)).toEqual({ title: "دورهٔ من", description: "" });
+    expect(JSON.parse(calls[5][1].body)).toEqual({ title: "تازه", description: "", status: "draft", expected_revision: 1 });
+    expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(calls[2][1].headers["X-CSRF-Token"]).toBe("teacher-csrf");
+  });
 });

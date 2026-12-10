@@ -142,6 +142,23 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
         body: { title, description, status, expected_revision: expectedRevision },
       });
     },
+    async teacherCourses({ status } = {}) {
+      const query = new URLSearchParams();
+      if (status) query.set("status", status);
+      return request(`/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
+    },
+    async teacherCourse(courseId) {
+      return request(`/courses/${encodeURIComponent(courseId)}`, { basePath: "/api/v2/teacher" });
+    },
+    async teacherCreateCourse({ title, description }) {
+      return request("/courses", { method: "POST", basePath: "/api/v2/teacher", body: { title, description } });
+    },
+    async teacherUpdateCourse(courseId, { title, description, status, expectedRevision }) {
+      return request(`/courses/${encodeURIComponent(courseId)}`, {
+        method: "PUT", basePath: "/api/v2/teacher",
+        body: { title, description, status, expected_revision: expectedRevision },
+      });
+    },
     async adminUpdateInstitution(institutionId, { name, expectedRevision, idempotencyKey }) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { method: "PUT", basePath: "/api/v2/admin", body: { name, expected_revision: expectedRevision }, extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() } });
     },

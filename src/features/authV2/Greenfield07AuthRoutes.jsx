@@ -9,6 +9,8 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
+import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
+import TeacherCourses from "../teacher/TeacherCourses";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
@@ -323,7 +325,11 @@ export default function Greenfield07AuthRoutes() {
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="student" element={<RoleLanding role="student" title="فضای دانش‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
-    <Route path="teacher" element={<RoleLanding role="teacher" title="فضای معلم" description="درخواست حساب معلم شما تأیید شده است." />} />
+    <Route path="teacher" element={<TeacherLayout />}>
+      <Route index element={<TeacherHome />} />
+      <Route path="courses" element={<TeacherCourses />} />
+      <Route path="courses/:courseId" element={<TeacherCourses />} />
+    </Route>
     <Route path="application" element={<ApplicantApplicationPage />} />
     <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
