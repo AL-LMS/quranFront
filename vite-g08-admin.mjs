@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
 export const G08_ADMIN_BACKEND = "http://127.0.0.1:18009";
-export const G08_ADMIN_PREFIXES = Object.freeze(["/api/v2/auth", "/api/v2/admin"]);
+export const G08_ADMIN_PREFIXES = Object.freeze([
+  "/api/v2/auth", "/api/v2/admin", "/api/v2/applications", "/api/v2/platform",
+]);
 
 /** Fixed loopback proxy for the opt-in GREENFIELD-08 disposable preview. */
 export function greenfield08AdminHttp({ command, mode, env, readFile = readFileSync }) {

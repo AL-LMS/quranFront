@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useNavigate, useLocation } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
@@ -8,8 +8,9 @@ import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
+import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
-import { AuthShell, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
+import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
 import "../../design-system/alLmsDesignSystem.css";
@@ -82,7 +83,9 @@ function Login() {
 }
 
 function landingFor(profile) {
-  if (!profile || !["approved", "not_required"].includes(profile.approval_state)) throw new Error("وضعیت نقش حساب معتبر نیست.");
+  if (!profile) throw new Error("وضعیت نقش حساب معتبر نیست.");
+  if (["pending", "rejected"].includes(profile.approval_state) && ["teacher", "institution"].includes(profile.primary_role)) return `${ROOT}/application`;
+  if (!["approved", "not_required"].includes(profile.approval_state)) throw new Error("وضعیت نقش حساب معتبر نیست.");
   return ({ institution: `${ROOT}/dashboard`, teacher: `${ROOT}/teacher`, student: `${ROOT}/student`, platform_admin: `${ROOT}/platform` })[profile.primary_role] || `${ROOT}/login`;
 }
 
@@ -227,6 +230,46 @@ function RoleLanding({ role, title, description }) {
   </PremiumShell>;
 }
 
+function ApplicantApplicationPage() {
+  const [profile, setProfile] = useState(null); const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const navigate = useNavigate();
+  useEffect(() => { API.myApplication().then((value) => { setProfile(value); setForm({ display_name: value.display_name || "", organization_name: value.organization_name || "", organization_code: value.organization_code || "", summary: value.summary || "" }); }).catch((failure) => setError(greenfield07ErrorMessage(failure))); }, []);
+  async function save(event) {
+    event.preventDefault(); if (busy) return; setBusy(true); setError(""); setNotice("");
+    try { const result = await API.updateMyApplication(form); setProfile(result); setForm({ display_name: result.display_name || "", organization_name: result.organization_name || "", organization_code: result.organization_code || "", summary: result.summary || "" }); setNotice("اطلاعات درخواست ذخیره شد."); }
+    catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); }
+  }
+  async function logout() { try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } }
+  if (!profile || !form) return <PremiumShell title="درخواست حساب" description="در حال دریافت وضعیت درخواست شما…"><div role="status">در حال بارگذاری…</div><Feedback error={error} /></PremiumShell>;
+  return <PremiumShell eyebrow="درخواست حساب" title={profile.approval_state === "approved" ? "درخواست تأیید شد" : "تکمیل درخواست همکاری"} description="وضعیت و اطلاعات درخواست از سامانه دریافت می‌شود." footer={<button className="m3-secondary-button" type="button" onClick={logout}>خروج امن</button>}>
+    <div className="m3-subtle-notice">وضعیت: {profile.approval_state === "pending" ? "در انتظار بررسی" : profile.approval_state === "rejected" ? "نیازمند اصلاح" : "تأییدشده"}</div>
+    {profile.review_reason && <Feedback error={`دلیل بازبینی: ${profile.review_reason}`} />}{notice && <div className="m3-subtle-notice" role="status">{notice}</div>}
+    {profile.approval_state !== "approved" ? <form className="m3-form" onSubmit={save}>
+      <Field label="نام نمایشی" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+      {profile.primary_role === "institution" && <><Field label="نام مؤسسه" value={form.organization_name} onChange={(e) => setForm({ ...form, organization_name: e.target.value })} /><Field label="کد پیشنهادی مؤسسه" value={form.organization_code} onChange={(e) => setForm({ ...form, organization_code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></>}
+      <label className="m3-field"><span>معرفی کوتاه</span><textarea rows={4} maxLength={1000} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></label>
+      <Feedback error={error} /><Submit busy={busy}>{profile.approval_state === "rejected" ? "اصلاح و ارسال دوباره" : "ذخیرهٔ درخواست"}</Submit>
+    </form> : <p>دسترسی‌های آموزشی فقط پس از تکمیل مسیرهای مربوط در دسترس خواهند بود.</p>}
+  </PremiumShell>;
+}
+
+function PlatformAdminLayout() {
+  const [valid, setValid] = useState(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const navigate = useNavigate(); const location = useLocation();
+  useEffect(() => { let active = true; Promise.all([API.session(), API.profile()]).then(([session, profile]) => {
+    const ok = session?.authenticated && profile?.account_id === session.account_id && profile?.primary_role === "platform_admin" && profile?.approval_state === "approved";
+    if (active) setValid(Boolean(ok));
+  }).catch(() => { if (active) setValid(false); }); return () => { active = false; }; }, []);
+  async function logout() { setBusy(true); setError(""); try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); } }
+  if (valid === null) return <main className="g08-layout-gate" role="status">در حال بررسی دسترسی مدیریت سامانه…</main>;
+  if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
+  return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
+    <aside className="m3-dashboard-sidebar g08-persistent-sidebar"><Link to={`${ROOT}/platform`} className="g08-layout-brand"><Brand /></Link><div className="m3-sidebar-divider"/><div className="m3-sidebar-heading">مدیریت سامانه</div><nav className="g08-layout-links"><Link className={`m3-side-link${location.pathname.endsWith("/platform") ? " m3-side-active" : ""}`} to={`${ROOT}/platform`}><AccountCircleOutlined/><span>درخواست‌ها</span></Link></nav><div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side" disabled={busy} onClick={logout}>خروج از حساب</button></div></aside>
+    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header"><div className="m3-dashboard-breadcrumb"><strong>مدیریت سامانه</strong></div><span className="m3-preview-chip">مدیر سامانه</span></header>{error && <p role="alert" className="g08-admin-alert">{error}</p>}<div className="g08-layout-content"><Outlet /></div></div>
+  </div>;
+}
+
 function InstitutionSummary({ institution }) {
   return <section className="g07-authority-card m3-content-card" aria-labelledby="g07-institution-heading">
     <div className="m3-card-heading"><div><span className="m3-card-kicker">هویت سازمانی</span><h2 id="g07-institution-heading">اطلاعات مؤسسه</h2></div><AccountBalanceOutlined /></div>
@@ -278,7 +321,8 @@ export default function Greenfield07AuthRoutes() {
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="student" element={<RoleLanding role="student" title="فضای دانش‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
     <Route path="teacher" element={<RoleLanding role="teacher" title="فضای معلم" description="درخواست حساب معلم شما تأیید شده است." />} />
-    <Route path="platform" element={<RoleLanding role="platform_admin" title="مدیریت سامانه" description="فضای مدیریت سامانه." />} />
+    <Route path="application" element={<ApplicantApplicationPage />} />
+    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

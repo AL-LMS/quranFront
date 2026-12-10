@@ -122,6 +122,30 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(JSON.parse(mutations[4][1].body)).toEqual({ expected_revision: 1, reason_code: "administrator_decision" });
   });
 
+  it("maps applicant and platform-review operations to same-origin v2 endpoints", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf-session" }) :
+      path.endsWith("/applications/me") ? json({ account_id: "applicant", primary_role: "institution" }) :
+      path.includes("/platform/applications") ? json({ items: [], account_id: "applicant" }) : json({ code: "not_found" }, 404));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.myApplication();
+    await api.updateMyApplication({ display_name: "متقاضی", summary: "معرفی نمونه" });
+    await api.platformApplications("pending");
+    await api.platformApplication("applicant/one");
+    await api.approvePlatformApplication("applicant");
+    await api.rejectPlatformApplication("applicant", "نیازمند اصلاح");
+    const mutations = fetcher.mock.calls.filter(([, options]) => options.method && options.method !== "GET");
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/applications/me", "/api/v2/auth/csrf", "/api/v2/applications/me",
+      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications/applicant%2Fone",
+      "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/approve",
+      "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/reject",
+    ]);
+    expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "csrf-session")).toBe(true);
+    expect(JSON.parse(mutations[0][1].body)).toEqual({ display_name: "متقاضی", summary: "معرفی نمونه" });
+    expect(JSON.parse(mutations[1][1].body)).toEqual({});
+    expect(JSON.parse(mutations[2][1].body)).toEqual({ reason: "نیازمند اصلاح" });
+  });
+
   it("maps course management to same-origin institution-scoped requests", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "bound-csrf" }) :
       path.endsWith("/courses") ? json({ items: [] }) :
