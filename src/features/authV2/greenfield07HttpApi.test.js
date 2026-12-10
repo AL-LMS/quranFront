@@ -89,4 +89,34 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     });
     expect(JSON.parse(options.body)).toEqual({ name: "نام تازه", expected_revision: 4 });
   });
+
+  it("maps supported invitation, membership, and institution role mutations to the real scoped API", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf")
+      ? json({ csrf_token: "csrf-session" })
+      : json({ operation_id: "operation", invitation_id: "invitation", invitation_token: "one-time-token", assignment_id: "assignment" }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCreateInvitation("institution-a", "account-b", "invite-idempotency-key");
+    await api.adminAcceptInvitation("institution-a", "invitation-id", "one-time-token", "accept-idempotency-key");
+    await api.adminSetMembership("institution-a", "account-b", {
+      status: "suspended", expectedRevision: 3, reasonCode: "administrator_decision", idempotencyKey: "suspend-idempotency-key",
+    });
+    await api.adminAssignRole("institution-a", "account-b", "teacher", "assign-idempotency-key");
+    await api.adminRevokeRole("institution-a", "assignment-id", {
+      expectedRevision: 1, reasonCode: "administrator_decision", idempotencyKey: "revoke-idempotency-key",
+    });
+
+    const mutations = fetcher.mock.calls.filter(([path]) => path.startsWith("/api/v2/admin/"));
+    expect(mutations.map(([path, options]) => [path, options.method, options.headers["Idempotency-Key"]])).toEqual([
+      ["/api/v2/admin/institutions/institution-a/members/account-b/invitations", "POST", "invite-idempotency-key"],
+      ["/api/v2/admin/institutions/institution-a/invitations/invitation-id/accept", "POST", "accept-idempotency-key"],
+      ["/api/v2/admin/institutions/institution-a/members/account-b/membership", "POST", "suspend-idempotency-key"],
+      ["/api/v2/admin/institutions/institution-a/members/account-b/roles", "POST", "assign-idempotency-key"],
+      ["/api/v2/admin/institutions/institution-a/roles/assignment-id/revoke", "POST", "revoke-idempotency-key"],
+    ]);
+    expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "csrf-session")).toBe(true);
+    expect(JSON.parse(mutations[1][1].body)).toEqual({ invitation_token: "one-time-token" });
+    expect(JSON.parse(mutations[2][1].body)).toEqual({ status: "suspended", expected_revision: 3, reason_code: "administrator_decision" });
+    expect(JSON.parse(mutations[3][1].body)).toEqual({ role: "teacher" });
+    expect(JSON.parse(mutations[4][1].body)).toEqual({ expected_revision: 1, reason_code: "administrator_decision" });
+  });
 });

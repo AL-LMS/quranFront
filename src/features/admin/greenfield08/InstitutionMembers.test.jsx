@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage } from "./InstitutionMembers";
+import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage, canChangeMembership, invitationAcceptancePath, isG08AdminMutationModeEnabled } from "./InstitutionMembers";
 import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
@@ -58,6 +58,24 @@ describe("GREENFIELD-08 institution member screens", () => {
   it("keeps navigation inside the selected G07 or G08 integration mount", () => {
     expect(adminIntegrationRoot("/__integration/g08-admin/members")).toBe("/__integration/g08-admin");
     expect(adminIntegrationRoot("/__integration/g07-auth/members")).toBe("/__integration/g07-auth");
+  });
+
+  it("enables mutation controls only in the explicitly opted-in G08 development transport", () => {
+    expect(isG08AdminMutationModeEnabled({ DEV: true, VITE_ENABLE_G08_ADMIN_HTTP: "true", VITE_ENABLE_G08_ADMIN_MUTATIONS: "true" })).toBe(true);
+    expect(isG08AdminMutationModeEnabled({ DEV: true, VITE_ENABLE_G08_ADMIN_HTTP: "true" })).toBe(false);
+    expect(isG08AdminMutationModeEnabled({ DEV: false, VITE_ENABLE_G08_ADMIN_HTTP: "true", VITE_ENABLE_G08_ADMIN_MUTATIONS: "true" })).toBe(false);
+  });
+
+  it("builds an invitation acceptance path without placing the one-time token in the URL", () => {
+    expect(invitationAcceptancePath("institution/id", "invitation id", "/__integration/g08-admin"))
+      .toBe("/__integration/g08-admin/invitation/institution%2Fid/invitation%20id");
+  });
+
+  it("keeps removed, inactive-account, and administrator memberships out of suspend/reactivate actions", () => {
+    expect(canChangeMembership({ account_status: "active", membership_status: "active", institution_role: "member" })).toBe(true);
+    expect(canChangeMembership({ account_status: "active", membership_status: "removed", institution_role: "member" })).toBe(false);
+    expect(canChangeMembership({ account_status: "suspended", membership_status: "active", institution_role: "member" })).toBe(false);
+    expect(canChangeMembership({ account_status: "active", membership_status: "active", institution_role: "institution_administrator" })).toBe(false);
   });
 
   it("reports a mutation conflict as a stale request, not an unavailable service", () => {
