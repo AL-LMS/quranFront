@@ -17,6 +17,8 @@ import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryBu
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
 import "../../design-system/alLmsDesignSystem.css";
+import ThemeSwitcher from "../../design-system/ThemeSwitcher";
+import { ThemeProvider } from "../../design-system/ThemeProvider";
 import "./V2PreviewExperience.css";
 import "./greenfield07Premium.css";
 
@@ -272,7 +274,7 @@ function PlatformAdminLayout() {
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
   return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
     <aside className="m3-dashboard-sidebar g08-persistent-sidebar"><Link to={`${ROOT}/platform`} className="g08-layout-brand"><Brand /></Link><div className="m3-sidebar-divider"/><div className="m3-sidebar-heading">مدیریت سامانه</div><nav className="g08-layout-links"><Link className={`m3-side-link${location.pathname.endsWith("/platform") ? " m3-side-active" : ""}`} to={`${ROOT}/platform`}><AccountCircleOutlined/><span>درخواست‌ها</span></Link></nav><div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side" disabled={busy} onClick={logout}>خروج از حساب</button></div></aside>
-    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header"><div className="m3-dashboard-breadcrumb"><strong>مدیریت سامانه</strong></div><span className="m3-preview-chip">مدیر سامانه</span></header>{error && <p role="alert" className="g08-admin-alert">{error}</p>}<div className="g08-layout-content"><Outlet /></div></div>
+    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header"><div className="m3-dashboard-breadcrumb"><strong>مدیریت سامانه</strong></div><div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><span className="m3-preview-chip">مدیر سامانه</span></div></header>{error && <p role="alert" className="g08-admin-alert">{error}</p>}<div className="g08-layout-content"><Outlet /></div></div>
   </div>;
 }
 
@@ -320,7 +322,7 @@ function Dashboard() {
 }
 
 export default function Greenfield07AuthRoutes() {
-  return <Provider><Routes>
+  return <ThemeProvider><Provider><Routes>
     <Route index element={<Navigate to="login" replace />} /><Route path="login" element={<Login />} />
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="registration-complete" element={<RegistrationComplete />} />
@@ -351,7 +353,7 @@ export default function Greenfield07AuthRoutes() {
     </Route>
     <Route path="*" element={<Navigate to="login" replace />} />
     <Route path="invitation/:institutionId/:invitationId" element={<InvitationAcceptance />} />
-  </Routes></Provider>;
+  </Routes></Provider></ThemeProvider>;
 }
 
 function UnavailableAdminPage({ title }) {

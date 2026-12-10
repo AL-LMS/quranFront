@@ -8,6 +8,7 @@ import MenuRounded from "@mui/icons-material/MenuRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import { Brand } from "../../authV2/V2PreviewExperience";
+import ThemeSwitcher from "../../../design-system/ThemeSwitcher";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./institutionMembers.css";
 import "./institutionAdminLayout.css";
@@ -158,6 +159,7 @@ export function InstitutionAdminLayout() {
           <div className="g08-header-start"><button className="g08-mobile-menu-button" type="button" aria-label="باز کردن ناوبری" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><MenuRounded /></button>
             <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/dashboard${query}`}>مدیریت</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
           <div className="m3-dashboard-header-actions">
+            <ThemeSwitcher compact />
             {G08_SCOPES_ENABLED && state.scopes.length > 1 ? <label className="g08-institution-select"><span className="g08-visually-hidden">مؤسسهٔ فعال</span><select aria-label="انتخاب مؤسسه" value={selected.institution_id} onChange={(event) => navigate(`${location.pathname}?institution=${encodeURIComponent(event.target.value)}`)}>{state.scopes.map((scope) => <option key={scope.institution_id} value={scope.institution_id}>{scope.name}</option>)}</select></label> : <span className="m3-preview-chip"><span className="m3-preview-dot" />{selected.name || selected.institution_name}</span>}
             <details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>{title}</span><span className="m3-profile-avatar"><AccountCircleOutlined /></span></summary><div role="menu"><p>{title}</p><button type="button" role="menuitem" disabled={loggingOut} onClick={logout}><LogoutRounded fontSize="small" /> خروج امن</button></div></details>
           </div>

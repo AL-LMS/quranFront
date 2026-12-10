@@ -10,6 +10,8 @@ import {
   PreviewDashboard,
 } from "./V2PreviewExperience";
 import "./V2PreviewExperience.css";
+import "../../design-system/alLmsDesignSystem.css";
+import { ThemeProvider } from "../../design-system/ThemeProvider";
 
 export const V2_PREVIEW_PATH = "/__preview/m3-auth";
 
@@ -17,7 +19,7 @@ export const V2_PREVIEW_PATH = "/__preview/m3-auth";
 // VITE_ENABLE_M3_AUTH_V2_PREVIEW gate. It has no legacy auth fallback.
 export default function V2AuthPreviewRoutes() {
   return (
-    <V2PreviewProvider>
+    <ThemeProvider><V2PreviewProvider>
       <Routes>
         <Route index element={<Navigate to="login" replace />} />
         <Route path="login" element={<PreviewLogin />} />
@@ -29,6 +31,6 @@ export default function V2AuthPreviewRoutes() {
         <Route path="dashboard" element={<PreviewDashboard />} />
         <Route path="*" element={<Navigate to="login" replace />} />
       </Routes>
-    </V2PreviewProvider>
+    </V2PreviewProvider></ThemeProvider>
   );
 }

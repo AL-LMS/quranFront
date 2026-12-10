@@ -6,6 +6,7 @@ import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
 import { selectInstitutionAdminScope } from "../../authV2/Greenfield07AuthRoutes";
+import { ThemeProvider } from "../../../design-system/ThemeProvider";
 
 const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), adminSummary: vi.fn(),
@@ -18,7 +19,7 @@ vi.mock("../../authV2/greenfield07HttpApi", () => ({
 }));
 
 function renderAt(path) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route element={<InstitutionAdminLayout />}><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Route></Routes>} /></Routes></MemoryRouter>);
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route element={<InstitutionAdminLayout />}><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Route></Routes>} /></Routes></MemoryRouter></ThemeProvider>);
 }
 
 describe("GREENFIELD-08 institution member screens", () => {

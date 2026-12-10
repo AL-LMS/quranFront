@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TeacherHome, TeacherLayout } from "./TeacherLayout";
 import TeacherCourses from "./TeacherCourses";
+import { ThemeProvider } from "../../design-system/ThemeProvider";
 
 const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), logout: vi.fn(),
@@ -17,9 +18,9 @@ vi.mock("../authV2/V2PreviewExperience", () => ({ Brand: () => <span>دارال�
 const course = { id: "course-a", owner_type: "teacher", institution_id: null, title: "تفسیر", description: "دورهٔ نمونه", status: "draft", revision: 1 };
 
 function renderAt(path) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/teacher" element={<TeacherLayout />}>
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/teacher" element={<TeacherLayout />}>
     <Route index element={<TeacherHome />} /><Route path="courses" element={<TeacherCourses />} /><Route path="courses/:courseId" element={<TeacherCourses />} />
-  </Route></Routes></MemoryRouter>);
+  </Route></Routes></MemoryRouter></ThemeProvider>);
 }
 
 describe("approved teacher course workspace", () => {
@@ -45,7 +46,7 @@ describe("approved teacher course workspace", () => {
     await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" });
     fireEvent.click(screen.getByRole("button", { name: "باز کردن ناوبری" }));
     const mobileNav = screen.getByRole("navigation", { name: "ناوبری موبایل" });
-    fireEvent.click(mobileNav.querySelector('a[href$="/teacher/courses"]'));
+    fireEvent.click(within(mobileNav).getByRole("link", { name: "دوره‌های من" }));
     expect(await screen.findByRole("heading", { name: "دوره‌های من" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
   });

@@ -5,6 +5,21 @@
     <link rel="icon" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      (() => {
+        let mode = "system";
+        try {
+          const stored = localStorage.getItem("al-lms-theme-mode");
+          if (["light", "dark", "system"].includes(stored)) mode = stored;
+        } catch (_) {}
+        const dark = mode === "dark" || (mode === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.alTheme = dark ? "dark" : "light";
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
+    <style>
+      html[data-al-theme="dark"], html[data-al-theme="dark"] body { background: #171626; color: #F1F0FC; }
+    </style>
     <meta name="description" content="دارالقرآن-بستر برگزاری دوره‌های قرآنی" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.json" />

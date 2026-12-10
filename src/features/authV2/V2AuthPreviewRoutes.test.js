@@ -57,6 +57,11 @@ function mutationCalls(fetcher) {
   return fetcher.mock.calls.filter(([url]) => url !== `${PREFIX}/csrf` && url !== `${PREFIX}/me`);
 }
 
+function expectNoAuthenticationSecretsInStorage() {
+  expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))).toEqual(["al-lms-theme-mode"]);
+  expect(sessionStorage.length).toBe(0);
+}
+
 describe("M3-AUTH-01 Persian synthetic V2 user journeys", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -132,7 +137,7 @@ describe("M3-AUTH-01 Persian synthetic V2 user journeys", () => {
     ]);
     expect(JSON.parse(calls[0][1].body)).toEqual({ phone: PHONE });
     expect(JSON.parse(calls[1][1].body)).toEqual({ challenge_id: "signin-challenge", code: "123456" });
-    expect(localStorage.length).toBe(0);
+    expectNoAuthenticationSecretsInStorage();
   });
 
   it("shows a rejected OTP inline and permits correcting it without a local session", async () => {
@@ -176,7 +181,7 @@ describe("M3-AUTH-01 Persian synthetic V2 user journeys", () => {
     fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("بیش از حد مجاز");
     expect(screen.queryByRole("textbox", { name: "کد" })).toBeNull();
-    expect(localStorage.length).toBe(0);
+    expectNoAuthenticationSecretsInStorage();
   });
 
   it("keeps recovery support-assisted, without SMS password reset or a session", async () => {
@@ -188,7 +193,7 @@ describe("M3-AUTH-01 Persian synthetic V2 user journeys", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست بررسی" }));
     expect(await screen.findByRole("status")).toHaveTextContent("synthetic-support-case");
     expect(mutationCalls(fetcher).map(([url]) => url)).toEqual([`${PREFIX}/recovery/requests`]);
-    expect(localStorage.length).toBe(0);
+    expectNoAuthenticationSecretsInStorage();
   });
 
   it("redirects a revoked or missing server session to login", async () => {

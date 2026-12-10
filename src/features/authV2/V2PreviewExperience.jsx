@@ -16,6 +16,7 @@ import SupportAgentOutlined from "@mui/icons-material/SupportAgentOutlined";
 import VerifiedOutlined from "@mui/icons-material/VerifiedOutlined";
 import VisibilityRounded from "@mui/icons-material/VisibilityRounded";
 import VisibilityOffRounded from "@mui/icons-material/VisibilityOffRounded";
+import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { v2DomesticPhoneEntry, v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { v2AuthApi, v2AuthErrorMessage } from "./v2AuthApi";
 import { useV2Preview } from "./V2PreviewContext";
@@ -69,6 +70,7 @@ export function AuthShell({
       <header className="m3-topbar">
         <Link className="m3-topbar-brand" to={`${root}/login`} aria-label="دارالقرآن — صفحهٔ ورود"><Brand /></Link>
         <div className="m3-topbar-actions">
+          <ThemeSwitcher compact />
           {preview ? <PreviewNotice /> : <span className="m3-preview-chip"><span className="m3-preview-dot" /> {topbarLabel}</span>}
           {helpHref && <Link className="m3-topbar-help" to={helpHref}><SupportAgentOutlined fontSize="small" /> راهنمای ورود</Link>}
         </div>
