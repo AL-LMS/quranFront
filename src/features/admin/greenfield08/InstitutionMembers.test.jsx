@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage, canChangeMembership, invitationAcceptancePath, isG08AdminMutationModeEnabled } from "./InstitutionMembers";
+import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage, canChangeMembership, invitationAcceptancePath, isG08AdminMutationModeEnabled, isG08AdministratorSuccessionEnabled } from "./InstitutionMembers";
 import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
@@ -26,7 +26,7 @@ describe("GREENFIELD-08 institution member screens", () => {
     vi.clearAllMocks();
     api.session.mockResolvedValue({ authenticated: true, account_id: "admin-account" });
     api.profile.mockResolvedValue({ account_id: "admin-account" });
-    api.institutionAuthority.mockResolvedValue({ account_id: "admin-account", scope: "institution", institution_id: "institution-a", institution_code: "A", institution_name: "مؤسسه A" });
+    api.institutionAuthority.mockResolvedValue({ account_id: "admin-account", scope: "institution", institution_id: "institution-a", institution_code: "A", institution_name: "مؤسسه A", appointment_revision: 3 });
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-a", code: "A", name: "مؤسسه A", status: "active" }, members: { active: 1, suspended: 0, removed: 0 }, total: 1 });
     api.adminMembers.mockResolvedValue({ items: [
       { account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", joined_at: "2026-01-01T00:00:00Z" },
@@ -45,6 +45,7 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect(adminMutationContract.version).toBe(2);
     expect(adminMutationContract.scope_selection.path).toBe("/institutions");
     expect(adminMutationContract.mutations.some((operation) => operation.path.includes("appointments/succeed"))).toBe(true);
+    expect(adminMutationContract.optional_gates.administrator_succession.default).toBe("disabled");
     const scopes = [
       { account_id: "account-a", institution_id: "institution-a" },
       { account_id: "account-a", institution_id: "institution-b" },
@@ -64,6 +65,22 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect(isG08AdminMutationModeEnabled({ DEV: true, VITE_ENABLE_G08_ADMIN_HTTP: "true", VITE_ENABLE_G08_ADMIN_MUTATIONS: "true" })).toBe(true);
     expect(isG08AdminMutationModeEnabled({ DEV: true, VITE_ENABLE_G08_ADMIN_HTTP: "true" })).toBe(false);
     expect(isG08AdminMutationModeEnabled({ DEV: false, VITE_ENABLE_G08_ADMIN_HTTP: "true", VITE_ENABLE_G08_ADMIN_MUTATIONS: "true" })).toBe(false);
+  });
+
+  it("keeps administrator succession behind its own development opt-in", () => {
+    const mutations = { DEV: true, VITE_ENABLE_G08_ADMIN_HTTP: "true", VITE_ENABLE_G08_ADMIN_MUTATIONS: "true" };
+    expect(isG08AdministratorSuccessionEnabled(mutations)).toBe(false);
+    expect(isG08AdministratorSuccessionEnabled({ ...mutations, VITE_ENABLE_G08_ADMIN_SUCCESSION: "true" })).toBe(true);
+    expect(isG08AdministratorSuccessionEnabled({ ...mutations, VITE_ENABLE_G08_ADMIN_SUCCESSION: "true", DEV: false })).toBe(false);
+  });
+
+  it("does not render succession for an eligible member when the separate opt-in is absent", async () => {
+    api.adminMember.mockResolvedValue({ account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", appointment_revision: 3, joined_at: "2026-01-01T00:00:00Z" });
+    renderAt(`/__integration/g07-auth/members/${MEMBER_ID}`);
+    expect(await screen.findByRole("heading", { name: "اطلاعات عضو" })).toBeInTheDocument();
+    expect(await screen.findByText("وضعیت عضویت")).toBeInTheDocument();
+    expect(screen.getByText("جانشینی مدیر در نسخهٔ جاری غیرفعال است.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "انتقال مسئولیت مدیریت به این عضو" })).not.toBeInTheDocument();
   });
 
   it("builds an invitation acceptance path without placing the one-time token in the URL", () => {

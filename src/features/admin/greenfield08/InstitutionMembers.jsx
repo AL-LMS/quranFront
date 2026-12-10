@@ -18,6 +18,10 @@ export function isG08AdminMutationModeEnabled(environment = import.meta.env) {
   return environment.DEV === true && environment.VITE_ENABLE_G08_ADMIN_HTTP === "true" &&
     environment.VITE_ENABLE_G08_ADMIN_MUTATIONS === "true";
 }
+export function isG08AdministratorSuccessionEnabled(environment = import.meta.env) {
+  return isG08AdminMutationModeEnabled(environment) &&
+    environment.VITE_ENABLE_G08_ADMIN_SUCCESSION === "true";
+}
 export function invitationAcceptancePath(institutionId, invitationId, root = ROOT) {
   return `${root}/invitation/${encodeURIComponent(institutionId)}/${encodeURIComponent(invitationId)}`;
 }
@@ -26,6 +30,7 @@ export function canChangeMembership(member, busy = false) {
     member?.institution_role !== "institution_administrator";
 }
 const MUTATIONS_ENABLED = G08_SCOPES_ENABLED && isG08AdminMutationModeEnabled();
+const ADMIN_SUCCESSION_ENABLED = MUTATIONS_ENABLED && isG08AdministratorSuccessionEnabled();
 const api = createGreenfield07HttpApi();
 const stateLabel = { active: "فعال", suspended: "متوقف", removed: "خارج‌شده", pending_verification: "در انتظار تأیید", closed: "بسته", suspended_account: "معلق" };
 const roleLabel = { institution_administrator: "مدیر مؤسسه", member: "عضو", teacher: "مدرس", student: "هنرجو" };
@@ -167,8 +172,9 @@ function MemberDetails() {
       {MUTATIONS_ENABLED && <div className="g08-admin-actions"><h2>گردش‌کارهای مجاز</h2><button type="button" disabled={!canChangeMembership(member, mutationBusy)} onClick={() => mutate(`membership:${accountId}:${member.membership_status}:${member.revision}`, (idempotencyKey) => api.adminSetMembership(institutionId, accountId, { status: member.membership_status === "active" ? "suspended" : "active", expectedRevision: member.revision, reasonCode: "administrator_decision", idempotencyKey }), "وضعیت عضویت ثبت شد.")}>{member.membership_status === "active" ? "تعلیق عضویت در این مؤسسه" : member.membership_status === "suspended" ? "فعال‌سازی دوباره عضویت" : "عضویت خارج‌شده قابل فعال‌سازی نیست"}</button>
         {!["teacher", "student"].every((role) => currentRoles.includes(role)) && <div className="g08-role-actions"><span>افزودن نقش مؤسسه:</span>{["teacher", "student"].filter((role) => !currentRoles.includes(role)).map((role) => <button key={role} type="button" disabled={mutationBusy || member.membership_status !== "active" || member.account_status !== "active" || accountId === session.authority.account_id} onClick={() => mutate(`assign:${accountId}:${role}`, (idempotencyKey) => api.adminAssignRole(institutionId, accountId, role, idempotencyKey), `نقش ${roleLabel[role]} ثبت شد.`)}>{roleLabel[role]}</button>)}</div>}
         {member.role_assignments?.map((assignment) => <button key={assignment.assignment_id} type="button" disabled={mutationBusy} onClick={() => mutate(`revoke-role:${assignment.assignment_id}:${assignment.revision}`, (idempotencyKey) => api.adminRevokeRole(institutionId, assignment.assignment_id, { expectedRevision: assignment.revision, reasonCode: "administrator_decision", idempotencyKey }), `نقش ${roleLabel[assignment.role]} لغو شد.`)}>لغو نقش {roleLabel[assignment.role]}</button>)}
-        {member.membership_status === "active" && member.account_status === "active" && accountId !== session.authority.account_id && <button type="button" disabled={mutationBusy || !session.authority.appointment_revision} onClick={async () => { if (!window.confirm("مسئولیت مدیریت مؤسسه به این عضو منتقل شود؟")) return; setMutationBusy(true); setMutationError(""); try { await withStableIdempotency(mutationKeys, `succession:${accountId}:${session.authority.appointment_revision}`, (idempotencyKey) => api.adminSucceedAdministrator(institutionId, accountId, session.authority.appointment_revision, idempotencyKey)); setMutationNotice("جانشینی مدیر ثبت شد."); navigate(`${ROOT}/members?institution=${encodeURIComponent(institutionId)}`); } catch (failure) { setMutationError(safeError(failure)); } finally { setMutationBusy(false); } }}>انتقال مسئولیت مدیریت به این عضو</button>}
+        {member.membership_status === "active" && member.account_status === "active" && accountId !== session.authority.account_id && ADMIN_SUCCESSION_ENABLED && <button type="button" disabled={mutationBusy || !session.authority.appointment_revision} onClick={async () => { if (!window.confirm("مسئولیت مدیریت مؤسسه به این عضو منتقل شود؟")) return; setMutationBusy(true); setMutationError(""); try { await withStableIdempotency(mutationKeys, `succession:${accountId}:${session.authority.appointment_revision}`, (idempotencyKey) => api.adminSucceedAdministrator(institutionId, accountId, session.authority.appointment_revision, idempotencyKey)); setMutationNotice("جانشینی مدیر ثبت شد."); navigate(`${ROOT}/members?institution=${encodeURIComponent(institutionId)}`); } catch (failure) { setMutationError(safeError(failure)); } finally { setMutationBusy(false); } }}>انتقال مسئولیت مدیریت به این عضو</button>}
       </div>}
+      {member.membership_status === "active" && member.account_status === "active" && accountId !== session.authority.account_id && !ADMIN_SUCCESSION_ENABLED && <p className="g08-unavailable-note">جانشینی مدیر در نسخهٔ جاری غیرفعال است.</p>}
       {!MUTATIONS_ENABLED && <button type="button" disabled title="گردش‌کار تغییرات مجاز در حالت فعلی فعال نیست">تغییر وضعیت عضویت — غیرفعال</button>}
       {mutationError && <p role="alert" className="g08-admin-alert">{mutationError}</p>}{mutationNotice && <p role="status" className="g08-success-note">{mutationNotice}</p>}
     </section> : <div role="status" className="g08-loading">در حال دریافت اطلاعات…</div>}
