@@ -159,6 +159,25 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
         body: { title, description, status, expected_revision: expectedRevision },
       });
     },
+    async adminCourseClasses(institutionId, courseId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes`, { basePath: "/api/v2/admin" });
+    },
+    async adminCourseClass(institutionId, courseId, classId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCreateClass(institutionId, courseId, payload) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/admin", body: payload });
+    },
+    async adminUpdateClass(institutionId, courseId, classId, { expectedRevision, ...payload }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { method: "PUT", basePath: "/api/v2/admin", body: { ...payload, expected_revision: expectedRevision } });
+    },
+    async teacherClasses() { return request("/classes", { basePath: "/api/v2/teacher" }); },
+    async teacherCourseClasses(courseId) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { basePath: "/api/v2/teacher" }); },
+    async teacherCourseClass(courseId, classId) { return request(`/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/teacher" }); },
+    async teacherCreateClass(courseId, payload) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherUpdateClass(courseId, classId, { expectedRevision, ...payload }) {
+      return request(`/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { method: "PUT", basePath: "/api/v2/teacher", body: { ...payload, expected_revision: expectedRevision } });
+    },
     async adminUpdateInstitution(institutionId, { name, expectedRevision, idempotencyKey }) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { method: "PUT", basePath: "/api/v2/admin", body: { name, expected_revision: expectedRevision }, extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() } });
     },

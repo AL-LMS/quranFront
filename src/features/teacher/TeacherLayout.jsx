@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
+import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
@@ -57,10 +58,11 @@ export function TeacherLayout() {
   if (state.loading) return <main className="g08-layout-gate" role="status">در حال بررسی حساب معلم…</main>;
   if (state.error) return <main className="g08-layout-gate" dir="rtl"><section role="alert"><h1>دسترسی مجاز نیست</h1><p>{greenfield07ErrorMessage(state.error)}</p><Link to={`${ROOT}/login`}>ورود</Link></section></main>;
 
-  const crumb = location.pathname.includes("/courses/") ? "ویرایش دوره" : location.pathname.endsWith("/courses") ? "دوره‌های من" : "نمای کلی";
+  const crumb = location.pathname.includes("/classes") ? "کلاس‌های من" : location.pathname.includes("/courses/") ? "مدیریت دوره" : location.pathname.endsWith("/courses") ? "دوره‌های من" : "نمای کلی";
   const links = [
     { path: "teacher", label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { path: "teacher/courses", label: "دوره‌های من", icon: <SchoolOutlined />, end: false },
+    { path: "teacher/classes", label: "کلاس‌های من", icon: <EventNoteRounded />, end: false },
   ];
   const nav = (mobile = false) => <nav className={mobile ? "g08-layout-mobile-links" : "g08-layout-links"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
     {links.map((item) => <NavLink key={item.path} to={`${ROOT}/${item.path}`} end={item.end}
@@ -94,7 +96,8 @@ export function TeacherLayout() {
 export function TeacherHome() {
   return <section className="g08-teacher-home" dir="rtl">
     <span className="g08-kicker">فضای معلم</span><h1>به فضای کاری خود خوش آمدید</h1>
-    <p>می‌توانید دوره‌های خود را مدیریت کنید. ایجاد کلاس، ثبت‌نام و انتشار عمومی در این نسخه فعال نیست.</p>
+    <p>دوره‌ها و کلاس‌های خود را مدیریت کنید. ثبت‌نام و انتشار عمومی در این نسخه فعال نیست.</p>
     <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/courses`}><SchoolOutlined /> مدیریت دوره‌های من</Link>
+    <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/classes`}><EventNoteRounded /> مدیریت کلاس‌های من</Link>
   </section>;
 }

@@ -11,6 +11,7 @@ import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
+import CourseClasses from "../courses/CourseClasses";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
@@ -327,8 +328,11 @@ export default function Greenfield07AuthRoutes() {
     <Route path="student" element={<RoleLanding role="student" title="فضای دانش‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
     <Route path="teacher" element={<TeacherLayout />}>
       <Route index element={<TeacherHome />} />
+      <Route path="classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses" element={<TeacherCourses />} />
       <Route path="courses/:courseId" element={<TeacherCourses />} />
+      <Route path="courses/:courseId/classes" element={<CourseClasses owner="teacher" />} />
+      <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
     <Route path="application" element={<ApplicantApplicationPage />} />
     <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /></Route>
@@ -339,6 +343,8 @@ export default function Greenfield07AuthRoutes() {
       <Route path="members/:accountId" element={<InstitutionMembers />} />
       <Route path="courses" element={<InstitutionCourses />} />
       <Route path="courses/:courseId" element={<InstitutionCourses />} />
+      <Route path="courses/:courseId/classes" element={<CourseClasses owner="institution" />} />
+      <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="institution" />} />
       <Route path="invitations" element={<UnavailableAdminPage title="دعوت‌های عضویت" />} />
       <Route path="roles" element={<UnavailableAdminPage title="نقش‌های مؤسسه" />} />
       <Route path="succession" element={<UnavailableAdminPage title="جانشینی مدیر" />} />

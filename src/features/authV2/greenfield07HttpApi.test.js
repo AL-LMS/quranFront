@@ -190,4 +190,30 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
     expect(calls[2][1].headers["X-CSRF-Token"]).toBe("teacher-csrf");
   });
+
+  it("maps institution and teacher class management to course-owned same-origin APIs", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "class-csrf" }) :
+      path.endsWith("/classes") ? json({ items: [] }) : json({ id: "class-id", revision: 2 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCourseClasses("institution-a", "course-a");
+    await api.adminCreateClass("institution-a", "course-a", { title: "کلاس", capacity: 20 });
+    await api.adminUpdateClass("institution-a", "course-a", "class-a", { title: "تازه", expectedRevision: 1 });
+    await api.teacherClasses();
+    await api.teacherCourseClasses("course-a");
+    await api.teacherCreateClass("course-a", { title: "مستقل" });
+    await api.teacherUpdateClass("course-a", "class-a", { title: "تازه", expectedRevision: 1 });
+    const calls = fetcher.mock.calls;
+    expect(calls.map(([path]) => path)).toEqual([
+      "/api/v2/admin/institutions/institution-a/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/admin/institutions/institution-a/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/admin/institutions/institution-a/courses/course-a/classes/class-a",
+      "/api/v2/teacher/classes", "/api/v2/teacher/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-a/classes/class-a",
+    ]);
+    expect(JSON.parse(calls[2][1].body).title).toBe("کلاس");
+    expect(JSON.parse(calls[4][1].body).expected_revision).toBe(1);
+    expect(calls.filter(([, options]) => options.method && options.method !== "GET")
+      .every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "class-csrf")).toBe(true);
+  });
 });
