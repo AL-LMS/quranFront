@@ -74,17 +74,28 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
   }
 
   return Object.freeze({
-    async signup({ phone, password }) { return challenge(await request("/signup", { method: "POST", body: { phone, password } })); },
+    async signup({ phone, password, requestedRole = "student" }) {
+      if (!["student", "teacher", "institution"].includes(requestedRole)) throw new Greenfield07ApiError(400, "invalid_request");
+      return challenge(await request("/signup", { method: "POST", body: { phone, password, requested_role: requestedRole } }));
+    },
     async verifyPhone(challengeId, code) {
       const payload = await request("/phone/verify", { method: "POST", body: { challenge_id: challengeId, code } });
-      if (payload?.phone_verified !== true || typeof payload.account_id !== "string") throw new Greenfield07ApiError(502, "invalid_response");
-      return { accountId: payload.account_id };
+      if (payload?.phone_verified !== true || typeof payload.account_id !== "string" ||
+          !["student", "teacher", "institution"].includes(payload.primary_role) ||
+          !["not_required", "pending", "approved", "rejected"].includes(payload.approval_state)) throw new Greenfield07ApiError(502, "invalid_response");
+      return { accountId: payload.account_id, primaryRole: payload.primary_role, approvalState: payload.approval_state };
     },
     async signinPassword(phone, password) { return signedIn(await request("/signin/password", { method: "POST", body: { phone, password } })); },
     async requestSigninOtp(phone) { return challenge(await request("/signin/otp/request", { method: "POST", body: { phone } })); },
     async signinOtp(challengeId, code) { return signedIn(await request("/signin/otp/verify", { method: "POST", body: { challenge_id: challengeId, code } })); },
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
+    async myApplication() { return request("/applications/me", { basePath: "/api/v2" }); },
+    async updateMyApplication(fields) { return request("/applications/me", { method: "PUT", basePath: "/api/v2", body: fields }); },
+    async platformApplications(state = "pending") { return request(`/platform/applications?state=${encodeURIComponent(state)}`, { basePath: "/api/v2" }); },
+    async platformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async approvePlatformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}/approve`, { method: "POST", basePath: "/api/v2", body: {} }); },
+    async rejectPlatformApplication(id, reason) { return request(`/platform/applications/${encodeURIComponent(id)}/reject`, { method: "POST", basePath: "/api/v2", body: { reason } }); },
     async institutionAuthority() { return request("/institution-authority"); },
     async adminInstitution() { return request("/institution", { basePath: "/api/v2/admin" }); },
     async adminSummary() { return request("/dashboard-summary", { basePath: "/api/v2/admin" }); },
@@ -112,6 +123,60 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminScopedMember(institutionId, accountId) {
       if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) throw new Greenfield07ApiError(400, "invalid_request");
       return request(`/institutions/${encodeURIComponent(institutionId)}/members/${encodeURIComponent(accountId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCourses(institutionId, { status } = {}) {
+      const query = new URLSearchParams();
+      if (status) query.set("status", status);
+      const suffix = query.size ? `?${query}` : "";
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses${suffix}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCourse(institutionId, courseId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCreateCourse(institutionId, { title, description }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses`, { method: "POST", basePath: "/api/v2/admin", body: { title, description } });
+    },
+    async adminUpdateCourse(institutionId, courseId, { title, description, status, expectedRevision }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}`, {
+        method: "PUT", basePath: "/api/v2/admin",
+        body: { title, description, status, expected_revision: expectedRevision },
+      });
+    },
+    async teacherCourses({ status } = {}) {
+      const query = new URLSearchParams();
+      if (status) query.set("status", status);
+      return request(`/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
+    },
+    async teacherCourse(courseId) {
+      return request(`/courses/${encodeURIComponent(courseId)}`, { basePath: "/api/v2/teacher" });
+    },
+    async teacherCreateCourse({ title, description }) {
+      return request("/courses", { method: "POST", basePath: "/api/v2/teacher", body: { title, description } });
+    },
+    async teacherUpdateCourse(courseId, { title, description, status, expectedRevision }) {
+      return request(`/courses/${encodeURIComponent(courseId)}`, {
+        method: "PUT", basePath: "/api/v2/teacher",
+        body: { title, description, status, expected_revision: expectedRevision },
+      });
+    },
+    async adminCourseClasses(institutionId, courseId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes`, { basePath: "/api/v2/admin" });
+    },
+    async adminCourseClass(institutionId, courseId, classId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminCreateClass(institutionId, courseId, payload) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/admin", body: payload });
+    },
+    async adminUpdateClass(institutionId, courseId, classId, { expectedRevision, ...payload }) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { method: "PUT", basePath: "/api/v2/admin", body: { ...payload, expected_revision: expectedRevision } });
+    },
+    async teacherClasses() { return request("/classes", { basePath: "/api/v2/teacher" }); },
+    async teacherCourseClasses(courseId) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { basePath: "/api/v2/teacher" }); },
+    async teacherCourseClass(courseId, classId) { return request(`/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/teacher" }); },
+    async teacherCreateClass(courseId, payload) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherUpdateClass(courseId, classId, { expectedRevision, ...payload }) {
+      return request(`/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { method: "PUT", basePath: "/api/v2/teacher", body: { ...payload, expected_revision: expectedRevision } });
     },
     async adminUpdateInstitution(institutionId, { name, expectedRevision, idempotencyKey }) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { method: "PUT", basePath: "/api/v2/admin", body: { name, expected_revision: expectedRevision }, extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() } });

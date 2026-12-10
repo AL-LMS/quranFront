@@ -1,0 +1,6 @@
+.g08-teacher-home{max-width:980px;padding:clamp(22px,4vw,48px);border:1px solid #e8e7f2;border-radius:22px;background:#fff;box-shadow:0 12px 36px #332b8910;color:#20264D}
+.g08-teacher-home h1{margin:8px 0;color:#332B89;font-size:clamp(24px,3vw,34px)}
+.g08-teacher-home p{max-width:680px;color:#535d79;line-height:1.9}
+.g08-teacher-home-link{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:12px 18px;border-radius:12px;background:#5146C5;color:#fff;text-decoration:none}
+.g08-teacher-logout{width:100%;border:0;background:transparent;text-align:right;font:inherit;cursor:pointer}
+.g08-teacher-logout:disabled{opacity:.6;cursor:wait}

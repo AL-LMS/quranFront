@@ -24,12 +24,14 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
   it("maps registration and OTP wire fields and accepts no browser continuity proof", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) :
       path.endsWith("/signup") ? json({ challenge_id: "c1", expires_in: 300 }, 202) :
-      path.endsWith("/phone/verify") ? json({ phone_verified: true, account_id: "account" }) :
+      path.endsWith("/phone/verify") ? json({ phone_verified: true, account_id: "account", primary_role: "student", approval_state: "not_required" }) :
       path.endsWith("/signin/otp/request") ? json({ accepted: true, challenge_id: "c2", expires_in: 300 }, 202) :
       path.endsWith("/signin/otp/verify") ? json({ authenticated: true, csrf_token: "csrf-session" }) : json({ code: "invalid_request" }, 400));
     const api = createGreenfield07HttpApi({ fetcher });
-    expect((await api.signup({ phone: "09120000001", password: "synthetic-only-password" })).challengeId).toBe("c1");
-    expect(await api.verifyPhone("c1", "123456")).toEqual({ accountId: "account" });
+    expect((await api.signup({ phone: "09120000001", password: "synthetic-only-password", requestedRole: "teacher" })).challengeId).toBe("c1");
+    expect(await api.verifyPhone("c1", "123456")).toEqual({ accountId: "account", primaryRole: "student", approvalState: "not_required" });
+    const signup = fetcher.mock.calls.find(([path]) => path.endsWith("/signup"));
+    expect(JSON.parse(signup[1].body)).toEqual({ phone: "09120000001", password: "synthetic-only-password", requested_role: "teacher" });
     expect((await api.requestSigninOtp("09120000001")).challengeId).toBe("c2");
     expect(await api.signinOtp("c2", "123456")).toEqual({ authenticated: true });
     expect(fetcher.mock.calls.every(([path]) => path.startsWith("/api/v2/auth"))).toBe(true);
@@ -118,5 +120,100 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(JSON.parse(mutations[2][1].body)).toEqual({ status: "suspended", expected_revision: 3, reason_code: "administrator_decision" });
     expect(JSON.parse(mutations[3][1].body)).toEqual({ role: "teacher" });
     expect(JSON.parse(mutations[4][1].body)).toEqual({ expected_revision: 1, reason_code: "administrator_decision" });
+  });
+
+  it("maps applicant and platform-review operations to same-origin v2 endpoints", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf-session" }) :
+      path.endsWith("/applications/me") ? json({ account_id: "applicant", primary_role: "institution" }) :
+      path.includes("/platform/applications") ? json({ items: [], account_id: "applicant" }) : json({ code: "not_found" }, 404));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.myApplication();
+    await api.updateMyApplication({ display_name: "متقاضی", summary: "معرفی نمونه" });
+    await api.platformApplications("pending");
+    await api.platformApplication("applicant/one");
+    await api.approvePlatformApplication("applicant");
+    await api.rejectPlatformApplication("applicant", "نیازمند اصلاح");
+    const mutations = fetcher.mock.calls.filter(([, options]) => options.method && options.method !== "GET");
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/applications/me", "/api/v2/auth/csrf", "/api/v2/applications/me",
+      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications/applicant%2Fone",
+      "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/approve",
+      "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/reject",
+    ]);
+    expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "csrf-session")).toBe(true);
+    expect(JSON.parse(mutations[0][1].body)).toEqual({ display_name: "متقاضی", summary: "معرفی نمونه" });
+    expect(JSON.parse(mutations[1][1].body)).toEqual({});
+    expect(JSON.parse(mutations[2][1].body)).toEqual({ reason: "نیازمند اصلاح" });
+  });
+
+  it("maps course management to same-origin institution-scoped requests", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "bound-csrf" }) :
+      path.endsWith("/courses") ? json({ items: [] }) :
+      path.endsWith("/course-id") ? json({ id: "course-id", status: "draft", revision: 1 }) :
+      json({ id: "course-id", status: "published", revision: 2 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCourses("institution-id", { status: "draft" });
+    await api.adminCourse("institution-id", "course-id");
+    await api.adminCreateCourse("institution-id", { title: "دوره", description: "توضیح" });
+    await api.adminUpdateCourse("institution-id", "course-id", {
+      title: "دورهٔ تازه", description: "توضیح", status: "published", expectedRevision: 1,
+    });
+    const calls = fetcher.mock.calls;
+    expect(calls[0][0]).toBe("/api/v2/admin/institutions/institution-id/courses?status=draft");
+    expect(calls[1][0]).toBe("/api/v2/admin/institutions/institution-id/courses/course-id");
+    expect(calls[2][0]).toBe("/api/v2/auth/csrf");
+    expect(calls[3][0]).toBe("/api/v2/admin/institutions/institution-id/courses");
+    expect(calls[4][0]).toBe("/api/v2/auth/csrf");
+    expect(calls[5][0]).toBe("/api/v2/admin/institutions/institution-id/courses/course-id");
+    expect(JSON.parse(calls[3][1].body)).toEqual({ title: "دوره", description: "توضیح" });
+    expect(JSON.parse(calls[5][1].body)).toEqual({ title: "دورهٔ تازه", description: "توضیح", status: "published", expected_revision: 1 });
+    expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(calls[3][1].headers["X-CSRF-Token"]).toBe("bound-csrf");
+  });
+
+  it("maps approved teacher course ownership to session-scoped same-origin routes", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "teacher-csrf" }) :
+      path.endsWith("/courses") ? json({ items: [] }) : json({ id: "course-id", owner_type: "teacher", institution_id: null, revision: 1 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherCourses({ status: "draft" });
+    await api.teacherCreateCourse({ title: "دورهٔ من", description: "" });
+    await api.teacherCourse("course-id");
+    await api.teacherUpdateCourse("course-id", { title: "تازه", description: "", status: "draft", expectedRevision: 1 });
+    const calls = fetcher.mock.calls;
+    expect(calls.map(([path]) => path)).toEqual([
+      "/api/v2/teacher/courses?status=draft", "/api/v2/auth/csrf",
+      "/api/v2/teacher/courses", "/api/v2/teacher/courses/course-id",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-id",
+    ]);
+    expect(JSON.parse(calls[2][1].body)).toEqual({ title: "دورهٔ من", description: "" });
+    expect(JSON.parse(calls[5][1].body)).toEqual({ title: "تازه", description: "", status: "draft", expected_revision: 1 });
+    expect(calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(calls[2][1].headers["X-CSRF-Token"]).toBe("teacher-csrf");
+  });
+
+  it("maps institution and teacher class management to course-owned same-origin APIs", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "class-csrf" }) :
+      path.endsWith("/classes") ? json({ items: [] }) : json({ id: "class-id", revision: 2 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCourseClasses("institution-a", "course-a");
+    await api.adminCreateClass("institution-a", "course-a", { title: "کلاس", capacity: 20 });
+    await api.adminUpdateClass("institution-a", "course-a", "class-a", { title: "تازه", expectedRevision: 1 });
+    await api.teacherClasses();
+    await api.teacherCourseClasses("course-a");
+    await api.teacherCreateClass("course-a", { title: "مستقل" });
+    await api.teacherUpdateClass("course-a", "class-a", { title: "تازه", expectedRevision: 1 });
+    const calls = fetcher.mock.calls;
+    expect(calls.map(([path]) => path)).toEqual([
+      "/api/v2/admin/institutions/institution-a/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/admin/institutions/institution-a/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/admin/institutions/institution-a/courses/course-a/classes/class-a",
+      "/api/v2/teacher/classes", "/api/v2/teacher/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-a/classes",
+      "/api/v2/auth/csrf", "/api/v2/teacher/courses/course-a/classes/class-a",
+    ]);
+    expect(JSON.parse(calls[2][1].body).title).toBe("کلاس");
+    expect(JSON.parse(calls[4][1].body).expected_revision).toBe(1);
+    expect(calls.filter(([, options]) => options.method && options.method !== "GET")
+      .every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "class-csrf")).toBe(true);
   });
 });

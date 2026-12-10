@@ -98,3 +98,7 @@
   .g07-authority-list > div { grid-template-columns: 1fr; gap: 4px; }
   .g07-module-empty .m3-empty-course { padding-inline: 16px; }
 }
+.g07-role-select { display: grid; gap: 8px; color: #20264d; font-weight: 600; }
+.g07-role-select select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #d9d7ec; border-radius: 12px; background: #fff; color: #20264d; font: inherit; }
+.g07-role-select select:focus-visible { outline: 3px solid #aaa5ed; outline-offset: 2px; }
+.g07-role-select small { color: #626986; font-weight: 400; line-height: 1.7; }

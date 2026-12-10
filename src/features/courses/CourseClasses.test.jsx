@@ -1,0 +1,76 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import CourseClasses from "./CourseClasses";
+
+const api = vi.hoisted(() => ({
+  teacherCourses: vi.fn(), teacherClasses: vi.fn(), teacherCourseClasses: vi.fn(), teacherCourseClass: vi.fn(),
+  teacherCreateClass: vi.fn(), teacherUpdateClass: vi.fn(), adminCourseClasses: vi.fn(), adminCourseClass: vi.fn(),
+  adminCreateClass: vi.fn(), adminUpdateClass: vi.fn(), adminScopedMembers: vi.fn(), adminCourse: vi.fn(),
+}));
+vi.mock("../authV2/greenfield07HttpApi", () => ({
+  createGreenfield07HttpApi: () => api,
+  greenfield07ErrorMessage: () => "خطا در دریافت اطلاعات",
+}));
+vi.mock("../admin/greenfield08/InstitutionAdminLayout", () => ({
+  useInstitutionAdminContext: () => ({ institutionId: "institution-a", query: "?institution=institution-a" }),
+}));
+
+const course = { id: "course-a", title: "دورهٔ نمونه" };
+const saved = { id: "class-a", course_id: "course-a", title: "کلاس نمونه", capacity: 20,
+  start_date: "2026-12-20", end_date: "2027-02-20", weekly_schedule: [{ day_of_week: 2, starts_at: "09:00", ends_at: "10:00" }],
+  status: "draft", assigned_teacher_account_id: null, revision: 1 };
+
+function renderTeacher() {
+  return render(<MemoryRouter initialEntries={["/__integration/g07-auth/teacher/courses/course-a/classes"]}>
+    <Routes><Route path="/__integration/g07-auth/teacher/courses/:courseId/classes" element={<CourseClasses owner="teacher" />} /></Routes>
+  </MemoryRouter>);
+}
+function renderInstitution() {
+  return render(<MemoryRouter initialEntries={["/__integration/g07-auth/courses/course-a/classes"]}>
+    <Routes><Route path="/__integration/g07-auth/courses/:courseId/classes" element={<CourseClasses owner="institution" />} /></Routes>
+  </MemoryRouter>);
+}
+
+describe("course-owned class pages", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.teacherCourses.mockResolvedValue({ items: [course] });
+    api.teacherCourseClasses.mockResolvedValue({ items: [] });
+    api.teacherCreateClass.mockResolvedValue(saved);
+    api.adminCourseClasses.mockResolvedValue({ items: [] });
+    api.adminScopedMembers.mockResolvedValue({ items: [{ account_id: "teacher-a" }] });
+    api.adminCourse.mockResolvedValue(course);
+    api.adminCreateClass.mockResolvedValue({ ...saved, assigned_teacher_account_id: "teacher-a" });
+  });
+
+  it("creates a class for an independent teacher's own course without teacher assignment", async () => {
+    renderTeacher();
+    expect(await screen.findByText("دورهٔ نمونه")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("عنوان کلاس"), { target: { value: "کلاس نمونه" } });
+    fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText("تاریخ شروع"), { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByLabelText("تاریخ پایان"), { target: { value: "2027-02-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "افزودن روز" }));
+    fireEvent.click(screen.getByRole("button", { name: "ایجاد کلاس" }));
+    await waitFor(() => expect(api.teacherCreateClass).toHaveBeenCalledWith("course-a", expect.objectContaining({
+      title: "کلاس نمونه", capacity: 20, weekly_schedule: [{ day_of_week: 0, starts_at: "09:00", ends_at: "10:00" }],
+    })));
+    expect(api.teacherCreateClass.mock.calls[0][1]).not.toHaveProperty("assigned_teacher_account_id");
+  });
+
+  it("allows institution class creation to select only the active teacher member result", async () => {
+    renderInstitution();
+    expect(await screen.findByText("دورهٔ نمونه")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("عنوان کلاس"), { target: { value: "کلاس مؤسسه" } });
+    fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "16" } });
+    fireEvent.change(screen.getByLabelText("تاریخ شروع"), { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByLabelText("تاریخ پایان"), { target: { value: "2027-01-20" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "teacher-a" } });
+    fireEvent.click(screen.getByRole("button", { name: "افزودن روز" }));
+    fireEvent.click(screen.getByRole("button", { name: "ایجاد کلاس" }));
+    await waitFor(() => expect(api.adminCreateClass).toHaveBeenCalledWith("institution-a", "course-a", expect.objectContaining({
+      assigned_teacher_account_id: "teacher-a", capacity: 16,
+    })));
+  });
+});

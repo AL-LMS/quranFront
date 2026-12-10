@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
+  myApplication: vi.fn(), updateMyApplication: vi.fn(), platformApplications: vi.fn(),
+  platformApplication: vi.fn(), approvePlatformApplication: vi.fn(), rejectPlatformApplication: vi.fn(),
 }));
 vi.mock("./greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -23,17 +25,23 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.signup.mockResolvedValue({ challengeId: "reg-1", expiresIn: 300 });
-    api.verifyPhone.mockResolvedValue({ accountId: "acct" });
+    api.verifyPhone.mockResolvedValue({ accountId: "acct", primaryRole: "student", approvalState: "not_required" });
     api.signinPassword.mockResolvedValue({ authenticated: true });
     api.requestSigninOtp.mockResolvedValue({ challengeId: "otp-1", expiresIn: 300 });
     api.signinOtp.mockResolvedValue({ authenticated: true });
     api.session.mockResolvedValue({ authenticated: true, account_id: "account-1" });
-    api.profile.mockResolvedValue({ account_id: "account-1" });
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "approved" });
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
     api.adminInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminMembers.mockResolvedValue({ items: [], page: 1, page_size: 25, total: 0 });
+    api.myApplication.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", display_name: "معلم آزمایشی", summary: "معرفی کوتاه آزمایشی", review_reason: null });
+    api.updateMyApplication.mockImplementation(async (fields) => ({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", ...fields }));
+    api.platformApplications.mockResolvedValue({ items: [] });
+    api.platformApplication.mockResolvedValue({ account_id: "applicant-1", primary_role: "teacher", approval_state: "pending", display_name: "معلم آزمایشی", summary: "معرفی کوتاه" });
+    api.approvePlatformApplication.mockResolvedValue({ account_id: "applicant-1", approval_state: "approved" });
+    api.rejectPlatformApplication.mockResolvedValue({ account_id: "applicant-1", approval_state: "rejected" });
     api.logout.mockResolvedValue(undefined);
   });
 
@@ -46,6 +54,47 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(selectInstitutionAdminScope(scopes, "account-a", "institution-b")).toEqual(scopes[1]);
     expect(selectInstitutionAdminScope(scopes, "account-a", "institution-c")).toBeNull();
     expect(selectInstitutionAdminScope(scopes, "account-a", null)).toBeNull();
+  });
+
+  it("routes a verified pending teacher into the application workspace instead of teaching access", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "pending" });
+    renderAt("/__integration/g07-auth/login");
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
+    await screen.findByRole("heading", { name: "تکمیل درخواست همکاری" });
+    expect(api.myApplication).toHaveBeenCalledTimes(1);
+    expect(api.adminSummary).not.toHaveBeenCalled();
+  });
+
+  it("lets applicants complete a rejected profile and submit it for renewed review", async () => {
+    api.myApplication.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "rejected", display_name: "معلم آزمایشی", summary: "معرفی کوتاه", review_reason: "اطلاعات تکمیلی لازم است" });
+    renderAt("/__integration/g07-auth/application");
+    await screen.findByText("دلیل بازبینی: اطلاعات تکمیلی لازم است");
+    fireEvent.change(screen.getByLabelText("معرفی کوتاه"), { target: { value: "معرفی تکمیل‌شدهٔ آزمایشی" } });
+    fireEvent.click(screen.getByRole("button", { name: "اصلاح و ارسال دوباره" }));
+    await screen.findByText("اطلاعات درخواست ذخیره شد.");
+    expect(api.updateMyApplication).toHaveBeenCalledWith({ display_name: "معلم آزمایشی", summary: "معرفی تکمیل‌شدهٔ آزمایشی" });
+  });
+
+  it("renders real platform application operations inside a separate purple shell", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "platform_admin", approval_state: "approved" });
+    api.platformApplication.mockResolvedValue({ account_id: "applicant-1", primary_role: "institution", approval_state: "pending", display_name: "نمایندهٔ آموزشگاه", organization_name: "آموزشگاه آزمایشی", organization_code: "demo-school", summary: "معرفی" });
+    api.platformApplications.mockResolvedValue({ items: [{ account_id: "applicant-1", primary_role: "institution", approval_state: "pending", display_name: "نمایندهٔ آموزشگاه", organization_name: "آموزشگاه آزمایشی", organization_code: "demo-school", summary: "معرفی" }] });
+    renderAt("/__integration/g07-auth/platform");
+    await screen.findByRole("heading", { name: "مدیریت متقاضیان" });
+    expect(screen.getAllByText("مدیریت سامانه")).toHaveLength(2);
+    fireEvent.click(await screen.findByRole("button", { name: /نمایندهٔ آموزشگاه/ }));
+    await screen.findByRole("heading", { name: "نمایندهٔ آموزشگاه" });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید و ایجاد مؤسسه" }));
+    await waitFor(() => expect(api.approvePlatformApplication).toHaveBeenCalledWith("applicant-1"));
+  });
+
+  it("does not render platform review for an institution administrator", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "approved" });
+    renderAt("/__integration/g07-auth/platform");
+    await screen.findByRole("heading", { name: "خوشحالیم دوباره می‌بینیمت!" });
+    expect(api.platformApplications).not.toHaveBeenCalled();
   });
 
   it("submits password login then initializes protected dashboard from server session", async () => {
@@ -66,7 +115,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(api.institutionAuthority).toHaveBeenCalledTimes(1);
   });
 
-  it("starts registration, verifies phone, and returns to login without auto-signin", async () => {
+  it("starts registration, verifies phone, and shows the server-approved student activation state", async () => {
     renderAt("/__integration/g07-auth/signup");
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password-12" } });
@@ -74,17 +123,61 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     await screen.findByRole("heading", { name: "تأیید شمارهٔ همراه" });
     fireEvent.change(screen.getByLabelText("کد تأیید"), { target: { value: "۱۲۳۴۵۶" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید و ادامه به ورود" }));
-    await screen.findByRole("heading", { name: "خوشحالیم دوباره می‌بینیمت!" });
+    await screen.findByRole("heading", { name: "شمارهٔ همراه تأیید شد" });
     expect(api.verifyPhone).toHaveBeenCalledWith("reg-1", "123456");
     expect(api.signinPassword).not.toHaveBeenCalled();
-    expect(api.signup).toHaveBeenCalledWith({ phone: "09120000001", password: "synthetic-password-12" });
+    expect(api.signup).toHaveBeenCalledWith({ phone: "09120000001", password: "synthetic-password-12", requestedRole: "student" });
+  });
+
+  it("shows pending approval after teacher phone verification without activating login", async () => {
+    api.verifyPhone.mockResolvedValue({ accountId: "acct", primaryRole: "teacher", approvalState: "pending" });
+    renderAt("/__integration/g07-auth/signup");
+    fireEvent.change(screen.getByLabelText("نوع حساب"), { target: { value: "teacher" } });
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "دریافت کد تأیید" }));
+    await screen.findByRole("heading", { name: "تأیید شمارهٔ همراه" });
+    fireEvent.change(screen.getByLabelText("کد تأیید"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید و ادامه به ورود" }));
+    await screen.findByRole("heading", { name: "درخواست شما ثبت شد" });
+    expect(screen.getByText(/در انتظار تأیید/)).toBeInTheDocument();
+    expect(api.signup).toHaveBeenCalledWith({ phone: "09120000001", password: "synthetic-password-12", requestedRole: "teacher" });
+    expect(api.signinPassword).not.toHaveBeenCalled();
+  });
+
+  it("routes an authenticated student from the server role profile to the student landing", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "student", approval_state: "not_required" });
+    renderAt("/__integration/g07-auth/login");
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
+    await screen.findByRole("heading", { name: "فضای دانش‌آموزی" });
+    expect(api.profile).toHaveBeenCalled();
+    expect(screen.queryByRole("navigation", { name: "ناوبری اصلی" })).not.toBeInTheDocument();
+  });
+
+  it("routes an approved independent teacher without exposing subordinate-teacher management", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "approved" });
+    renderAt("/__integration/g07-auth/login");
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
+    await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" });
+    expect(screen.queryByRole("link", { name: /مدیریت معلمان/ })).not.toBeInTheDocument();
+  });
+
+  it("does not claim registration activation when confirmation context is absent", async () => {
+    renderAt("/__integration/g07-auth/registration-complete");
+    await screen.findByLabelText("نوع حساب");
+    expect(screen.queryByText(/حساب دانش‌آموزی شما فعال است/)).not.toBeInTheDocument();
   });
 
   it("keeps registration aligned with the API fields and states that names are not persisted", () => {
     renderAt("/__integration/g07-auth/signup");
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByLabelText("رمز عبور")).toBeInTheDocument();
-    expect(screen.getByText(/نام و نام خانوادگی در API فعلی دریافت یا ذخیره نمی‌شود/)).toBeInTheDocument();
+    expect(screen.getByLabelText("نوع حساب")).toBeInTheDocument();
+    expect(screen.getByText(/تأیید مدیر سامانه/)).toBeInTheDocument();
   });
 
   it("supports OTP request and verification without sending continuity claims from the browser", async () => {
