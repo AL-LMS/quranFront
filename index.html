@@ -5,6 +5,27 @@
     <link rel="icon" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      (() => {
+        let mode = "light";
+        try {
+          const stored = localStorage.getItem("al-lms-theme-mode");
+          if (stored === "light" || stored === "dark") mode = stored;
+          else if (stored === "system") {
+            // Migrate the old setting once before first paint, then store a concrete mode.
+            mode = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            localStorage.setItem("al-lms-theme-mode", mode);
+          } else {
+            localStorage.setItem("al-lms-theme-mode", "light");
+          }
+        } catch (_) {}
+        document.documentElement.dataset.alTheme = mode;
+        document.documentElement.style.colorScheme = mode;
+      })();
+    </script>
+    <style>
+      html[data-al-theme="dark"], html[data-al-theme="dark"] body { background: #171626; color: #F1F0FC; }
+    </style>
     <meta name="description" content="دارالقرآن-بستر برگزاری دوره‌های قرآنی" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.json" />

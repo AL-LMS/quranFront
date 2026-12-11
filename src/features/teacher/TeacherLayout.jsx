@@ -7,6 +7,7 @@ import MenuRounded from "@mui/icons-material/MenuRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import { Brand } from "../authV2/V2PreviewExperience";
+import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import "../admin/greenfield08/institutionMembers.css";
 import "../admin/greenfield08/institutionAdminLayout.css";
@@ -84,7 +85,7 @@ export function TeacherLayout() {
       <header className="m3-dashboard-header g08-persistent-header">
         <div className="g08-header-start"><button className="g08-mobile-menu-button" type="button" aria-label="باز کردن ناوبری" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><MenuRounded /></button>
           <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/teacher`}>فضای معلم</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
-        <div className="m3-dashboard-header-actions"><details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>{profileName}</span><AccountCircleOutlined /></summary><div role="menu"><p>{profileName}</p><button type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div></details></div>
+        <div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>{profileName}</span><AccountCircleOutlined /></summary><div role="menu"><p>{profileName}</p><button type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div></details></div>
       </header>
       {mobileOpen && <div className="g08-mobile-drawer">{nav(true)}<button type="button" className="m3-side-link g08-teacher-logout" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>}
       {error && <p className="g08-admin-alert" role="alert">{error}</p>}
