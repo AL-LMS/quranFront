@@ -107,6 +107,67 @@ function SessionEditor({ classId, session, onSaved, onCancel }) {
   </form>;
 }
 
+function MaterialPanel({ audience, classId, session }) {
+  const [items, setItems] = useState([]); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  const [kind, setKind] = useState("text"); const [title, setTitle] = useState(""); const [body, setBody] = useState("");
+  const [url, setUrl] = useState(""); const [file, setFile] = useState(null); const [progress, setProgress] = useState(0); const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const teacher = audience === "teacher";
+  const refresh = useCallback(async () => {
+    setLoading(true); setError("");
+    try { const result = teacher ? await api.teacherSessionMaterials(classId, session.session_id) : await api.studentSessionMaterials(classId, session.session_id); setItems(result.items || []); }
+    catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setLoading(false); }
+  }, [teacher, classId, session.session_id]);
+  useEffect(() => { refresh(); }, [refresh]);
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError(""); setProgress(0);
+    try {
+      if (["audio", "video", "pdf", "image"].includes(kind)) {
+        if (!file) throw new Error("فایل را انتخاب کنید.");
+        await api.teacherUploadMaterial(classId, session.session_id, { title, kind, file, onProgress: setProgress });
+      } else {
+        await api.teacherCreateMaterial(classId, session.session_id, { title, kind, body: kind === "text" ? body : null, external_url: kind === "link" ? url : null });
+      }
+      setTitle(""); setBody(""); setUrl(""); setFile(null); await refresh();
+    } catch (failure) { setError(failure instanceof Error && failure.message.startsWith("فایل") ? failure.message : greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  async function status(item, value) { setBusy(true); setError(""); try { await api.teacherSetMaterialStatus(classId, session.session_id, item.material_id, value, item.revision); await refresh(); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); } }
+  async function saveEdit(event) { event.preventDefault(); setBusy(true); setError(""); try { await api.teacherUpdateMaterial(classId, session.session_id, editing.material_id, { title: editing.title, expected_revision: editing.revision, body: editing.kind === "text" ? editing.body : null, external_url: editing.kind === "link" ? editing.external_url : null }); setEditing(null); await refresh(); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); } }
+  async function reorder(item, delta) { const index = items.findIndex((value) => value.material_id === item.material_id); const next = [...items]; const target = index + delta; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target], next[index]]; setBusy(true); setError(""); try { const saved = await api.teacherReorderMaterials(classId, session.session_id, next.map((value) => value.material_id)); setItems(saved.items); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); } }
+  const base = teacher ? "/api/v2/teacher" : "/api/v2/student";
+  return <section className="learning-materials" aria-label={`محتوای جلسه ${session.title}`}>
+    <header><h3>محتوای آموزشی</h3><span>{items.length} مورد</span></header>
+    {loading && <p role="status">در حال دریافت محتوا…</p>}{error && <p className="learning-error-text" role="alert">{error}</p>}
+    {!loading && !items.length && <p className="learning-material-empty">هنوز محتوای منتشرشده‌ای برای این جلسه وجود ندارد.</p>}
+    <div className="learning-material-list">{items.map((item) => {
+      const fileUrl = `${base}/materials/${encodeURIComponent(item.material_id)}/file`;
+      return <article className="learning-material-card" key={item.material_id}>
+        <div className="learning-material-heading"><strong>{item.title}</strong>{teacher && <span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{item.status === "published" ? "منتشرشده" : "پیش‌نویس"}</span>}</div>
+        {item.kind === "text" && <p className="learning-material-text">{item.body}</p>}
+        {item.kind === "link" && <a href={item.external_url} target="_blank" rel="noopener noreferrer">باز کردن پیوند آموزشی</a>}
+        {item.kind === "audio" && <audio controls preload="none" src={`${fileUrl}?inline=true`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>}
+        {item.kind === "video" && <video controls preload="metadata" src={`${fileUrl}?inline=true`}>مرورگر شما پخش ویدئو را پشتیبانی نمی‌کند.</video>}
+        {item.kind === "pdf" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل PDF</a>}
+        {item.kind === "image" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer"><img className="learning-material-image" src={`${fileUrl}?inline=true`} alt={item.title} /></a>}
+        {item.has_file && <a className="learning-material-download" href={fileUrl}>دریافت فایل {item.filename ? `(${item.filename})` : ""}</a>}
+        {teacher && <div className="learning-actions"><button type="button" className="learning-secondary" disabled={busy || item.sort_order === 0} onClick={() => reorder(item, -1)} aria-label="انتقال به بالا">↑</button><button type="button" className="learning-secondary" disabled={busy} onClick={() => reorder(item, 1)} aria-label="انتقال به پایین">↓</button><button type="button" className="learning-secondary" disabled={busy} onClick={() => setEditing({ ...item })}>ویرایش</button>{item.status === "published" ? <button type="button" className="learning-secondary" disabled={busy} onClick={() => status(item, "draft")}>لغو انتشار</button> : <button type="button" className="learning-secondary" disabled={busy} onClick={() => status(item, "published")}>انتشار</button>}<button type="button" className="learning-danger" disabled={busy} onClick={() => status(item, "removed")}>حذف</button></div>}
+        {teacher && editing?.material_id === item.material_id && <form className="learning-material-form" onSubmit={saveEdit}><label>عنوان<input required maxLength={180} value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} /></label>{editing.kind === "text" && <label>متن آموزشی<textarea required maxLength={50000} rows={4} value={editing.body || ""} onChange={(event) => setEditing({ ...editing, body: event.target.value })} /></label>}{editing.kind === "link" && <label>نشانی HTTPS<input required type="url" pattern="https://.*" value={editing.external_url || ""} onChange={(event) => setEditing({ ...editing, external_url: event.target.value })} /></label>}<div className="learning-actions"><button className="g08-course-submit" disabled={busy}>ذخیرهٔ تغییرات</button><button type="button" className="learning-secondary" onClick={() => setEditing(null)}>انصراف</button></div></form>}
+      </article>;
+    })}</div>
+    {teacher && <form className="learning-material-form" onSubmit={submit}><h4>افزودن محتوای جلسه</h4>
+      <label>نوع محتوا<select value={kind} onChange={(event) => { setKind(event.target.value); setFile(null); }}><option value="text">متن</option><option value="audio">صوت</option><option value="video">ویدئو</option><option value="pdf">PDF</option><option value="image">تصویر</option><option value="link">پیوند خارجی</option></select></label>
+      <label>عنوان<input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      {kind === "text" && <label>متن آموزشی<textarea required maxLength={50000} rows={4} value={body} onChange={(event) => setBody(event.target.value)} /></label>}
+      {kind === "link" && <label>نشانی HTTPS<input required type="url" pattern="https://.*" value={url} onChange={(event) => setUrl(event.target.value)} /></label>}
+      {["audio", "video", "pdf", "image"].includes(kind) && <label>انتخاب فایل<input required type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a", video: ".mp4,.webm", pdf: ".pdf", image: ".png,.jpg,.jpeg,.webp" }[kind]} onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>}
+      {busy && ["audio", "video", "pdf", "image"].includes(kind) && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری فایل" />}
+      <button className="g08-course-submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره به‌صورت پیش‌نویس"}</button>
+    </form>}
+  </section>;
+}
+
 function ClassWorkspace({ audience }) {
   const { classId } = useParams();
   const state = useResource(() => audience === "teacher"
@@ -135,7 +196,7 @@ function ClassWorkspace({ audience }) {
         {actionError && <p className="learning-error-text" role="alert">{actionError}</p>}
         {editing && <SessionEditor key={editing.session_id || "new"} classId={classId} session={editing.session_id ? editing : null} onSaved={async () => { setEditing(null); await state.refresh(); }} onCancel={() => setEditing(null)} />}
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
-          {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}</article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
+          {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
       </section></>}
   </section>;
 }
