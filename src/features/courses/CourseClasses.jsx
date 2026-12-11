@@ -11,7 +11,9 @@ const api = createGreenfield07HttpApi();
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const blank = () => ({ title: "", capacity: "", start_date: "", end_date: "", status: "draft", assigned_teacher_account_id: "" });
-const message = (error) => error?.status === 409 ? "اطلاعات کلاس هم‌زمان تغییر کرده است. صفحه را تازه‌سازی کنید." : greenfield07ErrorMessage(error);
+const message = (error) => error?.code === "class_capacity_below_enrollment_count"
+  ? "ظرفیت کلاس نمی‌تواند کمتر از تعداد قرآن‌آموزان پذیرفته‌شده باشد."
+  : error?.status === 409 ? "اطلاعات کلاس هم‌زمان تغییر کرده است. صفحه را تازه‌سازی کنید." : greenfield07ErrorMessage(error);
 
 export default function CourseClasses({ owner = "institution" }) {
   const { courseId, classId } = useParams();
