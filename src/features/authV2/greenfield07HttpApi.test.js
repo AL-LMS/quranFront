@@ -263,4 +263,22 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(JSON.parse(mutations[2][1].body)).toEqual({ status: "completed", expected_revision: 2 });
     expect(JSON.parse(mutations[3][1].body)).toEqual({ display_name: "آوا" });
   });
+
+  it("uploads a learning file with cookie credentials, CSRF and progress reporting", async () => {
+    const fetcher = vi.fn(async () => json({ csrf_token: "upload-csrf" }));
+    const xhr = { upload: {}, open: vi.fn(), setRequestHeader: vi.fn(), send: vi.fn(function send() {
+      this.upload.onprogress({ lengthComputable: true, loaded: 50, total: 100 });
+      this.status = 201; this.responseText = JSON.stringify({ material_id: "m1" }); this.onload();
+    }) };
+    const api = createGreenfield07HttpApi({ fetcher, xhrFactory: () => xhr });
+    const progress = vi.fn();
+    const result = await api.teacherUploadMaterial("class-a", "session-a", {
+      title: "فایل درس", kind: "pdf", file: new File(["pdf"], "lesson.pdf"), onProgress: progress,
+    });
+    expect(result.material_id).toBe("m1");
+    expect(xhr.open).toHaveBeenCalledWith("POST", "/api/v2/teacher/classes/class-a/sessions/session-a/materials/upload");
+    expect(xhr.withCredentials).toBe(true);
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith("X-CSRF-Token", "upload-csrf");
+    expect(progress).toHaveBeenCalledWith(50);
+  });
 });

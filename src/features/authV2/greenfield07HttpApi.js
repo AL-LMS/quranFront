@@ -10,7 +10,7 @@ export class Greenfield07ApiError extends Error {
   }
 }
 
-export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args) } = {}) {
+export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args), xhrFactory = () => new XMLHttpRequest() } = {}) {
   let csrfToken = "";
 
   async function request(path, { method = "GET", body, basePath = PREFIX, extraHeaders = {} } = {}) {
@@ -108,6 +108,30 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async teacherSetSessionStatus(classId, sessionId, status, expectedRevision) {
       return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/status`, { method: "POST", basePath: "/api/v2/teacher", body: { status, expected_revision: expectedRevision } });
     },
+    async teacherSessionMaterials(classId, sessionId) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials`, { basePath: "/api/v2/teacher" }); },
+    async studentSessionMaterials(classId, sessionId) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials`, { basePath: "/api/v2/student" }); },
+    async teacherCreateMaterial(classId, sessionId, payload) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherUpdateMaterial(classId, sessionId, materialId, payload) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials/${encodeURIComponent(materialId)}`, { method: "PUT", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherSetMaterialStatus(classId, sessionId, materialId, status, expectedRevision) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials/${encodeURIComponent(materialId)}/status`, { method: "POST", basePath: "/api/v2/teacher", body: { status, expected_revision: expectedRevision } }); },
+    async teacherReorderMaterials(classId, sessionId, materialIds) { return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials/reorder`, { method: "POST", basePath: "/api/v2/teacher", body: { material_ids: materialIds } }); },
+    async teacherUploadMaterial(classId, sessionId, { title, kind, file, onProgress = () => {} }) {
+      try {
+        const csrf = await fetcher(`${PREFIX}/csrf`, { method: "GET", credentials: "include", cache: "no-store", headers: { Accept: "application/json" } });
+        if (!csrf.ok) throw new Greenfield07ApiError(csrf.status, "csrf_unavailable");
+        const token = (await csrf.json())?.csrf_token;
+        if (!token) throw new Greenfield07ApiError(502, "csrf_unavailable");
+        return await new Promise((resolve, reject) => {
+          const xhr = xhrFactory(); xhr.open("POST", `/api/v2/teacher/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/materials/upload`);
+          xhr.withCredentials = true; xhr.setRequestHeader("X-CSRF-Token", token); xhr.setRequestHeader("Accept", "application/json");
+          xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100)); };
+          xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) { try { resolve(JSON.parse(xhr.responseText)); } catch { reject(new Greenfield07ApiError(502, "invalid_response")); } } else { let code = "request_failed"; try { code = JSON.parse(xhr.responseText)?.code || code; } catch {} reject(new Greenfield07ApiError(xhr.status, code)); } };
+          xhr.onerror = () => reject(new Greenfield07ApiError(0, "network_error"));
+          const data = new FormData(); data.append("title", title); data.append("kind", kind); data.append("file", file); xhr.send(data);
+        });
+      } catch (error) { if (error instanceof Greenfield07ApiError) throw error; throw new Greenfield07ApiError(0, "network_error"); }
+    },
+    async teacherMaterialFileUrl(materialId) { return `/api/v2/teacher/materials/${encodeURIComponent(materialId)}/file`; },
+    async studentMaterialFileUrl(materialId) { return `/api/v2/student/materials/${encodeURIComponent(materialId)}/file`; },
     async studentWorkspace() { return request("/workspace", { basePath: "/api/v2/student" }); },
     async studentWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/student" }); },
     async studentDisplayName() { return request("/profile", { basePath: "/api/v2/student" }); },

@@ -6,6 +6,8 @@ import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace,
 const api = vi.hoisted(() => ({
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
   teacherCreateSession: vi.fn(), teacherUpdateSession: vi.fn(), teacherSetSessionStatus: vi.fn(),
+  teacherSessionMaterials: vi.fn(), studentSessionMaterials: vi.fn(), teacherCreateMaterial: vi.fn(), teacherUploadMaterial: vi.fn(),
+  teacherSetMaterialStatus: vi.fn(), teacherReorderMaterials: vi.fn(), teacherUpdateMaterial: vi.fn(),
   studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
@@ -25,6 +27,8 @@ describe("Learning Workspace screens", () => {
     api.teacherWorkspaceClass.mockResolvedValue({ ...classRow, capacity: 12, weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }], institution_name: null });
     api.teacherWorkspaceRoster.mockResolvedValue({ items: [{ account_id: "private-id", display_name: "آوا" }], total: 1 });
     api.teacherWorkspaceSessions.mockResolvedValue({ items: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled", revision: 1 }] });
+    api.teacherSessionMaterials.mockResolvedValue({ items: [] });
+    api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
     api.studentDisplayName.mockResolvedValue({ display_name: "آوا" });
     api.studentWorkspaceClass.mockResolvedValue({ ...classRow, sessions: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled" }] });
@@ -71,5 +75,20 @@ describe("Learning Workspace screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
     await screen.findByText("نام نمایشی ذخیره شد.");
     expect(api.updateStudentDisplayName).toHaveBeenCalledWith("نام تازه");
+  });
+
+  it("creates text content as a draft and only exposes published content to students", async () => {
+    api.teacherCreateMaterial.mockResolvedValue({});
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    fireEvent.change(screen.getByLabelText("نوع محتوا"), { target: { value: "text" } });
+    fireEvent.change(screen.getByLabelText("عنوان", { selector: "input" }), { target: { value: "قاعدهٔ تجوید" } });
+    fireEvent.change(screen.getByLabelText("متن آموزشی"), { target: { value: "نمونهٔ متن" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره به‌صورت پیش‌نویس" }));
+    await waitFor(() => expect(api.teacherCreateMaterial).toHaveBeenCalledWith("class-a", "session-a", expect.objectContaining({ kind: "text", body: "نمونهٔ متن" })));
+    api.studentSessionMaterials.mockResolvedValue({ items: [{ material_id: "material-a", title: "متن منتشرشده", kind: "text", body: "متن" , status: "published", sort_order: 0}] });
+    renderAt("/student/classes/class-a", null);
+    await screen.findByText("متن منتشرشده");
+    expect(api.studentSessionMaterials).toHaveBeenCalledWith("class-a", "session-a");
   });
 });
