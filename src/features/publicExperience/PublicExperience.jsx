@@ -12,11 +12,13 @@ import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import "../../design-system/alLmsDesignSystem.css";
 import "./publicExperience.css";
 import { publicRequest } from "./publicApi";
+import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 
 const AUTH_ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
   ? "/__integration/g08-admin"
   : "";
 const WEEK_DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const authApi = createGreenfield07HttpApi();
 
 function usePublicResource(path) {
   const [state, setState] = useState({ loading: true, data: null, error: false });
@@ -167,6 +169,38 @@ export function PublicCourseCatalogPage() {
 export function PublicCourseDetailPage() {
   const { courseId } = useParams(); const [retry, setRetry] = useRetryKey();
   const resource = usePublicResource(`/courses/${encodeURIComponent(courseId)}?retry=${retry}`);
+  const [student, setStudent] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [requestState, setRequestState] = useState({});
+  const [requestBusy, setRequestBusy] = useState({});
+  const [requestError, setRequestError] = useState("");
+  useEffect(() => {
+    let active = true;
+    authApi.profile().then(async (profile) => {
+      const isStudent = profile?.primary_role === "student" && profile?.approval_state === "not_required";
+      if (!active) return;
+      setStudent(isStudent);
+      if (isStudent) {
+        try {
+          const result = await authApi.studentEnrollmentRequests();
+          if (active) setRequestState(Object.fromEntries(result.items.map((row) => [row.class_id, row.status])));
+        } catch { /* Public page remains usable; a protected request will return the authoritative error. */ }
+      }
+    }).catch(() => { if (active) setStudent(false); }).finally(() => { if (active) setAuthChecked(true); });
+    return () => { active = false; };
+  }, [courseId]);
+  async function requestSeat(classId) {
+    setRequestError("");
+    setRequestBusy((current) => ({ ...current, [classId]: true }));
+    try {
+      const result = await authApi.requestClassEnrollment(classId);
+      setRequestState((current) => ({ ...current, [classId]: result.status || "pending" }));
+    } catch (error) {
+      setRequestError(error?.status === 409 ? "ظرفیت این کلاس تکمیل شده یا درخواست تکراری است." : greenfield07ErrorMessage(error));
+    } finally {
+      setRequestBusy((current) => ({ ...current, [classId]: false }));
+    }
+  }
   return <PublicLayout><div className="public-container public-page-space">
     {resource.loading ? <Loading rows={1} /> : resource.error ? <LoadError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to="/courses"><ArrowBackRounded /> بازگشت به دوره‌ها</Link>
@@ -177,9 +211,15 @@ export function PublicCourseDetailPage() {
           </Link>
         </div></article>
       <section className="public-available-classes"><div className="public-section-heading"><div><span className="public-eyebrow">زمان‌های پیش رو</span><h2>کلاس‌های در دسترس</h2></div></div>
-        {resource.data.classes.length ? <div className="public-classes-list">{resource.data.classes.map((item) => <article className="public-class-card" key={item.id}><CalendarMonthRounded /><div><b>{item.title}</b><span>{item.start_date} تا {item.end_date}</span><small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]}، ${slot.starts_at}`).join(" · ")}</small></div><span>{item.capacity} نفر ظرفیت</span></article>)}</div> : <div className="public-state">کلاس زمان‌بندی‌شده‌ای برای این دوره در دسترس نیست.</div>}
+        {requestError && <p className="public-state" role="alert">{requestError}</p>}
+        {resource.data.classes.length ? <div className="public-classes-list">{resource.data.classes.map((item) => <article className="public-class-card" key={item.id}><CalendarMonthRounded /><div><b>{item.title}</b><span>{item.start_date} تا {item.end_date}</span><small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]}، ${slot.starts_at}`).join(" · ")}</small></div><span>{item.capacity} نفر ظرفیت</span>
+          {requestState[item.id] ? <span className="enrollment-state">{{ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" }[requestState[item.id]] || "درخواست ثبت‌شده"}</span>
+            : student ? <button className="public-button public-button-outline" type="button" disabled={Boolean(requestBusy[item.id])} onClick={() => requestSeat(item.id)}>{requestBusy[item.id] ? "در حال ثبت…" : "درخواست ثبت‌نام"}</button>
+              : authChecked ? <Link className="public-button public-button-outline" to={`${AUTH_ROOT}/login`}>ورود قرآن‌آموز</Link>
+                : <span className="enrollment-state">برای درخواست ثبت‌نام وارد شوید</span>}
+        </article>)}</div> : <div className="public-state">کلاس زمان‌بندی‌شده‌ای برای این دوره در دسترس نیست.</div>}
       </section>
-      <p className="public-no-enrollment">ثبت‌نام و پرداخت آنلاین در این نسخه فعال نیست.</p>
+      <p className="public-no-enrollment">درخواست ثبت‌نام پس از تأیید مالک کلاس نهایی می‌شود. پرداخت و محتوای آموزشی در این نسخه ارائه نمی‌شود.</p>
     </>}
   </div></PublicLayout>;
 }

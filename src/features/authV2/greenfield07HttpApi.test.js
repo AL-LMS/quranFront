@@ -4,6 +4,25 @@ import { createGreenfield07HttpApi, Greenfield07ApiError, selectGreenfield07Tran
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 describe("GREENFIELD-07 HTTP authentication transport", () => {
+  it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })
+      : path.endsWith("/enrollment/requests") ? json({ id: "request", status: "pending" }, 201)
+        : path.endsWith("/student/classes") ? json({ items: [{ class_id: "class" }] })
+          : path.endsWith("/enrollment-requests/request/review") ? json({ status: "approved" })
+            : json({ items: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.requestClassEnrollment("class");
+    await api.studentClasses();
+    await api.classEnrollmentRequests("class");
+    await api.classStudents("class");
+    await api.reviewEnrollmentRequest("request", "approve", null);
+    const post = fetcher.mock.calls.find(([path]) => path.endsWith("/enrollment/requests"));
+    expect(post[0]).toBe("/api/v2/enrollment/requests");
+    expect(JSON.parse(post[1].body)).toEqual({ class_id: "class" });
+    expect(post[1].headers["X-CSRF-Token"]).toBe("csrf");
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(fetcher.mock.calls.some(([path]) => path === "/api/v2/student/classes")).toBe(true);
+  });
   it("uses cookie credentials, obtains CSRF, never sends role or account identity, and accepts only no-bearer session responses", async () => {
     const fetcher = vi.fn(async (path) => {
       if (path.endsWith("/csrf")) return json({ csrf_token: "csrf-memory" });

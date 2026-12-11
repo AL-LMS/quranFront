@@ -29,6 +29,8 @@ export default function CourseClasses({ owner = "institution" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [enrollmentRequests, setEnrollmentRequests] = useState([]);
+  const [roster, setRoster] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -43,8 +45,10 @@ export default function CourseClasses({ owner = "institution" }) {
             const response = await api.teacherClasses();
             if (active) setItems(response.items || []);
           } else if (classId) {
-            const value = await api.teacherCourseClass(courseId, classId);
-            if (active) { setDetail(value); setForm(value); setSchedule(value.weekly_schedule || []); }
+            const [value, requestResponse, rosterResponse] = await Promise.all([
+              api.teacherCourseClass(courseId, classId), api.classEnrollmentRequests(classId), api.classStudents(classId),
+            ]);
+            if (active) { setDetail(value); setForm(value); setSchedule(value.weekly_schedule || []); setEnrollmentRequests(requestResponse.items || []); setRoster(rosterResponse.items || []); }
           } else {
             const response = await api.teacherCourseClasses(courseId);
             if (active) setItems(response.items || []);
@@ -54,11 +58,12 @@ export default function CourseClasses({ owner = "institution" }) {
             classId ? api.adminCourseClass(institutionId, courseId, classId) : api.adminCourseClasses(institutionId, courseId),
             api.adminScopedMembers(institutionId, { role: "teacher", status: "active", page: 1, pageSize: 100 }),
             api.adminCourse(institutionId, courseId),
+            ...(classId ? [api.classEnrollmentRequests(classId), api.classStudents(classId)] : []),
           ]);
           const memberRows = Array.isArray(responses[1]?.items) ? responses[1].items : [];
           if (active) { setTeachers(memberRows); setCourses([responses[2]]); }
           if (classId) {
-            if (active) { setDetail(responses[0]); setForm(responses[0]); setSchedule(responses[0].weekly_schedule || []); }
+            if (active) { setDetail(responses[0]); setForm(responses[0]); setSchedule(responses[0].weekly_schedule || []); setEnrollmentRequests(responses[3]?.items || []); setRoster(responses[4]?.items || []); }
           } else if (active) setItems(responses[0]?.items || []);
         }
       } catch (failure) { if (active) setError(message(failure)); }
@@ -109,6 +114,18 @@ export default function CourseClasses({ owner = "institution" }) {
           : await api.adminCreateClass(institutionId, courseId, payload);
         navigate(detailPath(saved), { replace: true });
       }
+    } catch (failure) { setError(message(failure)); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewEnrollment(requestId, decision) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api.reviewEnrollmentRequest(requestId, decision,
+        decision === "reject" ? "درخواست با ظرفیت یا برنامهٔ کلاس تطبیق ندارد" : null);
+      const [requests, students] = await Promise.all([api.classEnrollmentRequests(classId), api.classStudents(classId)]);
+      setEnrollmentRequests(requests.items || []); setRoster(students.items || []);
+      setNotice(decision === "approve" ? "درخواست پذیرفته شد و به فهرست قرآن‌آموزان اضافه شد." : "درخواست رد شد.");
     } catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   }
@@ -164,5 +181,14 @@ export default function CourseClasses({ owner = "institution" }) {
       <div className="g08-course-form-actions"><Link to={owner === "teacher" ? `${ROOT}/teacher/courses/${encodeURIComponent(courseId)}/classes` : `${ROOT}/courses/${encodeURIComponent(courseId)}/classes${query}`}>بازگشت به کلاس‌ها</Link>
         <button type="submit" disabled={busy || schedule.length === 0}>{busy ? "در حال ذخیره…" : classId ? "ذخیره تغییرات" : "ایجاد کلاس"}</button></div>
     </form>}
+    {classId && detail && <section className="g08-course-form enrollment-owner-panel" aria-label="مدیریت ثبت‌نام کلاس">
+      <h2>درخواست‌های ثبت‌نام</h2>
+      {!enrollmentRequests.length ? <p>درخواستی برای این کلاس ثبت نشده است.</p> : enrollmentRequests.map((item) => <article className="enrollment-owner-row" key={item.id}>
+        <span><strong>قرآن‌آموز</strong><small>{item.student_account_id}</small></span><span className={`g08-course-status g08-course-status-${item.status}`}>{{ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" }[item.status]}</span>
+        {item.status === "pending" && <div><button type="button" className="g08-course-submit" disabled={busy} onClick={() => reviewEnrollment(item.id, "approve")}>پذیرش</button><button type="button" className="g08-course-submit enrollment-reject" disabled={busy} onClick={() => reviewEnrollment(item.id, "reject")}>رد درخواست</button></div>}
+      </article>)}
+      <h2>فهرست قرآن‌آموزان · {new Intl.NumberFormat("fa-IR").format(roster.length)}</h2>
+      {!roster.length ? <p>هنوز قرآن‌آموز پذیرفته‌شده‌ای در این کلاس نیست.</p> : roster.map((item) => <div className="enrollment-owner-row" key={item.enrollment_id}><strong>قرآن‌آموز</strong><small>{item.student_account_id}</small></div>)}
+    </section>}
   </main>;
 }
