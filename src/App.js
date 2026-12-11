@@ -72,7 +72,13 @@ import CourseQuizAnswer from "./pages/dashboard/teacher/course/CoursePage/Object
 import PrePayments from "./pages/dashboard/students/prePayments";
 import "./App.css";
 import TeachersDocument from "./pages/dashboard/teacher/TeachersDocument";
-import HomePage from "./pages/site/HomePage";
+import {
+  PublicHomePage,
+  PublicCourseCatalogPage,
+  PublicCourseDetailPage,
+  PublicTeacherProfilePage,
+  PublicInstitutionProfilePage,
+} from "./features/publicExperience/PublicExperience";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -207,9 +213,12 @@ function App() {
     routeEnabled: Boolean(RealMvpAdminPreview),
     pathname: location.pathname,
   });
+  const publicExperienceRouteActive = ["/", "/courses", "/teachers", "/institutions"].some(
+    (path) => path === "/" ? location.pathname === path : location.pathname === path || location.pathname.startsWith(`${path}/`),
+  );
   return (
     <CacheProvider value={cacheRtl}>
-      {!localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
+      {!publicExperienceRouteActive && !localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         {RealMvpAdminPreview && (
@@ -223,7 +232,11 @@ function App() {
           />
         )}
         {Pilot04Routes && <Route path="/__pilot04/*" element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Pilot04Routes /></Suspense>} />}
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<PublicHomePage />} />
+        <Route path="/courses" element={<PublicCourseCatalogPage />} />
+        <Route path="/courses/:courseId" element={<PublicCourseDetailPage />} />
+        <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
+        <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
         {showCatalogPreview && (
           <>
             <Route path="/__preview/catalog" element={<CatalogPreviewPage />} />
