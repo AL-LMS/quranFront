@@ -72,6 +72,7 @@ import CourseQuizAnswer from "./pages/dashboard/teacher/course/CoursePage/Object
 import PrePayments from "./pages/dashboard/students/prePayments";
 import "./App.css";
 import TeachersDocument from "./pages/dashboard/teacher/TeachersDocument";
+import HomePage from "./pages/site/HomePage";
 import {
   PublicHomePage,
   PublicCourseCatalogPage,
@@ -79,6 +80,7 @@ import {
   PublicTeacherProfilePage,
   PublicInstitutionProfilePage,
 } from "./features/publicExperience/PublicExperience";
+import { publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -190,6 +192,10 @@ function App() {
     flag: import.meta.env.VITE_ENABLE_CATALOG_UI_PREVIEW,
   });
   const showEnrollmentPreview = enrollmentPreviewEnabledForBuild();
+  const showPublicExperience = publicExperienceEnabled({
+    dev: import.meta.env.DEV,
+    flag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+  });
   const localDemoAuthRouteActive =
     Boolean(LocalDemoAuthRoutes) && location.pathname.startsWith("/local-demo");
   const pilot04RouteActive = import.meta.env.DEV && Boolean(Pilot04Routes) && location.pathname.startsWith("/__pilot04");
@@ -213,7 +219,7 @@ function App() {
     routeEnabled: Boolean(RealMvpAdminPreview),
     pathname: location.pathname,
   });
-  const publicExperienceRouteActive = ["/", "/courses", "/teachers", "/institutions"].some(
+  const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions"].some(
     (path) => path === "/" ? location.pathname === path : location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
   return (
@@ -232,11 +238,15 @@ function App() {
           />
         )}
         {Pilot04Routes && <Route path="/__pilot04/*" element={<Suspense fallback={<div role="status">در حال بررسی نشست…</div>}><Pilot04Routes /></Suspense>} />}
-        <Route path="/" element={<PublicHomePage />} />
-        <Route path="/courses" element={<PublicCourseCatalogPage />} />
-        <Route path="/courses/:courseId" element={<PublicCourseDetailPage />} />
-        <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
-        <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
+        {showPublicExperience ? (
+          <>
+            <Route path="/" element={<PublicHomePage />} />
+            <Route path="/courses" element={<PublicCourseCatalogPage />} />
+            <Route path="/courses/:courseId" element={<PublicCourseDetailPage />} />
+            <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
+            <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
+          </>
+        ) : <Route path="/" element={<HomePage />} />}
         {showCatalogPreview && (
           <>
             <Route path="/__preview/catalog" element={<CatalogPreviewPage />} />

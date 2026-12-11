@@ -11,4 +11,4 @@ The public shell has its own responsive Navbar and Footer. It uses AL-LMS Design
 
 All page data comes from same-origin `GET /api/v2/public/*` requests through `publicApi.js`. HTTP failures show explicit retry/error states; no synthetic preview fallback is used. Catalog response fields are limited to public titles, curated summaries, category, owner display name/slug/type, featured status, class counts, future class schedule/capacity, and explicitly approved profile fields.
 
-The development proxy includes the public API prefix and targets only the loopback G08 backend. The Backend projection is currently local-development-only; production routes and a production visibility/review migration are not activated by this MVP.
+The routes require `VITE_ENABLE_PUBLIC_EXPERIENCE=true` in a Vite development server. The G08 development proxy includes the public API prefix and targets only the loopback G08 backend. Ordinary production builds keep the existing landing route because the Backend projection is currently local-development-only; production routes and a production visibility/review migration are not activated by this MVP.
