@@ -101,11 +101,11 @@
   .al-lms-ui *, .al-lms-ui *::before, .al-lms-ui *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-.al-theme-switcher { display: inline-flex; align-items: center; gap: 7px; color: var(--al-color-muted); font: inherit; font-size: 13px; white-space: nowrap; }
-.al-theme-switcher select { min-height: 36px; padding: 5px 9px; border: 1px solid var(--al-color-border); border-radius: 10px; color: var(--al-color-text); background: var(--al-color-surface); font: inherit; cursor: pointer; }
-.al-theme-switcher select:focus-visible { outline: none; box-shadow: var(--al-focus-ring); }
-.al-theme-switcher-compact { gap: 5px; }
-.al-theme-switcher-compact select { min-height: 34px; padding: 4px 8px; }
+.al-theme-switcher { display: inline-flex; align-items: center; color: var(--al-color-muted); white-space: nowrap; }
+.al-theme-toggle { width: 40px; height: 40px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--al-color-border); border-radius: 12px; color: var(--al-color-primary-dark); background: var(--al-color-surface); cursor: pointer; transition: background-color .18s, color .18s, border-color .18s; }
+.al-theme-toggle:hover { color: var(--al-color-primary); background: var(--al-color-accent); }
+.al-theme-toggle:focus-visible { outline: none; box-shadow: var(--al-focus-ring); }
+.al-theme-switcher-compact .al-theme-toggle { width: 38px; height: 38px; border-radius: 11px; }
 .al-theme-switcher-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 /* Shared purple application surfaces use the same semantic palette in dark mode. */
@@ -273,5 +273,24 @@
 :root[data-al-theme="dark"] dialog::backdrop { background: rgb(5 5 15 / 70%); }
 
 @media (max-width: 650px) {
-  .al-theme-switcher-compact select { min-height: 38px; }
+  .al-theme-switcher-compact .al-theme-toggle { width: 40px; height: 40px; }
 }
+
+/* Keep public and authenticated navigation readable against dark surfaces. */
+:root[data-al-theme="dark"] .al-theme-toggle { color: #D1CCFF; background: #302D50; border-color: #514D70; }
+:root[data-al-theme="dark"] .al-theme-toggle:hover { color: #FFFFFF; background: #403B68; border-color: #8178D4; }
+:root[data-al-theme="dark"] .public-nav-links a,
+:root[data-al-theme="dark"] .public-footer a,
+:root[data-al-theme="dark"] .public-owner-link { color: #C8C2FF !important; }
+:root[data-al-theme="dark"] .public-nav-links a:hover,
+:root[data-al-theme="dark"] .public-footer a:hover,
+:root[data-al-theme="dark"] .public-owner-link:hover { color: #FFFFFF !important; }
+:root[data-al-theme="dark"] .m3-side-active { color: #E5E1FF !important; background: #39355F; }
+:root[data-al-theme="dark"] .m3-logout-side { color: #E5E1FF !important; background: #302D50; border-color: #514D70; }
+:root[data-al-theme="dark"] .m3-logout-side:hover:not(:disabled) { color: #FFFFFF !important; background: #403B68; }
+:root[data-al-theme="dark"] .g08-layout-links a,
+:root[data-al-theme="dark"] .g08-layout-mobile-links a,
+:root[data-al-theme="dark"] .g08-admin-topbar nav a { color: #D1CCFF; }
+:root[data-al-theme="dark"] .g08-layout-links a:hover,
+:root[data-al-theme="dark"] .g08-layout-mobile-links a:hover,
+:root[data-al-theme="dark"] .g08-admin-topbar nav a:hover { color: #FFFFFF; background: #39355F; }

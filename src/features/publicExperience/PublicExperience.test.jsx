@@ -1,0 +1,56 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PublicHomePage, PublicCourseCatalogPage } from "./PublicExperience";
+import { publicRequest } from "./publicApi";
+
+vi.mock("./publicApi", () => ({ publicRequest: vi.fn() }));
+
+function renderPage(element) {
+  return render(<MemoryRouter>{element}</MemoryRouter>);
+}
+
+describe("public experience uses the real public HTTP contract", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it("renders real approved catalog projections and public profiles", async () => {
+    publicRequest.mockImplementation((path) => {
+      if (path.startsWith("/categories")) return Promise.resolve({ items: ["علوم قرآنی"] });
+      if (path.startsWith("/courses")) return Promise.resolve({ items: [{
+        id: "course-1", title: "آشنایی با تجوید", category: "علوم قرآنی", featured: true,
+        owner_name: "مربی نمونه", available_class_count: 2,
+      }], total: 1, limit: 6, offset: 0 });
+      if (path.startsWith("/teachers")) return Promise.resolve({ items: [{
+        slug: "teacher-demo", display_name: "مربی نمونه", tagline: "آموزش تجوید", category: "قرآن",
+      }] });
+      if (path.startsWith("/institutions")) return Promise.resolve({ items: [{
+        slug: "institution-demo", display_name: "مؤسسه نمونه", tagline: "یادگیری همراه", category: "قرآن",
+      }] });
+      return Promise.reject(new Error("unknown endpoint"));
+    });
+    renderPage(<PublicHomePage />);
+
+    expect(await screen.findByRole("heading", { name: /دانش را با آرامش.*معنا/ })).toBeInTheDocument();
+    expect(await screen.findByText("آشنایی با تجوید")).toBeInTheDocument();
+    expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
+    expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /ثبت‌نام/ })[0]).toHaveAttribute("href", "/signup");
+  });
+
+  it("searches the real catalog and shows an explicit error instead of mock content", async () => {
+    publicRequest.mockImplementation((path) => {
+      if (path.startsWith("/categories")) return Promise.resolve({ items: [] });
+      if (path.includes("search=unknown")) return Promise.reject(new Error("backend unavailable"));
+      return Promise.resolve({ items: [], total: 0, limit: 24, offset: 0 });
+    });
+    renderPage(<PublicCourseCatalogPage />);
+    fireEvent.change(screen.getByRole("textbox", { name: "جست‌وجوی دوره" }), { target: { value: "unknown" } });
+    fireEvent.click(screen.getByRole("button", { name: "جست‌وجو" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("فهرست عمومی در دسترس نیست");
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=unknown"), expect.any(Object)));
+    expect(screen.queryByText("دورهٔ نمونه")).not.toBeInTheDocument();
+  });
+});

@@ -115,9 +115,9 @@ function Signup() {
       <Phone value={phone} onChange={setPhone} />
       <label className="g07-role-select">نوع حساب
         <select aria-label="نوع حساب" value={requestedRole} onChange={(event) => setRequestedRole(event.target.value)}>
-          <option value="student">دانش‌آموز</option><option value="teacher">معلم</option><option value="institution">مؤسسه</option>
+          <option value="student">قرآن‌آموز</option><option value="teacher">مربی</option><option value="institution">مؤسسه</option>
         </select>
-        <small>حساب دانش‌آموز پس از تأیید شماره فعال می‌شود. حساب معلم و مؤسسه نیازمند تأیید مدیر سامانه است.</small>
+        <small>حساب قرآن‌آموز پس از تأیید شماره فعال می‌شود. حساب مربی و مؤسسه نیازمند تأیید مدیر سامانه است.</small>
       </label>
       <Password newPassword value={password} onChange={(event) => setPassword(event.target.value)} />
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
@@ -202,9 +202,9 @@ function RegistrationComplete() {
   if (!outcome) return <Navigate to={`${ROOT}/signup`} replace />;
   const pending = outcome?.approvalState === "pending";
   return <PremiumShell eyebrow="ثبت‌نام" title={pending ? "درخواست شما ثبت شد" : "شمارهٔ همراه تأیید شد"}
-    description={pending ? "حساب شما پس از بررسی و تأیید مدیر سامانه فعال می‌شود." : "حساب دانش‌آموزی شما فعال است و می‌توانید وارد شوید."}
+    description={pending ? "حساب شما پس از بررسی و تأیید مدیر سامانه فعال می‌شود." : "حساب قرآن‌آموزی شما فعال است و می‌توانید وارد شوید."}
     footer={<Link to={`${ROOT}/login`}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link>}>
-    <div className="m3-subtle-notice">{outcome?.primaryRole === "teacher" ? "درخواست حساب معلم" : outcome?.primaryRole === "institution" ? "درخواست حساب مؤسسه" : "حساب دانش‌آموزی"} · {pending ? "در انتظار تأیید" : "فعال"}</div>
+    <div className="m3-subtle-notice">{outcome?.primaryRole === "teacher" ? "درخواست حساب مربی" : outcome?.primaryRole === "institution" ? "درخواست حساب مؤسسه" : "حساب قرآن‌آموزی"} · {pending ? "در انتظار تأیید" : "فعال"}</div>
   </PremiumShell>;
 }
 
@@ -228,7 +228,7 @@ function RoleLanding({ role, title, description }) {
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
   return <PremiumShell eyebrow="فضای کاربری" title={title} description={description}>
     <Feedback error={error} />
-    {role === "teacher" && <p>حساب معلم مستقل است و در این نسخه امکان مدیریت معلمان دیگر را ندارد.</p>}
+    {role === "teacher" && <p>حساب مربی مستقل است و در این نسخه امکان مدیریت مربیان دیگر را ندارد.</p>}
     {role === "student" && <p>امکانات آموزشی در گام‌های بعدی ارائه می‌شود.</p>}
     {role === "platform_admin" && <p>ابزار مدیریت سامانه هنوز در این نسخه ارائه نشده است.</p>}
     <button className="m3-primary-button" type="button" onClick={logout}><span>خروج امن</span><ChevronLeftRounded fontSize="small" /></button>
@@ -327,7 +327,7 @@ export default function Greenfield07AuthRoutes() {
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
-    <Route path="student" element={<RoleLanding role="student" title="فضای دانش‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
+    <Route path="student" element={<RoleLanding role="student" title="فضای قرآن‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
     <Route path="teacher" element={<TeacherLayout />}>
       <Route index element={<TeacherHome />} />
       <Route path="classes" element={<CourseClasses owner="teacher" />} />

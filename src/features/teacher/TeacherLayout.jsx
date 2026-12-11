@@ -56,7 +56,7 @@ export function TeacherLayout() {
     } finally { setBusy(false); }
   }
 
-  if (state.loading) return <main className="g08-layout-gate" role="status">در حال بررسی حساب معلم…</main>;
+  if (state.loading) return <main className="g08-layout-gate" role="status">در حال بررسی حساب مربی…</main>;
   if (state.error) return <main className="g08-layout-gate" dir="rtl"><section role="alert"><h1>دسترسی مجاز نیست</h1><p>{greenfield07ErrorMessage(state.error)}</p><Link to={`${ROOT}/login`}>ورود</Link></section></main>;
 
   const crumb = location.pathname.includes("/classes") ? "کلاس‌های من" : location.pathname.includes("/courses/") ? "مدیریت دوره" : location.pathname.endsWith("/courses") ? "دوره‌های من" : "نمای کلی";
@@ -70,21 +70,21 @@ export function TeacherLayout() {
       className={({ isActive }) => `m3-side-link${isActive ? " m3-side-active" : ""}`}
       onClick={() => setMobileOpen(false)}>{item.icon}<span>{item.label}</span></NavLink>)}
   </nav>;
-  const profileName = state.profile?.display_name || "حساب معلم";
+  const profileName = state.profile?.display_name || "حساب مربی";
 
   return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
     {mobileOpen && <button className="g08-mobile-scrim" type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} />}
     <aside className={`m3-dashboard-sidebar g08-persistent-sidebar${mobileOpen ? " g08-mobile-open" : ""}`}>
-      <Link to={`${ROOT}/teacher`} className="g08-layout-brand" aria-label="فضای معلم دارالقرآن"><Brand /></Link>
-      <div className="m3-sidebar-divider" /><div className="m3-sidebar-heading">فضای معلم</div>
+      <Link to={`${ROOT}/teacher`} className="g08-layout-brand" aria-label="فضای مربی دارالقرآن"><Brand /></Link>
+      <div className="m3-sidebar-divider" /><div className="m3-sidebar-heading">فضای مربی</div>
       {nav()}
-      <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><SchoolOutlined /><strong>حساب معلم مستقل</strong><span>مدیریت دوره‌های خود</span></div>
+      <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><SchoolOutlined /><strong>حساب مربی مستقل</strong><span>مدیریت دوره‌های خود</span></div>
         <button className="m3-side-link g08-teacher-logout" type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>
     </aside>
     <div className="m3-dashboard-main g08-persistent-main">
       <header className="m3-dashboard-header g08-persistent-header">
         <div className="g08-header-start"><button className="g08-mobile-menu-button" type="button" aria-label="باز کردن ناوبری" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><MenuRounded /></button>
-          <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/teacher`}>فضای معلم</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
+          <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/teacher`}>فضای مربی</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
         <div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>{profileName}</span><AccountCircleOutlined /></summary><div role="menu"><p>{profileName}</p><button type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div></details></div>
       </header>
       {mobileOpen && <div className="g08-mobile-drawer">{nav(true)}<button type="button" className="m3-side-link g08-teacher-logout" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>}
@@ -96,7 +96,7 @@ export function TeacherLayout() {
 
 export function TeacherHome() {
   return <section className="g08-teacher-home" dir="rtl">
-    <span className="g08-kicker">فضای معلم</span><h1>به فضای کاری خود خوش آمدید</h1>
+    <span className="g08-kicker">فضای مربی</span><h1>به فضای کاری خود خوش آمدید</h1>
     <p>دوره‌ها و کلاس‌های خود را مدیریت کنید. ثبت‌نام و انتشار عمومی در این نسخه فعال نیست.</p>
     <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/courses`}><SchoolOutlined /> مدیریت دوره‌های من</Link>
     <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/classes`}><EventNoteRounded /> مدیریت کلاس‌های من</Link>

@@ -29,18 +29,17 @@ describe("AL-LMS theme preference", () => {
     document.documentElement.style.removeProperty("color-scheme");
   });
 
-  it("offers only Light and Dark and persists each explicit selection", () => {
+  it("toggles Light and Dark accessibly and persists each explicit selection", () => {
     renderSwitcher();
-    const selector = screen.getByRole("combobox", { name: "انتخاب پوسته" });
+    const selector = screen.getByRole("switch", { name: "پوستهٔ تیره" });
     expect(THEME_MODES).toEqual(["light", "dark"]);
-    expect(selector).toHaveValue("light");
-    expect(screen.getByRole("option", { name: "روشن" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "تیره" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "سیستم" })).toBeNull();
-    fireEvent.change(selector, { target: { value: "dark" } });
+    expect(selector).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    fireEvent.click(selector);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    fireEvent.change(selector, { target: { value: "light" } });
+    expect(selector).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(selector);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "light");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
@@ -54,7 +53,7 @@ describe("AL-LMS theme preference", () => {
     expect(media.matches).toBe(true);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    expect(screen.getByRole("combobox", { name: "انتخاب پوسته" })).toHaveValue("dark");
+    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
     expect(window.matchMedia).toHaveBeenCalledTimes(1);
   });
 
@@ -63,17 +62,17 @@ describe("AL-LMS theme preference", () => {
     renderSwitcher();
     expect(document.documentElement).toHaveAttribute("data-al-theme", "light");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
-    expect(screen.getByRole("combobox", { name: "انتخاب پوسته" })).toHaveValue("light");
+    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "false");
     expect(media.addEventListener).not.toHaveBeenCalled();
   });
 
   it("restores the explicit choice after remount without consulting the operating system", () => {
     const view = renderSwitcher();
-    fireEvent.change(screen.getByRole("combobox", { name: "انتخاب پوسته" }), { target: { value: "dark" } });
+    fireEvent.click(screen.getByRole("switch", { name: "پوستهٔ تیره" }));
     view.unmount();
     media.matches = false;
     renderSwitcher();
-    expect(screen.getByRole("combobox", { name: "انتخاب پوسته" })).toHaveValue("dark");
+    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(window.matchMedia).not.toHaveBeenCalled();
   });
@@ -83,9 +82,9 @@ describe("AL-LMS theme preference", () => {
       <Route path="/login" element={<><ThemeSwitcher /><Link to="/dashboard">داشبورد</Link></>} />
       <Route path="/dashboard" element={<><ThemeSwitcher /><Link to="/login">ورود</Link></>} />
     </Routes></ThemeProvider></MemoryRouter>);
-    fireEvent.change(screen.getByRole("combobox", { name: "انتخاب پوسته" }), { target: { value: "dark" } });
+    fireEvent.click(screen.getByRole("switch", { name: "پوستهٔ تیره" }));
     fireEvent.click(screen.getByRole("link", { name: "داشبورد" }));
-    expect(screen.getByRole("combobox", { name: "انتخاب پوسته" })).toHaveValue("dark");
+    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
   });
 

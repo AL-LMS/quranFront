@@ -330,7 +330,7 @@ export function PreviewRecovery() {
   </AuthShell>;
 }
 
-const studentRole = { student: "قرآن‌آموز", teacher: "مدرس", admin: "مدیر" };
+const studentRole = { student: "قرآن‌آموز", teacher: "مربی", admin: "مدیر سامانه" };
 
 export function PreviewDashboard() {
   const { setAccount } = useV2Preview();

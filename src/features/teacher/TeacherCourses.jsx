@@ -62,7 +62,7 @@ export default function TeacherCourses() {
   if (courseId && !course) return <main className="g08-courses-page" dir="rtl"><p className="g08-courses-alert" role="alert">{error}</p><Link to={`${ROOT}/teacher/courses`}>بازگشت به دوره‌ها</Link></main>;
 
   return <main className="g08-courses-page" dir="rtl">
-    <header className="g08-courses-heading"><div><span className="g08-kicker">فضای یادگیری معلم</span><h1>{courseId ? "ویرایش دوره" : "دوره‌های من"}</h1>
+    <header className="g08-courses-heading"><div><span className="g08-kicker">فضای یادگیری مربی</span><h1>{courseId ? "ویرایش دوره" : "دوره‌های من"}</h1>
       <p>{courseId ? "مشخصات دورهٔ خود را به‌روزرسانی کنید." : "فقط دوره‌هایی را می‌بینید و ویرایش می‌کنید که مالک آن‌ها هستید."}</p></div>
       {!courseId && <span className="g08-course-count"><SchoolOutlined /> {new Intl.NumberFormat("fa-IR").format(items.length)} دوره</span>}</header>
     {error && <p className="g08-courses-alert" role="alert">{error}</p>}

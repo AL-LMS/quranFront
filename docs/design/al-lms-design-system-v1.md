@@ -60,6 +60,17 @@ motion are tokenized in the same stylesheet.
   `.al-badge`, `.al-alert`, `.al-nav`, `.al-dialog`, `.al-table-wrap`,
   `.al-loading`, and `.al-empty-state`.
 
+## Product terminology and theme control
+
+- User-facing Persian copy calls teachers «مربی», students «قرآن‌آموز», and
+  platform administrators «مدیر سامانه». These are presentation labels only;
+  API contracts, persisted role values, and internal identifiers remain
+  `teacher`, `student`, and `platform_admin`.
+- Public, authentication, and authenticated application layouts use the same
+  accessible sun/moon button to switch between Light and Dark. The selected
+  explicit preference remains persisted in local storage across routes and
+  reloads; do not add a dropdown or an OS-following mode.
+
 The design system does not establish authentication, permissions, or product
 data. Those remain server-authoritative. The HTTP integration route keeps its
 development-only gate and uses only the GREENFIELD-07 HTTP adapter; the
