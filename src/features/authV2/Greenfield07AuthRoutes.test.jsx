@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   signup: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
+  studentClasses: vi.fn(), studentEnrollmentRequests: vi.fn(),
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
   myApplication: vi.fn(), updateMyApplication: vi.fn(), platformApplications: vi.fn(),
   platformApplication: vi.fn(), approvePlatformApplication: vi.fn(), rejectPlatformApplication: vi.fn(),
@@ -32,6 +33,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.session.mockResolvedValue({ authenticated: true, account_id: "account-1" });
     api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "approved" });
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
+    api.studentClasses.mockResolvedValue({ items: [] });
+    api.studentEnrollmentRequests.mockResolvedValue({ items: [] });
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
     api.adminInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
@@ -145,7 +148,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(api.signinPassword).not.toHaveBeenCalled();
   });
 
-  it("routes an authenticated student from the server role profile to the student landing", async () => {
+  it("routes an authenticated student into the persistent student workspace", async () => {
     api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "student", approval_state: "not_required" });
     renderAt("/__integration/g07-auth/login");
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
@@ -153,7 +156,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
     await screen.findByRole("heading", { name: "فضای قرآن‌آموزی" });
     expect(api.profile).toHaveBeenCalled();
-    expect(screen.queryByRole("navigation", { name: "ناوبری اصلی" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
+    expect(api.studentClasses).toHaveBeenCalled();
+    expect(api.studentEnrollmentRequests).toHaveBeenCalled();
   });
 
   it("routes an approved independent teacher without exposing subordinate-teacher management", async () => {

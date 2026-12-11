@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   teacherCourses: vi.fn(), teacherClasses: vi.fn(), teacherCourseClasses: vi.fn(), teacherCourseClass: vi.fn(),
   teacherCreateClass: vi.fn(), teacherUpdateClass: vi.fn(), adminCourseClasses: vi.fn(), adminCourseClass: vi.fn(),
   adminCreateClass: vi.fn(), adminUpdateClass: vi.fn(), adminScopedMembers: vi.fn(), adminCourse: vi.fn(),
+  classEnrollmentRequests: vi.fn(), classStudents: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -31,12 +32,20 @@ function renderInstitution() {
     <Routes><Route path="/__integration/g07-auth/courses/:courseId/classes" element={<CourseClasses owner="institution" />} /></Routes>
   </MemoryRouter>);
 }
+function renderTeacherDetail() {
+  return render(<MemoryRouter initialEntries={["/__integration/g07-auth/teacher/courses/course-a/classes/class-a"]}>
+    <Routes><Route path="/__integration/g07-auth/teacher/courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} /></Routes>
+  </MemoryRouter>);
+}
 
 describe("course-owned class pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.teacherCourses.mockResolvedValue({ items: [course] });
     api.teacherCourseClasses.mockResolvedValue({ items: [] });
+    api.teacherCourseClass.mockResolvedValue(saved);
+    api.classEnrollmentRequests.mockResolvedValue({ items: [] });
+    api.classStudents.mockResolvedValue({ items: [] });
     api.teacherCreateClass.mockResolvedValue(saved);
     api.adminCourseClasses.mockResolvedValue({ items: [] });
     api.adminScopedMembers.mockResolvedValue({ items: [{ account_id: "teacher-a" }] });
@@ -72,5 +81,14 @@ describe("course-owned class pages", () => {
     await waitFor(() => expect(api.adminCreateClass).toHaveBeenCalledWith("institution-a", "course-a", expect.objectContaining({
       assigned_teacher_account_id: "teacher-a", capacity: 16,
     })));
+  });
+
+  it("shows a clear Persian error when capacity cannot cover the accepted roster", async () => {
+    api.teacherUpdateClass.mockRejectedValue({ status: 409, code: "class_capacity_below_enrollment_count" });
+    renderTeacherDetail();
+    expect(await screen.findByDisplayValue("20")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره تغییرات" }));
+    expect((await screen.findAllByText("ظرفیت کلاس نمی‌تواند کمتر از تعداد قرآن‌آموزان پذیرفته‌شده باشد.")).length).toBeGreaterThan(0);
   });
 });

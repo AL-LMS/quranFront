@@ -90,6 +90,18 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async signinOtp(challengeId, code) { return signedIn(await request("/signin/otp/verify", { method: "POST", body: { challenge_id: challengeId, code } })); },
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
+    async requestClassEnrollment(classId) {
+      return request("/requests", { method: "POST", basePath: "/api/v2/enrollment", body: { class_id: classId } });
+    },
+    async studentEnrollmentRequests() { return request("/enrollment-requests", { basePath: "/api/v2/student" }); },
+    async studentClasses() { return request("/classes", { basePath: "/api/v2/student" }); },
+    async classEnrollmentRequests(classId) { return request(`/classes/${encodeURIComponent(classId)}/enrollment-requests`, { basePath: "/api/v2/admin" }); },
+    async classStudents(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/admin" }); },
+    async reviewEnrollmentRequest(requestId, decision, reason) {
+      return request(`/enrollment-requests/${encodeURIComponent(requestId)}/review`, {
+        method: "POST", basePath: "/api/v2/admin", body: { decision, reason },
+      });
+    },
     async myApplication() { return request("/applications/me", { basePath: "/api/v2" }); },
     async updateMyApplication(fields) { return request("/applications/me", { method: "PUT", basePath: "/api/v2", body: fields }); },
     async platformApplications(state = "pending") { return request(`/platform/applications?state=${encodeURIComponent(state)}`, { basePath: "/api/v2" }); },

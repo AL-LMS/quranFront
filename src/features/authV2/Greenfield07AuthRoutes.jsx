@@ -12,6 +12,7 @@ import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
+import { StudentEnrollmentLayout, StudentEnrollmentPage } from "../enrollment/StudentEnrollment";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
@@ -208,33 +209,6 @@ function RegistrationComplete() {
   </PremiumShell>;
 }
 
-function RoleLanding({ role, title, description }) {
-  const [valid, setValid] = useState(null);
-  const [error, setError] = useState("");
-  const navigate = useNavigate();
-  useEffect(() => {
-    let active = true;
-    API.profile().then((profile) => {
-      if (active) setValid(profile?.primary_role === role && ["approved", "not_required"].includes(profile?.approval_state));
-    }).catch(() => { if (active) setValid(false); });
-    return () => { active = false; };
-  }, [role]);
-  async function logout() {
-    setError("");
-    try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); }
-    catch (failure) { setError(greenfield07ErrorMessage(failure)); }
-  }
-  if (valid === null) return <PremiumShell title="در حال بررسی حساب" description="وضعیت حساب از سامانه دریافت می‌شود."><div role="status">در حال بارگذاری…</div></PremiumShell>;
-  if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
-  return <PremiumShell eyebrow="فضای کاربری" title={title} description={description}>
-    <Feedback error={error} />
-    {role === "teacher" && <p>حساب مربی مستقل است و در این نسخه امکان مدیریت مربیان دیگر را ندارد.</p>}
-    {role === "student" && <p>امکانات آموزشی در گام‌های بعدی ارائه می‌شود.</p>}
-    {role === "platform_admin" && <p>ابزار مدیریت سامانه هنوز در این نسخه ارائه نشده است.</p>}
-    <button className="m3-primary-button" type="button" onClick={logout}><span>خروج امن</span><ChevronLeftRounded fontSize="small" /></button>
-  </PremiumShell>;
-}
-
 function ApplicantApplicationPage() {
   const [profile, setProfile] = useState(null); const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
@@ -327,7 +301,11 @@ export default function Greenfield07AuthRoutes() {
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
-    <Route path="student" element={<RoleLanding role="student" title="فضای قرآن‌آموزی" description="به حساب یادگیری خود خوش آمدید." />} />
+    <Route path="student" element={<StudentEnrollmentLayout />}>
+      <Route index element={<StudentEnrollmentPage />} />
+      <Route path="classes" element={<StudentEnrollmentPage kind="classes" />} />
+      <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />
+    </Route>
     <Route path="teacher" element={<TeacherLayout />}>
       <Route index element={<TeacherHome />} />
       <Route path="classes" element={<CourseClasses owner="teacher" />} />
