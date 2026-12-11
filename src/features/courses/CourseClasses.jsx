@@ -118,7 +118,7 @@ export default function CourseClasses({ owner = "institution" }) {
   if (classId && !detail) return <main className="g08-courses-page" dir="rtl"><p role="alert" className="g08-courses-alert">{error || "کلاس پیدا نشد."}</p></main>;
 
   return <main className="g08-courses-page" dir="rtl" lang="fa">
-    <header className="g08-courses-heading"><div><span className="g08-kicker">{owner === "teacher" ? "فضای یادگیری معلم" : "فضای یادگیری مؤسسه"}</span>
+    <header className="g08-courses-heading"><div><span className="g08-kicker">{owner === "teacher" ? "فضای یادگیری مربی" : "فضای یادگیری مؤسسه"}</span>
       <h1>{classId ? "ویرایش کلاس" : owner === "teacher" && !courseId ? "کلاس‌های من" : "مدیریت کلاس‌ها"}</h1>
       <p>{courseId ? (courseTitles.get(courseId) || "کلاس‌های دورهٔ انتخاب‌شده") : "کلاس‌های دوره‌های تحت مالکیت شما"}</p></div>
       {!classId && <span className="g08-course-count"><SchoolOutlined /> {new Intl.NumberFormat("fa-IR").format(items.length)} کلاس</span>}
@@ -144,9 +144,9 @@ export default function CourseClasses({ owner = "institution" }) {
       <label>ظرفیت<input type="number" min="1" max="500" required value={form.capacity ?? ""} onChange={(event) => patchForm("capacity", event.target.value)} /></label>
       <div className="g08-class-date-grid"><label>تاریخ شروع<input type="date" required value={form.start_date || ""} onChange={(event) => patchForm("start_date", event.target.value)} /></label>
         <label>تاریخ پایان<input type="date" required value={form.end_date || ""} onChange={(event) => patchForm("end_date", event.target.value)} /></label></div>
-      {owner === "institution" && <label>معلم مسئول<select value={form.assigned_teacher_account_id || ""} onChange={(event) => patchForm("assigned_teacher_account_id", event.target.value)}>
-        <option value="">بدون معلم تعیین‌شده</option>{teachers.map((teacher, index) => <option key={teacher.account_id} value={teacher.account_id}>معلم عضو {new Intl.NumberFormat("fa-IR").format(index + 1)}</option>)}
-      </select><small>فقط حساب معلم تأییدشده با عضویت و وابستگی فعال قابل انتخاب است.</small></label>}
+      {owner === "institution" && <label>مربی مسئول<select value={form.assigned_teacher_account_id || ""} onChange={(event) => patchForm("assigned_teacher_account_id", event.target.value)}>
+        <option value="">بدون مربی تعیین‌شده</option>{teachers.map((teacher, index) => <option key={teacher.account_id} value={teacher.account_id}>مربی عضو {new Intl.NumberFormat("fa-IR").format(index + 1)}</option>)}
+      </select><small>فقط حساب مربی تأییدشده با عضویت و وابستگی فعال قابل انتخاب است.</small></label>}
       <fieldset className="g08-weekly-schedule"><legend>برنامهٔ هفتگی</legend>
         {schedule.map((entry, index) => <div className="g08-weekly-row" key={`${entry.day_of_week}-${index}`}>
           <label><span>روز</span><select value={entry.day_of_week} onChange={(event) => patchSchedule(index, "day_of_week", event.target.value)}>

@@ -21,10 +21,10 @@ describe("public experience uses the real public HTTP contract", () => {
       if (path.startsWith("/categories")) return Promise.resolve({ items: ["علوم قرآنی"] });
       if (path.startsWith("/courses")) return Promise.resolve({ items: [{
         id: "course-1", title: "آشنایی با تجوید", category: "علوم قرآنی", featured: true,
-        owner_name: "مدرس نمونه", available_class_count: 2,
+        owner_name: "مربی نمونه", available_class_count: 2,
       }], total: 1, limit: 6, offset: 0 });
       if (path.startsWith("/teachers")) return Promise.resolve({ items: [{
-        slug: "teacher-demo", display_name: "مدرس نمونه", tagline: "آموزش تجوید", category: "قرآن",
+        slug: "teacher-demo", display_name: "مربی نمونه", tagline: "آموزش تجوید", category: "قرآن",
       }] });
       if (path.startsWith("/institutions")) return Promise.resolve({ items: [{
         slug: "institution-demo", display_name: "مؤسسه نمونه", tagline: "یادگیری همراه", category: "قرآن",
@@ -35,7 +35,7 @@ describe("public experience uses the real public HTTP contract", () => {
 
     expect(await screen.findByRole("heading", { name: /دانش را با آرامش.*معنا/ })).toBeInTheDocument();
     expect(await screen.findByText("آشنایی با تجوید")).toBeInTheDocument();
-    expect(screen.getAllByText("مدرس نمونه").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
     expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /ثبت‌نام/ })[0]).toHaveAttribute("href", "/signup");
   });

@@ -42,7 +42,7 @@ function PublicLayout({ children }) {
       <div className={`public-nav-links${menuOpen ? " is-open" : ""}`}>
         <NavLink to="/" end onClick={() => setMenuOpen(false)}>خانه</NavLink>
         <NavLink to="/courses" onClick={() => setMenuOpen(false)}>دوره‌ها</NavLink>
-        <a href="/#teachers" onClick={() => setMenuOpen(false)}>مدرسان</a>
+        <a href="/#teachers" onClick={() => setMenuOpen(false)}>مربیان</a>
         <a href="/#institutions" onClick={() => setMenuOpen(false)}>مؤسسه‌ها</a>
       </div>
       <div className="public-nav-actions"><ThemeSwitcher compact />
@@ -105,12 +105,12 @@ export function PublicHomePage() {
     <section className="public-hero"><div className="public-hero-inner">
       <div className="public-hero-copy"><span className="public-eyebrow public-hero-eyebrow">مسیر تازه‌ای برای یادگیری</span>
         <h1>دانش را با <em>آرامش</em><br />و معنا دنبال کنید</h1>
-        <p>دوره‌های قرآنی و آموزشیِ تأییدشده، از مدرس‌ها و مؤسسه‌های معتبر؛ همه در یک فضای روشن برای یادگیری.</p>
+        <p>دوره‌های قرآنی و آموزشیِ تأییدشده، از مربیان و مؤسسه‌های معتبر؛ همه در یک فضای روشن برای یادگیری.</p>
         <div className="public-hero-actions"><Link className="public-button" to="/courses">کاوش دوره‌ها <ArrowBackRounded /></Link><Link className="public-button public-button-glass" to={`${AUTH_ROOT}/signup`}>شروع یادگیری</Link></div>
-        <div className="public-hero-trust"><span><i /> محتوای عمومی تأییدشده</span><span><i /> مدرس‌ها و مؤسسه‌های فعال</span></div>
+        <div className="public-hero-trust"><span><i /> محتوای عمومی تأییدشده</span><span><i /> مربیان و مؤسسه‌های فعال</span></div>
       </div>
       <div className="public-hero-visual" aria-hidden="true"><div className="public-hero-orbit orbit-one" /><div className="public-hero-orbit orbit-two" />
-        <div className="public-hero-book"><AutoStoriesRounded /><b>یادگیریِ پیوسته</b><small>قدم‌به‌قدم، با همراهی مدرس‌های تأییدشده</small></div>
+        <div className="public-hero-book"><AutoStoriesRounded /><b>یادگیریِ پیوسته</b><small>قدم‌به‌قدم، با همراهی مربیان تأییدشده</small></div>
         <div className="public-hero-mini mini-top"><span>✦</span><b>دوره‌های برگزیده</b></div><div className="public-hero-mini mini-bottom"><SchoolRounded /><b>جامعهٔ یادگیری</b></div>
       </div>
     </div></section>
@@ -125,9 +125,9 @@ export function PublicHomePage() {
         courses.data.items.length ? <div className="public-card-grid">{courses.data.items.map((course) => <CourseCard key={course.id} course={course} />)}</div> : <div className="public-state">در حال حاضر دورهٔ برگزیده‌ای برای نمایش وجود ندارد.</div>}
     </div></section>
     <section className="public-section public-community-section" id="teachers"><div className="public-container">
-      <SectionTitle eyebrow="همراهان یادگیری" title="مدرسان تأییدشده" />
+      <SectionTitle eyebrow="همراهان یادگیری" title="مربیان تأییدشده" />
       {teachers.loading ? <Loading rows={2} /> : teachers.error ? <LoadError onRetry={() => setRetry(retry + 1)} /> :
-        teachers.data.items.length ? <div className="public-profile-grid">{teachers.data.items.map((profile) => <ProfileCard key={profile.slug} profile={profile} kind="teacher" />)}</div> : <div className="public-state">پروفایل عمومی مدرس‌ها در دسترس نیست.</div>}
+        teachers.data.items.length ? <div className="public-profile-grid">{teachers.data.items.map((profile) => <ProfileCard key={profile.slug} profile={profile} kind="teacher" />)}</div> : <div className="public-state">پروفایل عمومی مربیان در دسترس نیست.</div>}
     </div></section>
     <section className="public-section public-institutions-section" id="institutions"><div className="public-container">
       <SectionTitle eyebrow="آموزشگاه‌های همراه" title="مؤسسه‌های فعال" />
@@ -193,7 +193,7 @@ function PublicProfilePage({ kind }) {
     {profile.loading ? <Loading rows={1} /> : profile.error ? <LoadError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to="/">بازگشت به خانه</Link>
       <section className="public-profile-hero"><span className="public-profile-hero-icon">{teacher ? <SchoolRounded /> : <LocationCityRounded />}</span>
-        <span className="public-eyebrow">{teacher ? "مدرس تأییدشده" : "مؤسسهٔ فعال"}</span><h1>{profile.data.display_name}</h1><p>{profile.data.tagline}</p><div>{profile.data.category}</div>
+        <span className="public-eyebrow">{teacher ? "مربی تأییدشده" : "مؤسسهٔ فعال"}</span><h1>{profile.data.display_name}</h1><p>{profile.data.tagline}</p><div>{profile.data.category}</div>
       </section><div className="public-profile-summary"><h2>درباره</h2><p>{profile.data.summary}</p></div>
       <section><SectionTitle eyebrow="محتوای عمومی" title="دوره‌های تأییدشده" />
         {courses.loading ? <Loading /> : courses.error ? <LoadError onRetry={() => setRetry(retry + 1)} /> : courses.data.items.length ? <div className="public-card-grid">{courses.data.items.map((course) => <CourseCard key={course.id} course={course} />)}</div> : <div className="public-state">دورهٔ عمومی فعالی برای نمایش وجود ندارد.</div>}
