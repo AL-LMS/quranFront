@@ -2,7 +2,7 @@ import { useId } from "react";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import { useTheme } from "./ThemeProvider";
 
-const labels = { light: "روشن", dark: "تیره", system: "سیستم" };
+const labels = { light: "روشن", dark: "تیره" };
 
 export default function ThemeSwitcher({ compact = false }) {
   const id = useId();

@@ -7,14 +7,20 @@
     <meta name="theme-color" content="#000000" />
     <script>
       (() => {
-        let mode = "system";
+        let mode = "light";
         try {
           const stored = localStorage.getItem("al-lms-theme-mode");
-          if (["light", "dark", "system"].includes(stored)) mode = stored;
+          if (stored === "light" || stored === "dark") mode = stored;
+          else if (stored === "system") {
+            // Migrate the old setting once before first paint, then store a concrete mode.
+            mode = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            localStorage.setItem("al-lms-theme-mode", mode);
+          } else {
+            localStorage.setItem("al-lms-theme-mode", "light");
+          }
         } catch (_) {}
-        const dark = mode === "dark" || (mode === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.alTheme = dark ? "dark" : "light";
-        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        document.documentElement.dataset.alTheme = mode;
+        document.documentElement.style.colorScheme = mode;
       })();
     </script>
     <style>

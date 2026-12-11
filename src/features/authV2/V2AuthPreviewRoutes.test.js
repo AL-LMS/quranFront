@@ -59,6 +59,7 @@ function mutationCalls(fetcher) {
 
 function expectNoAuthenticationSecretsInStorage() {
   expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))).toEqual(["al-lms-theme-mode"]);
+  expect(localStorage.getItem("al-lms-theme-mode")).toBe("light");
   expect(sessionStorage.length).toBe(0);
 }
 
