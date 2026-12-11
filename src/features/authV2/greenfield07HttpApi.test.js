@@ -235,4 +235,32 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(calls.filter(([, options]) => options.method && options.method !== "GET")
       .every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "class-csrf")).toBe(true);
   });
+
+  it("maps learning workspace reads and session mutations to same-origin cookie APIs", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "learning-csrf" }) : json({ items: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherWorkspace();
+    await api.teacherWorkspaceClass("class/1");
+    await api.teacherWorkspaceRoster("class/1");
+    await api.teacherWorkspaceSessions("class/1");
+    await api.teacherCreateSession("class/1", { title: "جلسه", startsAt: "2027-01-01T10:00:00Z", endsAt: "2027-01-01T11:00:00Z" });
+    await api.teacherUpdateSession("class/1", "session/2", { title: "جلسه تازه", startsAt: "2027-01-01T10:00:00Z", endsAt: "2027-01-01T11:00:00Z", expectedRevision: 1 });
+    await api.teacherSetSessionStatus("class/1", "session/2", "completed", 2);
+    await api.studentWorkspace();
+    await api.studentWorkspaceClass("class/1");
+    await api.studentDisplayName();
+    await api.updateStudentDisplayName("آوا");
+    const mutations = fetcher.mock.calls.filter(([, options]) => options.method && options.method !== "GET");
+    expect(fetcher.mock.calls.filter(([path]) => path.startsWith("/api/v2/") && !path.endsWith("/csrf")).map(([path]) => path)).toEqual([
+      "/api/v2/teacher/workspace", "/api/v2/teacher/classes/class%2F1/workspace", "/api/v2/teacher/classes/class%2F1/students",
+      "/api/v2/teacher/classes/class%2F1/sessions", "/api/v2/teacher/classes/class%2F1/sessions",
+      "/api/v2/teacher/classes/class%2F1/sessions/session%2F2", "/api/v2/teacher/classes/class%2F1/sessions/session%2F2/status",
+      "/api/v2/student/workspace", "/api/v2/student/classes/class%2F1/workspace", "/api/v2/student/profile", "/api/v2/student/profile",
+    ]);
+    expect(mutations).toHaveLength(4);
+    expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "learning-csrf")).toBe(true);
+    expect(JSON.parse(mutations[0][1].body)).toEqual({ title: "جلسه", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z" });
+    expect(JSON.parse(mutations[2][1].body)).toEqual({ status: "completed", expected_revision: 2 });
+    expect(JSON.parse(mutations[3][1].body)).toEqual({ display_name: "آوا" });
+  });
 });

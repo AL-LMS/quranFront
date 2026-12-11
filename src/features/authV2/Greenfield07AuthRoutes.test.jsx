@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
   studentClasses: vi.fn(), studentEnrollmentRequests: vi.fn(),
+  teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
+  teacherCreateSession: vi.fn(), teacherUpdateSession: vi.fn(), teacherSetSessionStatus: vi.fn(),
+  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
   myApplication: vi.fn(), updateMyApplication: vi.fn(), platformApplications: vi.fn(),
   platformApplication: vi.fn(), approvePlatformApplication: vi.fn(), rejectPlatformApplication: vi.fn(),
@@ -35,6 +38,10 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
     api.studentClasses.mockResolvedValue({ items: [] });
     api.studentEnrollmentRequests.mockResolvedValue({ items: [] });
+    api.teacherWorkspace.mockResolvedValue({ items: [], class_count: 0, enrolled_count: 0 });
+    api.studentWorkspace.mockResolvedValue({ items: [], class_count: 0 });
+    api.studentDisplayName.mockResolvedValue({ display_name: "" });
+    api.updateStudentDisplayName.mockImplementation(async (display_name) => ({ display_name }));
     api.adminSummary.mockResolvedValue({ institution: { institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active" }, members: { active: 3, suspended: 1, removed: 0 }, total: 4 });
     api.adminInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
@@ -154,11 +161,11 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای قرآن‌آموزی" });
+    await screen.findByRole("heading", { name: "فضای یادگیری من" });
     expect(api.profile).toHaveBeenCalled();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
-    expect(api.studentClasses).toHaveBeenCalled();
-    expect(api.studentEnrollmentRequests).toHaveBeenCalled();
+    expect(api.studentWorkspace).toHaveBeenCalled();
+    expect(api.studentDisplayName).toHaveBeenCalled();
   });
 
   it("routes an approved independent teacher without exposing subordinate-teacher management", async () => {
@@ -167,7 +174,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" });
+    await screen.findByRole("heading", { name: "کلاس‌های من" });
+    expect(api.teacherWorkspace).toHaveBeenCalled();
     expect(screen.queryByRole("link", { name: /مدیریت مربیان/ })).not.toBeInTheDocument();
   });
 

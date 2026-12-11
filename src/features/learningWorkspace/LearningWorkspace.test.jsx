@@ -1,0 +1,73 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
+
+const api = vi.hoisted(() => ({
+  teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
+  teacherCreateSession: vi.fn(), teacherUpdateSession: vi.fn(), teacherSetSessionStatus: vi.fn(),
+  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
+}));
+vi.mock("../authV2/greenfield07HttpApi", () => ({
+  createGreenfield07HttpApi: () => api,
+  greenfield07ErrorMessage: () => "درخواست انجام نشد.",
+}));
+
+const classRow = { class_id: "class-a", class_title: "روخوانی", course_title: "قرآن", owner_type: "teacher", start_date: "۱۴۰۵/۰۹/۲۰", end_date: "۱۴۰۵/۱۰/۲۰", enrolled_count: 2, session_count: 1 };
+function renderAt(path, element) {
+  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/teacher/workspace/classes/:classId" element={<TeacherClassWorkspace />} /><Route path="/student/classes/:classId" element={<StudentClassWorkspace />} /></Routes>{element}</MemoryRouter>);
+}
+
+describe("Learning Workspace screens", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.teacherWorkspace.mockResolvedValue({ items: [classRow], class_count: 1, enrolled_count: 2 });
+    api.teacherWorkspaceClass.mockResolvedValue({ ...classRow, capacity: 12, weekly_schedule: [], institution_name: null });
+    api.teacherWorkspaceRoster.mockResolvedValue({ items: [{ account_id: "private-id", display_name: "آوا" }], total: 1 });
+    api.teacherWorkspaceSessions.mockResolvedValue({ items: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled", revision: 1 }] });
+    api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
+    api.studentDisplayName.mockResolvedValue({ display_name: "آوا" });
+    api.studentWorkspaceClass.mockResolvedValue({ ...classRow, sessions: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled" }] });
+  });
+
+  it("shows real teacher-owned or institution-assigned class data", async () => {
+    render(<MemoryRouter><TeacherLearningDashboard /></MemoryRouter>);
+    await screen.findByText("روخوانی");
+    expect(screen.getByText("2 قرآن‌آموز")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /روخوانی/ })).toHaveAttribute("href", "/__integration/g07-auth/teacher/workspace/classes/class-a");
+  });
+
+  it("lets a currently authorized teacher schedule and complete a class session", async () => {
+    api.teacherCreateSession.mockResolvedValue({});
+    api.teacherSetSessionStatus.mockResolvedValue({});
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    expect(screen.getByText("آوا")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "افزودن جلسه" }));
+    fireEvent.change(screen.getByLabelText("عنوان جلسه"), { target: { value: "جلسهٔ دوم" } });
+    fireEvent.change(screen.getByLabelText("شروع"), { target: { value: "2027-01-02T10:00" } });
+    fireEvent.change(screen.getByLabelText("پایان"), { target: { value: "2027-01-02T11:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ جلسه" }));
+    await waitFor(() => expect(api.teacherCreateSession).toHaveBeenCalledWith("class-a", expect.objectContaining({ title: "جلسهٔ دوم" })));
+    await waitFor(() => expect(api.teacherWorkspaceSessions).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت برگزاری" }));
+    await waitFor(() => expect(api.teacherSetSessionStatus).toHaveBeenCalledWith("class-a", "session-a", "completed", 1));
+  });
+
+  it("shows an enrolled student's schedule without exposing the class roster", async () => {
+    renderAt("/student/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
+    expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
+  });
+
+  it("updates a student's persisted display name using the authenticated API", async () => {
+    api.updateStudentDisplayName.mockResolvedValue({ display_name: "نام تازه" });
+    render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
+    const field = await screen.findByLabelText("نام نمایشی شما");
+    fireEvent.change(field, { target: { value: "نام تازه" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    await screen.findByText("نام نمایشی ذخیره شد.");
+    expect(api.updateStudentDisplayName).toHaveBeenCalledWith("نام تازه");
+  });
+});

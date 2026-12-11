@@ -95,6 +95,23 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     },
     async studentEnrollmentRequests() { return request("/enrollment-requests", { basePath: "/api/v2/student" }); },
     async studentClasses() { return request("/classes", { basePath: "/api/v2/student" }); },
+    async teacherWorkspace() { return request("/workspace", { basePath: "/api/v2/teacher" }); },
+    async teacherWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/teacher" }); },
+    async teacherWorkspaceRoster(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/teacher" }); },
+    async teacherWorkspaceSessions(classId) { return request(`/classes/${encodeURIComponent(classId)}/sessions`, { basePath: "/api/v2/teacher" }); },
+    async teacherCreateSession(classId, { title, startsAt, endsAt }) {
+      return request(`/classes/${encodeURIComponent(classId)}/sessions`, { method: "POST", basePath: "/api/v2/teacher", body: { title, starts_at: startsAt, ends_at: endsAt } });
+    },
+    async teacherUpdateSession(classId, sessionId, { title, startsAt, endsAt, expectedRevision }) {
+      return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}`, { method: "PUT", basePath: "/api/v2/teacher", body: { title, starts_at: startsAt, ends_at: endsAt, expected_revision: expectedRevision } });
+    },
+    async teacherSetSessionStatus(classId, sessionId, status, expectedRevision) {
+      return request(`/classes/${encodeURIComponent(classId)}/sessions/${encodeURIComponent(sessionId)}/status`, { method: "POST", basePath: "/api/v2/teacher", body: { status, expected_revision: expectedRevision } });
+    },
+    async studentWorkspace() { return request("/workspace", { basePath: "/api/v2/student" }); },
+    async studentWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/student" }); },
+    async studentDisplayName() { return request("/profile", { basePath: "/api/v2/student" }); },
+    async updateStudentDisplayName(displayName) { return request("/profile", { method: "PUT", basePath: "/api/v2/student", body: { display_name: displayName } }); },
     async classEnrollmentRequests(classId) { return request(`/classes/${encodeURIComponent(classId)}/enrollment-requests`, { basePath: "/api/v2/admin" }); },
     async classStudents(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/admin" }); },
     async reviewEnrollmentRequest(requestId, decision, reason) {
