@@ -8,6 +8,7 @@ import { ThemeProvider } from "../../design-system/ThemeProvider";
 const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), logout: vi.fn(),
   teacherCourses: vi.fn(), teacherCourse: vi.fn(), teacherCreateCourse: vi.fn(), teacherUpdateCourse: vi.fn(),
+  teacherWorkspace: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -32,18 +33,19 @@ describe("approved teacher course workspace", () => {
     api.teacherCourse.mockResolvedValue(course);
     api.teacherCreateCourse.mockResolvedValue({ ...course, id: "created-course" });
     api.teacherUpdateCourse.mockResolvedValue({ ...course, title: "تفسیر تازه", revision: 2 });
+    api.teacherWorkspace.mockResolvedValue({ items: [], class_count: 0, enrolled_count: 0 });
   });
 
   it("keeps the purple teacher shell mounted with course navigation", async () => {
     renderAt("/__integration/g07-auth/teacher");
-    expect(await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "کلاس‌های من" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /دوره‌های من/ })[0]).toHaveAttribute("href", expect.stringMatching(/\/teacher\/courses$/));
   });
 
   it("opens the responsive navigation drawer and keeps authenticated page content inside the shell", async () => {
     renderAt("/__integration/g07-auth/teacher");
-    await screen.findByRole("heading", { name: "به فضای کاری خود خوش آمدید" });
+    await screen.findByRole("heading", { name: "کلاس‌های من" });
     fireEvent.click(screen.getByRole("button", { name: "باز کردن ناوبری" }));
     const mobileNav = screen.getByRole("navigation", { name: "ناوبری موبایل" });
     fireEvent.click(within(mobileNav).getByRole("link", { name: "دوره‌های من" }));

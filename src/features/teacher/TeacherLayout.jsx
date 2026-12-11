@@ -8,6 +8,7 @@ import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import { Brand } from "../authV2/V2PreviewExperience";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
+import { TeacherLearningDashboard } from "../learningWorkspace/LearningWorkspace";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import "../admin/greenfield08/institutionMembers.css";
 import "../admin/greenfield08/institutionAdminLayout.css";
@@ -30,7 +31,7 @@ export function TeacherLayout() {
         const [session, profile] = await Promise.all([api.session(), api.profile()]);
         if (session?.authenticated !== true || profile?.account_id !== session.account_id ||
             profile?.primary_role !== "teacher" || profile?.approval_state !== "approved") {
-          throw { status: 403, code: "forbidden" };
+          throw Object.assign(new Error("Teacher access is unavailable"), { status: 403, code: "forbidden" });
         }
         if (active) setState({ loading: false, profile, accountId: session.account_id });
       } catch (failure) {
@@ -94,11 +95,4 @@ export function TeacherLayout() {
   </div>;
 }
 
-export function TeacherHome() {
-  return <section className="g08-teacher-home" dir="rtl">
-    <span className="g08-kicker">فضای مربی</span><h1>به فضای کاری خود خوش آمدید</h1>
-    <p>دوره‌ها و کلاس‌های خود را مدیریت کنید. ثبت‌نام و انتشار عمومی در این نسخه فعال نیست.</p>
-    <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/courses`}><SchoolOutlined /> مدیریت دوره‌های من</Link>
-    <Link className="g08-teacher-home-link" to={`${ROOT}/teacher/classes`}><EventNoteRounded /> مدیریت کلاس‌های من</Link>
-  </section>;
-}
+export function TeacherHome() { return <TeacherLearningDashboard />; }

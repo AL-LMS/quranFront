@@ -13,6 +13,7 @@ import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage } from "../enrollment/StudentEnrollment";
+import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
@@ -302,12 +303,14 @@ export default function Greenfield07AuthRoutes() {
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="student" element={<StudentEnrollmentLayout />}>
-      <Route index element={<StudentEnrollmentPage />} />
-      <Route path="classes" element={<StudentEnrollmentPage kind="classes" />} />
+      <Route index element={<StudentLearningDashboard kind="home" />} />
+      <Route path="classes" element={<StudentLearningDashboard />} />
+      <Route path="classes/:classId" element={<StudentClassWorkspace />} />
       <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />
     </Route>
     <Route path="teacher" element={<TeacherLayout />}>
       <Route index element={<TeacherHome />} />
+      <Route path="workspace/classes/:classId" element={<TeacherClassWorkspace />} />
       <Route path="classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses" element={<TeacherCourses />} />
       <Route path="courses/:courseId" element={<TeacherCourses />} />
