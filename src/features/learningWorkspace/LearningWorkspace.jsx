@@ -79,6 +79,11 @@ export function StudentLearningDashboard({ kind = "classes" }) {
 
 function toLocal(value) { if (!value) return ""; const date = new Date(value); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16); }
 function toIso(value) { return value ? new Date(value).toISOString() : ""; }
+function formatWeeklySchedule(value) {
+  if (!Array.isArray(value) || !value.length) return "ثبت نشده";
+  const days = { saturday: "شنبه", sunday: "یکشنبه", monday: "دوشنبه", tuesday: "سه‌شنبه", wednesday: "چهارشنبه", thursday: "پنجشنبه", friday: "جمعه" };
+  return value.map(({ day, start, end }) => `${days[day] || day}، ${start} تا ${end}`).join(" · ");
+}
 function SessionEditor({ classId, session, onSaved, onCancel }) {
   const [title, setTitle] = useState(session?.title || "");
   const [startsAt, setStartsAt] = useState(toLocal(session?.starts_at));
@@ -124,7 +129,7 @@ function ClassWorkspace({ audience }) {
     <Link className="learning-back-link" to={isTeacher ? `${ROOT}/teacher` : `${ROOT}/student/classes`}>بازگشت به کلاس‌ها</Link>
     <StatePanel state={state} />
     {detail && <><header className="learning-workspace-heading"><span className="learning-card-icon"><EventNoteRounded /></span><div><span className="g08-kicker">{detail.course_title}</span><h1>{detail.class_title}</h1><p>{detail.institution_name || (detail.owner_type === "teacher" ? "کلاس مستقل مربی" : "کلاس مؤسسه")}</p></div></header>
-      <div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {detail.class_status === "scheduled" ? "برنامه‌ریزی‌شده" : detail.class_status}</p><p>مربی: {detail.teacher_name || "مربی"}</p><p>ظرفیت: {detail.enrolled_count ?? "—"} از {detail.capacity ?? "—"}</p><p>بازهٔ برگزاری: {detail.start_date} تا {detail.end_date}</p><p>برنامهٔ هفتگی: {detail.weekly_schedule ? JSON.stringify(detail.weekly_schedule) : "ثبت نشده"}</p></article>
+      <div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {detail.class_status === "scheduled" ? "برنامه‌ریزی‌شده" : detail.class_status}</p><p>مربی: {detail.teacher_name || "مربی"}</p>{detail.capacity != null && <p>ظرفیت: {detail.enrolled_count ?? 0} از {detail.capacity}</p>}<p>بازهٔ برگزاری: {detail.start_date} تا {detail.end_date}</p><p>برنامهٔ هفتگی: {formatWeeklySchedule(detail.weekly_schedule)}</p></article>
         {isTeacher ? <article className="learning-panel"><h2><GroupsOutlined /> فهرست قرآن‌آموزان</h2>{workspace.roster.items.length ? <ul className="learning-roster">{workspace.roster.items.map((student) => <li key={student.account_id}><span>{student.display_name}</span><small>{new Date(student.enrolled_at).toLocaleDateString("fa-IR")}</small></li>)}</ul> : <p>هنوز قرآن‌آموزی در این کلاس ثبت‌نام نشده است.</p>}</article> : null}</div>
       <section className="learning-sessions"><header><div><span className="g08-kicker">برنامهٔ کلاس</span><h2>جلسه‌ها</h2></div>{isTeacher && <button className="g08-course-submit" onClick={() => setEditing({})}>افزودن جلسه</button>}</header>
         {actionError && <p className="learning-error-text" role="alert">{actionError}</p>}

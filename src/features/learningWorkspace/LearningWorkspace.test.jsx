@@ -22,7 +22,7 @@ describe("Learning Workspace screens", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.teacherWorkspace.mockResolvedValue({ items: [classRow], class_count: 1, enrolled_count: 2 });
-    api.teacherWorkspaceClass.mockResolvedValue({ ...classRow, capacity: 12, weekly_schedule: [], institution_name: null });
+    api.teacherWorkspaceClass.mockResolvedValue({ ...classRow, capacity: 12, weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }], institution_name: null });
     api.teacherWorkspaceRoster.mockResolvedValue({ items: [{ account_id: "private-id", display_name: "آوا" }], total: 1 });
     api.teacherWorkspaceSessions.mockResolvedValue({ items: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled", revision: 1 }] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
@@ -42,6 +42,7 @@ describe("Learning Workspace screens", () => {
     api.teacherSetSessionStatus.mockResolvedValue({});
     renderAt("/teacher/workspace/classes/class-a", null);
     await screen.findByRole("heading", { name: "روخوانی" });
+    expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، 10:00 تا 11:00"))).toBeInTheDocument();
     expect(screen.getByText("آوا")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "افزودن جلسه" }));
     fireEvent.change(screen.getByLabelText("عنوان جلسه"), { target: { value: "جلسهٔ دوم" } });
@@ -58,6 +59,7 @@ describe("Learning Workspace screens", () => {
     renderAt("/student/classes/class-a", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
+    expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
   });
 
