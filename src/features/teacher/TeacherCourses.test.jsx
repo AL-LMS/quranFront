@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), logout: vi.fn(),
   teacherCourses: vi.fn(), teacherCourse: vi.fn(), teacherCreateCourse: vi.fn(), teacherUpdateCourse: vi.fn(),
   teacherWorkspace: vi.fn(),
+  teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -34,6 +35,8 @@ describe("approved teacher course workspace", () => {
     api.teacherCreateCourse.mockResolvedValue({ ...course, id: "created-course" });
     api.teacherUpdateCourse.mockResolvedValue({ ...course, title: "تفسیر تازه", revision: 2 });
     api.teacherWorkspace.mockResolvedValue({ items: [], class_count: 0, enrolled_count: 0 });
+    api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
+    api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");
   });
 
   it("keeps the purple teacher shell mounted with course navigation", async () => {
