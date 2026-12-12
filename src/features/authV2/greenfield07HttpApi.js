@@ -143,6 +143,41 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminInstitutionAttendanceSummary(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/attendance-summary`, { basePath: "/api/v2/admin" }); },
     async teacherAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/teacher" }); },
     async studentAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/student" }); },
+    async teacherQuestionBanks() { return request("/question-banks", { basePath: "/api/v2/teacher" }); },
+    async teacherExamSummary() { return request("/exams/summary", { basePath: "/api/v2/teacher" }); },
+    async studentExamSummary() { return request("/exams/summary", { basePath: "/api/v2/student" }); },
+    async teacherCreateQuestionBank(payload) { return request("/question-banks", { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherBankQuestions(bankId) { return request(`/question-banks/${encodeURIComponent(bankId)}/questions`, { basePath: "/api/v2/teacher" }); },
+    async teacherAddBankQuestion(bankId, payload) { return request(`/question-banks/${encodeURIComponent(bankId)}/questions`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherClassExams(classId) { return request(`/classes/${encodeURIComponent(classId)}/exams`, { basePath: "/api/v2/teacher" }); },
+    async teacherCreateExam(classId, payload) { return request(`/classes/${encodeURIComponent(classId)}/exams`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherPublishExam(classId, examId, expectedRevision = 1) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/publish`, { method: "POST", basePath: "/api/v2/teacher", body: { expected_revision: expectedRevision } }); },
+    async teacherExamAttempts(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempts`, { basePath: "/api/v2/teacher" }); },
+    async teacherExamAttempt(classId, examId, attemptId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempts/${encodeURIComponent(attemptId)}`, { basePath: "/api/v2/teacher" }); },
+    async teacherGradeExam(classId, examId, attemptId, scores) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempts/${encodeURIComponent(attemptId)}/grade`, { method: "POST", basePath: "/api/v2/teacher", body: { scores } }); },
+    async teacherPublishExamResults(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/publish-results`, { method: "POST", basePath: "/api/v2/teacher" }); },
+    async studentClassExams(classId) { return request(`/classes/${encodeURIComponent(classId)}/exams`, { basePath: "/api/v2/student" }); },
+    async studentStartExam(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/start`, { method: "POST", basePath: "/api/v2/student" }); },
+    async studentResumeExam(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempt`, { basePath: "/api/v2/student" }); },
+    async studentSaveExamAnswer(classId, examId, questionId, answer) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/answers/${encodeURIComponent(questionId)}`, { method: "PUT", basePath: "/api/v2/student", body: { answer } }); },
+    async studentUploadExamAudio(classId, examId, questionId, file) {
+      const csrf = await fetcher(`${PREFIX}/csrf`, { method: "GET", credentials: "include", cache: "no-store", headers: { Accept: "application/json" } });
+      if (!csrf.ok) throw new Greenfield07ApiError(csrf.status, "csrf_unavailable");
+      csrfToken = (await csrf.json())?.csrf_token || "";
+      if (!csrfToken) throw new Greenfield07ApiError(502, "csrf_unavailable");
+      const token = csrfToken;
+      return new Promise((resolve, reject) => {
+        const xhr = xhrFactory(); xhr.open("POST", `/api/v2/student/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/answers/${encodeURIComponent(questionId)}/audio`);
+        xhr.withCredentials = true; xhr.setRequestHeader("X-CSRF-Token", token); xhr.setRequestHeader("Accept", "application/json");
+        xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) { try { resolve(JSON.parse(xhr.responseText)); } catch { reject(new Greenfield07ApiError(502, "invalid_response")); } } else { let code = "request_failed"; try { code = JSON.parse(xhr.responseText)?.code || code; } catch {} reject(new Greenfield07ApiError(xhr.status, code)); } };
+        xhr.onerror = () => reject(new Greenfield07ApiError(0, "network_error"));
+        const data = new FormData(); data.append("file", file); xhr.send(data);
+      });
+    },
+    async studentSubmitExam(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/submit`, { method: "POST", basePath: "/api/v2/student" }); },
+    studentExamAudioUrl(examId, questionId) { return `/api/v2/student/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}/audio`; },
+    teacherExamAudioUrl(classId, examId, attemptId, questionId) { return `/api/v2/teacher/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempts/${encodeURIComponent(attemptId)}/questions/${encodeURIComponent(questionId)}/audio`; },
+    async studentExamResult(examId) { return request(`/exams/${encodeURIComponent(examId)}/result`, { basePath: "/api/v2/student" }); },
     async teacherAssignments(classId) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { basePath: "/api/v2/teacher" }); },
     async studentAssignments(classId) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { basePath: "/api/v2/student" }); },
     async teacherCreateAssignment(classId, payload) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },

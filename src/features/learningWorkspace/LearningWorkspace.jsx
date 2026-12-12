@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import ExamPanel from "./ExamPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import "./learningWorkspace.css";
 
@@ -45,11 +46,12 @@ function ClassCard({ row, audience }) {
 export function TeacherLearningDashboard() {
   const state = useResource(() => api.teacherWorkspace(), []);
   const assignments = useResource(() => api.teacherAssignmentSummary(), []);
+  const exams = useResource(() => api.teacherExamSummary(), []);
   return <section className="learning-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای یادگیری</span><h1>کلاس‌های من</h1>
     <p className="learning-intro">کلاس‌های مستقل و کلاس‌هایی که در مؤسسه به شما سپرده شده‌اند، در یک نما.</p>
     <StatePanel state={state} empty="هنوز کلاسی به شما اختصاص نیافته است." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس فعال</span></article><article><strong>{state.data.enrolled_count}</strong><span>قرآن‌آموز ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.published ?? "—"}</strong><span>تکلیف منتشرشده</span></article></div>
+    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس فعال</span></article><article><strong>{state.data.enrolled_count}</strong><span>قرآن‌آموز ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.published ?? "—"}</strong><span>تکلیف منتشرشده</span></article><article><strong>{exams.data?.attempts_pending_review ?? "—"}</strong><span>آزمون در انتظار تصحیح</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="teacher" />)}</div>
         : <div className="learning-panel">کلاسی با دسترسی آموزشی فعلی پیدا نشد.</div>}</>}
   </section>;
@@ -59,6 +61,7 @@ export function StudentLearningDashboard({ kind = "classes" }) {
   const state = useResource(() => api.studentWorkspace(), []);
   const attendance = useResource(() => api.studentAttendance(), []);
   const assignments = useResource(() => api.studentAssignmentSummary(), []);
+  const exams = useResource(() => api.studentExamSummary(), []);
   const [profile, setProfile] = useState("");
   const [profileState, setProfileState] = useState("idle");
   const [profileError, setProfileError] = useState("");
@@ -72,7 +75,7 @@ export function StudentLearningDashboard({ kind = "classes" }) {
     <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>{kind === "home" ? "فضای یادگیری من" : "کلاس‌های من"}</h1>
     {kind === "home" && <p className="learning-intro">کلاس‌های پذیرفته‌شده و برنامهٔ جلسات شما.</p>}
     <StatePanel state={state} empty="کلاسی برای نمایش وجود ندارد." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article></div>
+    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article><article><strong>{exams.data?.available ?? "—"}</strong><span>آزمون در دسترس</span></article><article><strong>{exams.data?.results ?? "—"}</strong><span>نتیجهٔ منتشرشده</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
     {kind === "home" && <StudentAttendancePanel state={attendance} />}
@@ -250,7 +253,7 @@ function MaterialPanel({ audience, classId, session }) {
 
 const ASSIGNMENT_STATUS = { draft: "پیش‌نویس", published: "منتشرشده", submitted: "ارسال‌شده", graded: "نمره‌گذاری‌شده", revision_requested: "نیازمند بازبینی" };
 
-function AudioRecorder({ onRecording }) {
+export function AudioRecorder({ onRecording }) {
   const [recorder, setRecorder] = useState(null);
   const [recordedUrl, setRecordedUrl] = useState("");
   const [recording, setRecording] = useState(false);
@@ -422,7 +425,7 @@ function ClassWorkspace({ audience }) {
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
             {isTeacher && <TeacherAttendancePanel classId={classId} session={session} />}{!isTeacher && workspace.detail.attendance?.items.filter((item) => item.session_id === session.session_id).map((item) => <p key={item.session_id} className={`attendance-badge attendance-${item.attendance_status}`}>حضور شما: {STATUS_LABELS[item.attendance_status]}</p>)}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
-      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /> </>}
+      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /><ExamPanel audience={audience} classId={classId} /> </>}
   </section>;
 }
 

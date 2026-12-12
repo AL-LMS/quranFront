@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   teacherPublishAssignment: vi.fn(), teacherCreateAssignment: vi.fn(), teacherUpdateAssignment: vi.fn(),
   studentAssignmentSubmission: vi.fn(), studentSubmitAssignmentText: vi.fn(), studentUploadAssignment: vi.fn(),
   teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
+  teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), studentClassExams: vi.fn(),
+  teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -44,6 +46,11 @@ describe("Learning Workspace screens", () => {
     api.studentAssignments.mockResolvedValue({ items: [] });
     api.teacherAssignmentSubmissions.mockResolvedValue({ items: [] });
     api.studentAssignmentSubmission.mockResolvedValue({ attempts: [] });
+    api.teacherQuestionBanks.mockResolvedValue({ items: [] });
+    api.teacherClassExams.mockResolvedValue({ items: [] });
+    api.studentClassExams.mockResolvedValue({ items: [] });
+    api.teacherExamSummary.mockResolvedValue({ draft: 0, published: 0, attempts_pending_review: 0 });
+    api.studentExamSummary.mockResolvedValue({ available: 0, results: 0 });
     api.teacherAssignmentFileUrl.mockImplementation((a, s, n) => `/teacher/${a}/${s}/${n}`);
     api.studentAssignmentFileUrl.mockImplementation((a, s, n) => `/student/${a}/${s}/${n}`);
     api.studentAttendance.mockResolvedValue({ items: [], summary: { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 } });
@@ -86,9 +93,12 @@ describe("Learning Workspace screens", () => {
   it("shows an enrolled student's schedule without exposing the class roster", async () => {
     renderAt("/student/classes/class-a", null);
     await screen.findByRole("heading", { name: "روخوانی" });
+    await screen.findByRole("heading", { name: "آزمون‌ها" });
     expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
+    expect(api.teacherQuestionBanks).not.toHaveBeenCalled();
+    expect(api.studentClassExams).toHaveBeenCalledWith("class-a");
   });
 
   it("keeps unrecorded attendance distinct and saves a correction through the bulk API", async () => {
