@@ -45,6 +45,7 @@ describe("role-scoped analytics dashboards", () => {
   it("keeps missing student grades distinct from zero and omits management CSV", async () => {
     render(<AnalyticsPanel role="student" />);
     await screen.findByText("هنوز نمره‌ای منتشر نشده است.");
+    expect(screen.getByRole("region", { name: "روند نمره‌های منتشرشده به تفکیک کلاس" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "دریافت CSV" })).toBeNull();
     expect(screen.getByText("بدون نتیجهٔ منتشرشده")).toBeTruthy();
   });
