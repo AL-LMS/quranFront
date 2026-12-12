@@ -23,7 +23,11 @@ export default function ClassMessagingPanel({ classId, audience, roster = [] }) 
     if (!older) setLoading(true);
     setError("");
     try {
-      const result = await api.classMessages(classId, teacher ? peerId : null, { page: targetPage, pageSize: 30 });
+      let result = await api.classMessages(classId, teacher ? peerId : null, { page: targetPage, pageSize: 30 });
+      if (!older && result.unread_count > 0) {
+        await api.markClassMessagesRead(classId, teacher ? peerId : null);
+        result = await api.classMessages(classId, teacher ? peerId : null, { page: targetPage, pageSize: 30 });
+      }
       setItems((current) => older ? [...result.items, ...current] : result.items);
       pageRef.current = result.page; setHasMore(result.has_more);
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }

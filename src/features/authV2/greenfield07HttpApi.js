@@ -338,6 +338,10 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       if (peerId) query.set("peer_id", peerId);
       return request(`/classes/${encodeURIComponent(classId)}/messages?${query}`, { basePath: "/api/v2" });
     },
+    async markClassMessagesRead(classId, peerId) {
+      const query = peerId ? `?peer_id=${encodeURIComponent(peerId)}` : "";
+      return request(`/classes/${encodeURIComponent(classId)}/messages/read${query}`, { method: "POST", basePath: "/api/v2", body: {} });
+    },
     async sendClassMessage(classId, peerId, body) {
       const query = peerId ? `?peer_id=${encodeURIComponent(peerId)}` : "";
       return request(`/classes/${encodeURIComponent(classId)}/messages${query}`, { method: "POST", basePath: "/api/v2", body: { body } });

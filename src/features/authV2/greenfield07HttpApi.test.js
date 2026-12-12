@@ -23,6 +23,22 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include")).toBe(true);
     expect(fetcher.mock.calls.some(([path]) => path === "/api/v2/student/classes")).toBe(true);
   });
+
+  it("marks class messages read with a CSRF-protected POST rather than changing conversation GET semantics", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf")
+      ? json({ csrf_token: "message-read-csrf" })
+      : json({ marked_read: 2 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    expect(await api.markClassMessagesRead("class / one", "student?two")).toEqual({ marked_read: 2 });
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/auth/csrf",
+      "/api/v2/classes/class%20%2F%20one/messages/read?peer_id=student%3Ftwo",
+    ]);
+    const [, options] = fetcher.mock.calls[1];
+    expect(options).toMatchObject({ method: "POST", credentials: "include" });
+    expect(options.headers["X-CSRF-Token"]).toBe("message-read-csrf");
+    expect(JSON.parse(options.body)).toEqual({});
+  });
   it("uses cookie credentials, obtains CSRF, never sends role or account identity, and accepts only no-bearer session responses", async () => {
     const fetcher = vi.fn(async (path) => {
       if (path.endsWith("/csrf")) return json({ csrf_token: "csrf-memory" });

@@ -7,7 +7,7 @@ import ClassMessagingPanel from "./ClassMessagingPanel";
 const api = vi.hoisted(() => ({
   notifications: vi.fn(), notificationUnreadCount: vi.fn(), markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(), teacherWorkspace: vi.fn(),
-  classMessages: vi.fn(), sendClassMessage: vi.fn(),
+  classMessages: vi.fn(), markClassMessagesRead: vi.fn(), sendClassMessage: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -24,6 +24,7 @@ describe("class communication and notification center", () => {
     api.createAnnouncement.mockResolvedValue({ id: "notice" });
     api.teacherWorkspace.mockResolvedValue({ items: [{ class_id: "class-a", class_title: "روخوانی" }] });
     api.classMessages.mockResolvedValue({ items: [], page: 1, has_more: false, unread_count: 0 });
+    api.markClassMessagesRead.mockResolvedValue({ marked_read: 1 });
     api.sendClassMessage.mockResolvedValue({ id: "message-a" });
   });
 
@@ -54,5 +55,14 @@ describe("class communication and notification center", () => {
     fireEvent.change(await screen.findByLabelText("متن پیام"), { target: { value: "سلام مربی" } });
     fireEvent.click(screen.getByRole("button", { name: /ارسال/ }));
     await waitFor(() => expect(api.sendClassMessage).toHaveBeenCalledWith("class-a", null, "سلام مربی"));
+  });
+
+  it("uses a separate CSRF-protected read action after a read-only history request reports unread messages", async () => {
+    api.classMessages
+      .mockResolvedValueOnce({ items: [], page: 1, has_more: false, unread_count: 2 })
+      .mockResolvedValueOnce({ items: [], page: 1, has_more: false, unread_count: 0 });
+    render(<MemoryRouter><ClassMessagingPanel classId="class-a" audience="student" /></MemoryRouter>);
+    await waitFor(() => expect(api.markClassMessagesRead).toHaveBeenCalledWith("class-a", null));
+    expect(api.classMessages).toHaveBeenCalledTimes(2);
   });
 });
