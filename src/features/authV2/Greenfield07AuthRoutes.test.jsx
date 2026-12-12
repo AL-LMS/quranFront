@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
   adminInstitutionAttendanceSummary: vi.fn(),
+  adminInstitutionGradebookSummary: vi.fn(),
   myApplication: vi.fn(), updateMyApplication: vi.fn(), platformApplications: vi.fn(),
   platformApplication: vi.fn(), approvePlatformApplication: vi.fn(), rejectPlatformApplication: vi.fn(),
 }));
@@ -47,6 +48,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.adminInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminInstitutionAttendanceSummary.mockResolvedValue({ sessions: [] });
+    api.adminInstitutionGradebookSummary.mockResolvedValue({ classes: [] });
     api.adminMembers.mockResolvedValue({ items: [], page: 1, page_size: 25, total: 0 });
     api.myApplication.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", display_name: "مربی آزمایشی", summary: "معرفی کوتاه آزمایشی", review_reason: null });
     api.updateMyApplication.mockImplementation(async (fields) => ({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", ...fields }));
