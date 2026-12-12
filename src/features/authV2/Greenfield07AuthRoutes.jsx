@@ -268,11 +268,19 @@ function Dashboard() {
   const state = useInstitutionAdminContext();
   const { authority, summary, query = "" } = state;
   const [attendanceSummary, setAttendanceSummary] = useState({ loading: true, error: "", data: null });
+  const [gradeSummary, setGradeSummary] = useState({ loading: true, error: "", data: null });
   useEffect(() => {
     let active = true;
     API.adminInstitutionAttendanceSummary(authority.institution_id)
       .then((data) => { if (active) setAttendanceSummary({ loading: false, error: "", data }); })
       .catch(() => { if (active) setAttendanceSummary({ loading: false, error: "گزارش حضور اکنون در دسترس نیست.", data: null }); });
+    return () => { active = false; };
+  }, [authority.institution_id]);
+  useEffect(() => {
+    let active = true;
+    API.adminInstitutionGradebookSummary(authority.institution_id)
+      .then((data) => { if (active) setGradeSummary({ loading: false, error: "", data }); })
+      .catch(() => { if (active) setGradeSummary({ loading: false, error: "خلاصهٔ پیشرفت اکنون در دسترس نیست.", data: null }); });
     return () => { active = false; };
   }, [authority.institution_id]);
   return <main className="m3-dashboard-body g08-dashboard-content" lang="fa" dir="rtl">
@@ -305,6 +313,13 @@ function Dashboard() {
       {attendanceSummary.loading && <p role="status">در حال دریافت آمار حضور…</p>}
       {attendanceSummary.error && <p role="alert" className="g08-admin-alert">{attendanceSummary.error}</p>}
       {attendanceSummary.data && (attendanceSummary.data.sessions.length ? <div className="g08-institution-attendance-list">{attendanceSummary.data.sessions.slice(0, 8).map((item) => <article key={item.session_id}><div><strong>{item.class_title}</strong><span>{item.title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</span></div><span>حاضر {item.present} · غایب {item.absent} · با تأخیر {item.late} · موجه {item.excused} · ثبت‌نشده {item.enrolled - item.recorded}</span></article>)}</div> : <p>هنوز برای جلسه‌های مؤسسه گزارشی ثبت نشده است.</p>)}
+    </section>
+    <section className="m3-content-card g08-institution-attendance" aria-labelledby="institution-gradebook-heading">
+      <div className="m3-card-heading"><div><span className="m3-card-kicker">پیشرفت آموزشی</span><h2 id="institution-gradebook-heading">خلاصهٔ نمرهٔ کلاس‌ها</h2></div><GroupsOutlined /></div>
+      {gradeSummary.loading && <p role="status">در حال دریافت خلاصهٔ پیشرفت…</p>}
+      {gradeSummary.error && <p role="alert" className="g08-admin-alert">{gradeSummary.error}</p>}
+      {gradeSummary.data && (gradeSummary.data.classes.length ? <div className="g08-institution-attendance-list">{gradeSummary.data.classes.map((item)=><article key={item.class_id}><div><strong>{item.class_title}</strong><span>{item.graded_count} قرآن‌آموز دارای نمره از {item.student_count}</span></div><span>{item.mean_score_20 == null ? "نمرهٔ کامل در دسترس نیست" : `میانگین ${Number(item.mean_score_20).toLocaleString("fa-IR",{maximumFractionDigits:2})} از ۲۰`}</span></article>)}</div> : <p>هنوز کلاسی برای گزارش پیشرفت وجود ندارد.</p>)}
+      <small>آمار حضور و غیاب در بخش جداگانه نمایش داده می‌شود.</small>
     </section>
     <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
   </main>;

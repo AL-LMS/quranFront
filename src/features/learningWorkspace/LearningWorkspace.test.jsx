@@ -12,6 +12,10 @@ const api = vi.hoisted(() => ({
   teacherSessionAttendance: vi.fn(), teacherRecordAttendanceBulk: vi.fn(), teacherClassAttendanceSummary: vi.fn(),
   teacherRecordAttendance: vi.fn(),
   studentAttendance: vi.fn(), studentClassAttendance: vi.fn(),
+  teacherClassGradebook: vi.fn(), studentClassGradebook: vi.fn(), studentReportCards: vi.fn(),
+  teacherSetGradeWeights: vi.fn(), teacherStudentSkills: vi.fn(), teacherAddSkillAssessment: vi.fn(),
+  teacherGenerateReportCard: vi.fn(), teacherPublishReportCard: vi.fn(),
+  teacherStudentReportCards: vi.fn(),
   teacherAssignmentSummary: vi.fn(), studentAssignmentSummary: vi.fn(),
   teacherAssignments: vi.fn(), studentAssignments: vi.fn(), teacherAssignmentSubmissions: vi.fn(),
   teacherPublishAssignment: vi.fn(), teacherCreateAssignment: vi.fn(), teacherUpdateAssignment: vi.fn(),
@@ -56,6 +60,11 @@ describe("Learning Workspace screens", () => {
     api.studentAttendance.mockResolvedValue({ items: [], summary: { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 } });
     api.studentClassAttendance.mockResolvedValue({ items: [], summary: {} });
     api.teacherClassAttendanceSummary.mockResolvedValue({ sessions: [] });
+    api.teacherClassGradebook.mockResolvedValue({ weights:{assignment:"70",exam:"30"}, students:[] });
+    api.studentClassGradebook.mockResolvedValue({ weights:{assignment:"70",exam:"30"}, students:[] });
+    api.studentReportCards.mockResolvedValue({ items:[] });
+    api.teacherStudentSkills.mockResolvedValue({ items:[] });
+    api.teacherStudentReportCards.mockResolvedValue({ items:[] });
     api.teacherSessionAttendance.mockResolvedValue({
       session: { status: "scheduled" }, can_record: true,
       summary: { enrolled: 1, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 1 },

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import ExamPanel from "./ExamPanel";
+import GradebookPanel, { StudentReportCards } from "./GradebookPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import "./learningWorkspace.css";
 
@@ -78,7 +79,7 @@ export function StudentLearningDashboard({ kind = "classes" }) {
     {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article><article><strong>{exams.data?.available ?? "—"}</strong><span>آزمون در دسترس</span></article><article><strong>{exams.data?.results ?? "—"}</strong><span>نتیجهٔ منتشرشده</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
-    {kind === "home" && <StudentAttendancePanel state={attendance} />}
+    {kind === "home" && <><StudentAttendancePanel state={attendance} /><StudentReportCards /></>}
     {kind === "home" && <form className="learning-profile" onSubmit={saveProfile}><label htmlFor="student-display-name">نام نمایشی شما</label>{profileError && <p role="alert">{profileError}</p>}<div><input id="student-display-name" maxLength={80} value={profile} onChange={(event) => { setProfile(event.target.value); setProfileState("idle"); }} placeholder="نامی که مربی در فهرست کلاس می‌بیند" /><button className="g08-course-submit" disabled={profileState === "saving" || !profile.trim()}>ذخیره</button></div>
       {profileState === "saved" && <small role="status">نام نمایشی ذخیره شد.</small>}{profileState !== "idle" && profileState !== "saved" && profileState !== "saving" && <small role="alert">{profileState}</small>}</form>}
   </section>;
@@ -425,7 +426,7 @@ function ClassWorkspace({ audience }) {
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
             {isTeacher && <TeacherAttendancePanel classId={classId} session={session} />}{!isTeacher && workspace.detail.attendance?.items.filter((item) => item.session_id === session.session_id).map((item) => <p key={item.session_id} className={`attendance-badge attendance-${item.attendance_status}`}>حضور شما: {STATUS_LABELS[item.attendance_status]}</p>)}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
-      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /><ExamPanel audience={audience} classId={classId} /> </>}
+      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /><ExamPanel audience={audience} classId={classId} /><GradebookPanel audience={audience} classId={classId} /> </>}
   </section>;
 }
 
