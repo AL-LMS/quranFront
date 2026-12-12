@@ -334,4 +334,23 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "assignment-csrf")).toBe(true);
     expect(JSON.parse(mutations.at(-1)[1].body)).toEqual({ text_response: "پاسخ" });
   });
+
+  it("maps exams, attempts, autosaved answers and private audio through the cookie API", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "exam-csrf" }) : json({ ok: true }));
+    const xhr = { open: vi.fn(), setRequestHeader: vi.fn(), send: vi.fn(function send() { this.status = 201; this.responseText = '{"saved":true}'; this.onload(); }) };
+    const api = createGreenfield07HttpApi({ fetcher, xhrFactory: () => xhr });
+    await api.teacherCreateQuestionBank({ title: "تجوید", category: "قرائت" });
+    await api.teacherAddBankQuestion("bank-a", { kind: "true_false", prompt: "درست؟", answer_key: true });
+    await api.teacherCreateExam("class-a", { title: "آزمون", question_ids: ["q-a"], points: [2] });
+    await api.teacherPublishExam("class-a", "exam-a", 1);
+    await api.studentStartExam("class-a", "exam-a");
+    await api.studentSaveExamAnswer("class-a", "exam-a", "q-a", true);
+    await api.studentUploadExamAudio("class-a", "exam-a", "q-a", new File(["audio"], "response.webm"));
+    await api.studentSubmitExam("class-a", "exam-a");
+    expect(api.studentExamAudioUrl("exam-a", "q-a")).toBe("/api/v2/student/exams/exam-a/questions/q-a/audio");
+    expect(xhr.open).toHaveBeenCalledWith("POST", "/api/v2/student/classes/class-a/exams/exam-a/answers/q-a/audio");
+    expect(xhr.withCredentials).toBe(true);
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith("X-CSRF-Token", "exam-csrf");
+    expect(fetcher.mock.calls.filter(([path]) => path.includes("/exams/") || path.includes("question-banks")).every(([path]) => path.startsWith("/api/v2/"))).toBe(true);
+  });
 });
