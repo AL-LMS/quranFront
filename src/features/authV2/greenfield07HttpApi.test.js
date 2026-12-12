@@ -56,6 +56,26 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include")).toBe(true);
   });
 
+  it("uses role-scoped analytics paths and same-origin CSV links with bounded filters", async () => {
+    const fetcher = vi.fn(async () => json({ scope: "teacher", classes: [], metrics: {} }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    const filters = { dateFrom: "2026-12-01", dateTo: "2026-12-12", courseId: "course-a", classId: "class-a" };
+    await api.platformAnalytics(filters);
+    await api.adminInstitutionAnalytics("institution-a", filters);
+    await api.teacherAnalytics(filters);
+    await api.studentAnalytics(filters);
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/platform/analytics?date_from=2026-12-01&date_to=2026-12-12&course_id=course-a&class_id=class-a",
+      "/api/v2/admin/institutions/institution-a/analytics?date_from=2026-12-01&date_to=2026-12-12&course_id=course-a&class_id=class-a",
+      "/api/v2/teacher/analytics?date_from=2026-12-01&date_to=2026-12-12&course_id=course-a&class_id=class-a",
+      "/api/v2/student/analytics?date_from=2026-12-01&date_to=2026-12-12&course_id=course-a&class_id=class-a",
+    ]);
+    expect(api.adminInstitutionAnalyticsCsvUrl("institution-a", filters)).toBe(
+      "/api/v2/admin/institutions/institution-a/analytics/export.csv?date_from=2026-12-01&date_to=2026-12-12&course_id=course-a&class_id=class-a",
+    );
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include" && options.method === "GET")).toBe(true);
+  });
+
   it("maps registration and OTP wire fields and accepts no browser continuity proof", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" }) :
       path.endsWith("/signup") ? json({ challenge_id: "c1", expires_in: 300 }, 202) :

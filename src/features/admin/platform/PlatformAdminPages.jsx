@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./platformAdminPages.css";
+import AnalyticsPanel from "../../analytics/AnalyticsPanel";
 
 const api = createGreenfield07HttpApi();
 const roleNames = { teacher: "مربی", institution: "مؤسسه" };
@@ -53,6 +54,7 @@ export default function PlatformAdminPages() {
   }
   const eligibility = applicationApprovalEligibility(selected);
   return <main className="platform-admin-page" dir="rtl" lang="fa">
+    <AnalyticsPanel role="platform_admin" />
     <header className="platform-admin-heading"><div><span className="m3-card-kicker">درخواست‌های ثبت‌نام</span><h1>مدیریت متقاضیان</h1><p>تأیید آموزشی فقط از سوی مدیر سامانه انجام می‌شود.</p></div>
       <label>وضعیت <select aria-label="وضعیت درخواست" value={state} onChange={(event) => setState(event.target.value)}><option value="pending">در انتظار بررسی</option><option value="rejected">ردشده</option><option value="approved">تأییدشده</option><option value="all">همه</option></select></label>
     </header>
