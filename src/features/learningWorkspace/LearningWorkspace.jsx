@@ -44,11 +44,12 @@ function ClassCard({ row, audience }) {
 
 export function TeacherLearningDashboard() {
   const state = useResource(() => api.teacherWorkspace(), []);
+  const assignments = useResource(() => api.teacherAssignmentSummary(), []);
   return <section className="learning-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای یادگیری</span><h1>کلاس‌های من</h1>
     <p className="learning-intro">کلاس‌های مستقل و کلاس‌هایی که در مؤسسه به شما سپرده شده‌اند، در یک نما.</p>
     <StatePanel state={state} empty="هنوز کلاسی به شما اختصاص نیافته است." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس فعال</span></article><article><strong>{state.data.enrolled_count}</strong><span>قرآن‌آموز ثبت‌نام‌شده</span></article></div>
+    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس فعال</span></article><article><strong>{state.data.enrolled_count}</strong><span>قرآن‌آموز ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.published ?? "—"}</strong><span>تکلیف منتشرشده</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="teacher" />)}</div>
         : <div className="learning-panel">کلاسی با دسترسی آموزشی فعلی پیدا نشد.</div>}</>}
   </section>;
@@ -57,6 +58,7 @@ export function TeacherLearningDashboard() {
 export function StudentLearningDashboard({ kind = "classes" }) {
   const state = useResource(() => api.studentWorkspace(), []);
   const attendance = useResource(() => api.studentAttendance(), []);
+  const assignments = useResource(() => api.studentAssignmentSummary(), []);
   const [profile, setProfile] = useState("");
   const [profileState, setProfileState] = useState("idle");
   const [profileError, setProfileError] = useState("");
@@ -70,7 +72,7 @@ export function StudentLearningDashboard({ kind = "classes" }) {
     <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>{kind === "home" ? "فضای یادگیری من" : "کلاس‌های من"}</h1>
     {kind === "home" && <p className="learning-intro">کلاس‌های پذیرفته‌شده و برنامهٔ جلسات شما.</p>}
     <StatePanel state={state} empty="کلاسی برای نمایش وجود ندارد." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article></div>
+    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
     {kind === "home" && <StudentAttendancePanel state={attendance} />}
@@ -246,6 +248,144 @@ function MaterialPanel({ audience, classId, session }) {
   </section>;
 }
 
+const ASSIGNMENT_STATUS = { draft: "پیش‌نویس", published: "منتشرشده", submitted: "ارسال‌شده", graded: "نمره‌گذاری‌شده", revision_requested: "نیازمند بازبینی" };
+
+function AudioRecorder({ onRecording }) {
+  const [recorder, setRecorder] = useState(null);
+  const [recordedUrl, setRecordedUrl] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (recordedUrl) URL.revokeObjectURL(recordedUrl); }, [recordedUrl]);
+  async function start() {
+    setError("");
+    onRecording(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("ضبط صوت در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را بارگذاری کنید."); return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const supported = MediaRecorder.isTypeSupported?.("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : undefined;
+      const active = new MediaRecorder(stream, supported ? { mimeType: supported } : undefined);
+      const chunks = [];
+      active.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      active.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const type = active.mimeType || "audio/webm";
+        const blob = new Blob(chunks, { type });
+        const extension = type.includes("ogg") ? "ogg" : "webm";
+        const next = new File([blob], `assignment-recording.${extension}`, { type });
+        const url = URL.createObjectURL(blob);
+        setRecordedUrl((old) => { if (old) URL.revokeObjectURL(old); return url; });
+        onRecording(next); setRecording(false); setRecorder(null);
+      };
+      active.start(); setRecorder(active); setRecording(true);
+    } catch (cause) {
+      stream?.getTracks().forEach((track) => track.stop());
+      setError(cause?.name === "NotAllowedError" ? "دسترسی میکروفون داده نشد؛ فایل صوتی را بارگذاری کنید." : "ضبط صوت در دسترس نیست؛ فایل صوتی را بارگذاری کنید.");
+    }
+  }
+  function stop() { if (recorder?.state === "recording") recorder.stop(); }
+  function retake() { if (recordedUrl) URL.revokeObjectURL(recordedUrl); setRecordedUrl(""); onRecording(null); }
+  return <div className="assignment-recorder">
+    <div className="learning-actions"><button type="button" className={recording ? "learning-danger" : "learning-secondary"} onClick={recording ? stop : start}>{recording ? "پایان ضبط" : recordedUrl ? "ضبط دوباره" : "ضبط پاسخ صوتی"}</button>{recordedUrl && <button type="button" className="learning-secondary" onClick={retake}>حذف ضبط</button>}</div>
+    {recordedUrl && <audio controls src={recordedUrl} aria-label="پیش‌نمایش پاسخ صوتی" />}
+    {error && <p className="learning-error-text" role="alert">{error}</p>}
+  </div>;
+}
+
+function AssignmentPanel({ audience, classId, sessions = [] }) {
+  const teacher = audience === "teacher";
+  const state = useResource(() => teacher ? api.teacherAssignments(classId) : api.studentAssignments(classId), [teacher, classId]);
+  const [editing, setEditing] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [submission, setSubmission] = useState(null);
+  const [submissionText, setSubmissionText] = useState("");
+  const [submissionKind, setSubmissionKind] = useState("text");
+  const [submissionFile, setSubmissionFile] = useState(null);
+  const [progress, setProgress] = useState(0);
+  const [reviews, setReviews] = useState({});
+  const [submissionsVersion, setSubmissionsVersion] = useState(0);
+  async function publish(item) {
+    setBusy(true); setError("");
+    try { await api.teacherPublishAssignment(classId, item.assignment_id, item.revision); await state.refresh(); }
+    catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  async function saveAssignment(event) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const payload = { title: editing.title, instructions: editing.instructions, deadline: new Date(editing.deadline).toISOString(), max_score: Number(editing.max_score), session_id: editing.session_id || null };
+      if (editing.assignment_id) await api.teacherUpdateAssignment(classId, editing.assignment_id, { ...payload, expected_revision: editing.revision });
+      else await api.teacherCreateAssignment(classId, payload);
+      setEditing(null); await state.refresh();
+    } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  async function openSubmission(item) {
+    setError("");
+    try { setSubmission({ assignment: item, data: await api.studentAssignmentSubmission(classId, item.assignment_id) }); }
+    catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+  }
+  async function submitAnswer(event) {
+    event.preventDefault(); if (!submission || busy) return;
+    setBusy(true); setError(""); setProgress(0);
+    try {
+      if (submissionKind === "text") await api.studentSubmitAssignmentText(classId, submission.assignment.assignment_id, submissionText);
+      else {
+        if (!submissionFile) throw new Error("فایل پاسخ را انتخاب کنید.");
+        await api.studentUploadAssignment(classId, submission.assignment.assignment_id, { kind: submissionKind, file: submissionFile, onProgress: setProgress });
+      }
+      setSubmissionText(""); setSubmissionFile(null); setSubmissionKind("text"); setSubmission({ assignment: submission.assignment, data: await api.studentAssignmentSubmission(classId, submission.assignment.assignment_id) }); await state.refresh();
+    } catch (failure) { setError(failure instanceof Error && failure.message.startsWith("فایل") ? failure.message : greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  async function review(item, attempt, decision) {
+    const form = reviews[`${item.submission_id}:${attempt.attempt_number}`] || {};
+    setBusy(true); setError("");
+    try {
+      await api.teacherReviewAssignment(classId, item.assignment_id, item.submission_id, {
+        attempt_number: attempt.attempt_number, decision,
+        score: decision === "graded" ? Number(form.score) : null, feedback: form.feedback || null,
+      }); await state.refresh(); setSubmissionsVersion((version) => version + 1);
+    } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  function updateReview(item, attempt, field, value) { const key = `${item.submission_id}:${attempt.attempt_number}`; setReviews((old) => ({ ...old, [key]: { ...old[key], [field]: value } })); }
+  return <section className="assignment-panel" aria-label="تکلیف‌های کلاس">
+    <header><div><span className="g08-kicker">تمرین و بازخورد</span><h2>تکلیف‌ها</h2></div>{teacher && <button className="g08-course-submit" type="button" onClick={() => setEditing({ title: "", instructions: "", deadline: "", max_score: 20, session_id: "" })}>افزودن تکلیف</button>}</header>
+    {state.loading && <p role="status">در حال دریافت تکلیف‌ها…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{error && <p role="alert" className="learning-error-text">{error}</p>}
+    {!state.loading && !state.error && !state.data?.items?.length && <p className="learning-material-empty">تکلیفی برای نمایش وجود ندارد.</p>}
+    {editing && <form className="learning-panel assignment-form" onSubmit={saveAssignment}>
+      <label>عنوان<input required maxLength={180} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
+      <label>راهنمای تکلیف<textarea required maxLength={20000} rows={4} value={editing.instructions} onChange={(e) => setEditing({ ...editing, instructions: e.target.value })} /></label>
+      <div className="learning-form-row"><label>مهلت ارسال<input required type="datetime-local" value={toLocal(editing.deadline)} onChange={(e) => setEditing({ ...editing, deadline: e.target.value })} /></label><label>حداکثر نمره<input required type="number" min="1" max="100000" step="0.25" value={editing.max_score} onChange={(e) => setEditing({ ...editing, max_score: e.target.value })} /></label></div>
+      <label>جلسهٔ مرتبط<select value={editing.session_id || ""} onChange={(e) => setEditing({ ...editing, session_id: e.target.value })}><option value="">بدون پیوند به جلسه</option>{sessions.map((session) => <option key={session.session_id} value={session.session_id}>{session.title}</option>)}</select></label>
+      <div className="learning-actions"><button className="g08-course-submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}</button><button type="button" className="learning-secondary" onClick={() => setEditing(null)}>انصراف</button></div>
+    </form>}
+    <div className="assignment-list">{(state.data?.items || []).map((item) => <article className="learning-panel assignment-card" key={item.assignment_id}>
+      <header><div><span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{ASSIGNMENT_STATUS[item.status] || item.status}</span><h3>{item.title}</h3></div><span>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.deadline))}</span></header>
+      <p className="assignment-instructions">{item.instructions}</p><p className="assignment-meta">حداکثر نمره: {item.max_score}{teacher && ` · ${item.submission_count || 0} پاسخ`}{!teacher && item.score && ` · نمره: ${item.score}`}</p>
+      {teacher && <div className="learning-actions"><button type="button" className="learning-secondary" disabled={busy || item.status === "published"} onClick={() => setEditing({ ...item, deadline: toLocal(item.deadline) })}>ویرایش</button>{item.status === "draft" && <button type="button" className="g08-course-submit" disabled={busy} onClick={() => publish(item)}>انتشار</button>}</div>}
+      {!teacher && item.status === "published" && <div className="learning-actions"><button type="button" className="g08-course-submit" onClick={() => openSubmission(item)}>پاسخ و تاریخچه</button>{item.submission_status && <span className="learning-status">{ASSIGNMENT_STATUS[item.submission_status] || item.submission_status}</span>}</div>}
+      {teacher && <TeacherAssignmentSubmissions api={api} classId={classId} item={item} version={submissionsVersion} reviews={reviews} busy={busy} updateReview={updateReview} review={review} />}
+    </article>)}</div>
+    {submission && <div className="assignment-dialog-backdrop"><section className="learning-panel assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="assignment-dialog-title"><header><h2 id="assignment-dialog-title">{submission.assignment.title}</h2><button className="learning-secondary" onClick={() => setSubmission(null)}>بستن</button></header>
+      <p>{submission.assignment.instructions}</p><ol className="assignment-attempts">{submission.data.attempts.map((attempt) => <li key={attempt.attempt_number}><div><strong>تلاش {attempt.attempt_number}</strong><span className="learning-status">{ASSIGNMENT_STATUS[attempt.status]}</span>{attempt.score != null && <span> · {attempt.score} نمره</span>}</div>{attempt.text_response && <p>{attempt.text_response}</p>}{attempt.kind === "audio" && <audio controls preload="none" src={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} />}{["image", "pdf"].includes(attempt.kind) && <a href={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} target="_blank" rel="noreferrer">مشاهدهٔ فایل پاسخ</a>}{attempt.feedback && <p className="assignment-feedback">بازخورد مربی: {attempt.feedback}</p>}</li>)}</ol>
+      {(!submission.data.attempts.length || submission.data.attempts.at(-1)?.status === "revision_requested") && new Date(submission.assignment.deadline) >= new Date() && <form className="assignment-form" onSubmit={submitAnswer}><label>نوع پاسخ<select value={submissionKind} onChange={(e) => { setSubmissionKind(e.target.value); setSubmissionFile(null); }}><option value="text">متنی</option><option value="audio">صوتی</option><option value="image">تصویر</option><option value="pdf">PDF</option></select></label>{submissionKind === "text" ? <label>پاسخ<textarea required maxLength={50000} rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /></label> : <>{submissionKind === "audio" && <AudioRecorder onRecording={setSubmissionFile} />}<label>بارگذاری فایل پاسخ<input required={!submissionFile} type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a,.webm", image: ".png,.jpg,.jpeg,.webp", pdf: ".pdf" }[submissionKind]} onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label></>}{busy && submissionKind !== "text" && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری پاسخ" />}<button className="g08-course-submit" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button></form>}
+      {error && <p role="alert" className="learning-error-text">{error}</p>}
+    </section></div>}
+  </section>;
+}
+
+function TeacherAssignmentSubmissions({ api: assignmentApi, classId, item, version, reviews, busy, updateReview, review }) {
+  const state = useResource(() => assignmentApi.teacherAssignmentSubmissions(classId, item.assignment_id), [classId, item.assignment_id, version]);
+  if (state.loading) return <p role="status">در حال دریافت پاسخ‌ها…</p>;
+  if (state.error) return <p role="alert" className="learning-error-text">{state.error}</p>;
+  return <div className="assignment-submissions"><h4>پاسخ‌های قرآن‌آموزان</h4>{!state.data?.items?.length && <p>هنوز پاسخی ارسال نشده است.</p>}{state.data?.items?.map((row) => <article key={row.submission_id}><header><strong>{row.student_name}</strong><span>تلاش {row.attempt_count} · {ASSIGNMENT_STATUS[row.status]}</span></header>{row.attempts.map((attempt) => <div className="assignment-attempt" key={attempt.attempt_number}><div><strong>تلاش {attempt.attempt_number}</strong><span className="learning-status">{ASSIGNMENT_STATUS[attempt.status]}</span>{attempt.text_response && <p>{attempt.text_response}</p>}{attempt.kind === "audio" && <audio controls preload="none" src={assignmentApi.teacherAssignmentFileUrl(item.assignment_id, row.submission_id, attempt.attempt_number)} />}{["image", "pdf"].includes(attempt.kind) && <a href={assignmentApi.teacherAssignmentFileUrl(item.assignment_id, row.submission_id, attempt.attempt_number)} target="_blank" rel="noreferrer">مشاهدهٔ فایل پاسخ</a>}</div>{attempt.status === "submitted" && <div className="assignment-review"><label>نمره<input type="number" min="0" max={item.max_score} step="0.25" value={reviews[`${row.submission_id}:${attempt.attempt_number}`]?.score ?? ""} onChange={(e) => updateReview(row, attempt, "score", e.target.value)} /></label><label>بازخورد<textarea maxLength={20000} value={reviews[`${row.submission_id}:${attempt.attempt_number}`]?.feedback || ""} onChange={(e) => updateReview(row, attempt, "feedback", e.target.value)} /></label><div className="learning-actions"><button type="button" className="g08-course-submit" disabled={busy} onClick={() => review(row, attempt, "graded")}>ثبت نمره</button><button type="button" className="learning-secondary" disabled={busy} onClick={() => review(row, attempt, "revision_requested")}>درخواست اصلاح</button></div></div>}</div>)}</article>)}</div>;
+}
+
 function ClassWorkspace({ audience }) {
   const { classId } = useParams();
   const state = useResource(() => audience === "teacher"
@@ -282,7 +422,7 @@ function ClassWorkspace({ audience }) {
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
             {isTeacher && <TeacherAttendancePanel classId={classId} session={session} />}{!isTeacher && workspace.detail.attendance?.items.filter((item) => item.session_id === session.session_id).map((item) => <p key={item.session_id} className={`attendance-badge attendance-${item.attendance_status}`}>حضور شما: {STATUS_LABELS[item.attendance_status]}</p>)}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
-      </section></>}
+      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /> </>}
   </section>;
 }
 
