@@ -12,6 +12,11 @@ const api = vi.hoisted(() => ({
   teacherSessionAttendance: vi.fn(), teacherRecordAttendanceBulk: vi.fn(), teacherClassAttendanceSummary: vi.fn(),
   teacherRecordAttendance: vi.fn(),
   studentAttendance: vi.fn(), studentClassAttendance: vi.fn(),
+  teacherAssignmentSummary: vi.fn(), studentAssignmentSummary: vi.fn(),
+  teacherAssignments: vi.fn(), studentAssignments: vi.fn(), teacherAssignmentSubmissions: vi.fn(),
+  teacherPublishAssignment: vi.fn(), teacherCreateAssignment: vi.fn(), teacherUpdateAssignment: vi.fn(),
+  studentAssignmentSubmission: vi.fn(), studentSubmitAssignmentText: vi.fn(), studentUploadAssignment: vi.fn(),
+  teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -33,6 +38,14 @@ describe("Learning Workspace screens", () => {
     api.teacherSessionMaterials.mockResolvedValue({ items: [] });
     api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
+    api.teacherAssignmentSummary.mockResolvedValue({ published: 0, draft: 0, classes: 1 });
+    api.studentAssignmentSummary.mockResolvedValue({ available: 0, needs_work: 0 });
+    api.teacherAssignments.mockResolvedValue({ items: [] });
+    api.studentAssignments.mockResolvedValue({ items: [] });
+    api.teacherAssignmentSubmissions.mockResolvedValue({ items: [] });
+    api.studentAssignmentSubmission.mockResolvedValue({ attempts: [] });
+    api.teacherAssignmentFileUrl.mockImplementation((a, s, n) => `/teacher/${a}/${s}/${n}`);
+    api.studentAssignmentFileUrl.mockImplementation((a, s, n) => `/student/${a}/${s}/${n}`);
     api.studentAttendance.mockResolvedValue({ items: [], summary: { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 } });
     api.studentClassAttendance.mockResolvedValue({ items: [], summary: {} });
     api.teacherClassAttendanceSummary.mockResolvedValue({ sessions: [] });
@@ -97,6 +110,81 @@ describe("Learning Workspace screens", () => {
     });
     render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
     expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
+  });
+
+  it("creates and publishes a class assignment through the real API adapter", async () => {
+    api.teacherCreateAssignment.mockResolvedValue({ assignment_id: "assignment-a" });
+    api.teacherAssignments.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [{
+      assignment_id: "assignment-a", class_id: "class-a", title: "تمرین صوتی", instructions: "آیه را بخوانید",
+      deadline: "2027-01-03T10:00:00Z", max_score: "20", status: "draft", revision: 1,
+    }] });
+    api.teacherPublishAssignment.mockResolvedValue({ status: "published" });
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    fireEvent.click(await screen.findByRole("button", { name: "افزودن تکلیف" }));
+    fireEvent.change(screen.getAllByLabelText("عنوان").at(-1), { target: { value: "تمرین صوتی" } });
+    fireEvent.change(screen.getByLabelText("راهنمای تکلیف"), { target: { value: "آیه را بخوانید" } });
+    fireEvent.change(screen.getByLabelText("مهلت ارسال"), { target: { value: "2027-01-03T10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ پیش‌نویس" }));
+    await waitFor(() => expect(api.teacherCreateAssignment).toHaveBeenCalledWith("class-a", expect.objectContaining({ title: "تمرین صوتی", max_score: 20 })));
+    fireEvent.click(await screen.findByRole("button", { name: "انتشار" }));
+    await waitFor(() => expect(api.teacherPublishAssignment).toHaveBeenCalledWith("class-a", "assignment-a", 1));
+  });
+
+  it("keeps assignment history and offers resubmission only after a revision request", async () => {
+    api.studentAssignments.mockResolvedValue({ items: [{
+      assignment_id: "assignment-a", title: "تمرین", instructions: "پاسخ دهید", deadline: "2027-01-03T10:00:00Z",
+      max_score: "20", status: "published", submission_status: "revision_requested",
+    }] });
+    api.studentAssignmentSubmission.mockResolvedValue({ attempts: [{ submission_id: "submission-a", attempt_number: 1, kind: "text", text_response: "پاسخ اول", status: "revision_requested", feedback: "دوباره بخوانید" }] });
+    api.studentSubmitAssignmentText.mockResolvedValue({ attempt_number: 2 });
+    renderAt("/student/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
+    expect(await screen.findByText("بازخورد مربی: دوباره بخوانید")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("پاسخ"), { target: { value: "پاسخ دوم" } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال پاسخ" }));
+    await waitFor(() => expect(api.studentSubmitAssignmentText).toHaveBeenCalledWith("class-a", "assignment-a", "پاسخ دوم"));
+  });
+
+  it("keeps file upload available when browser audio recording is unsupported", async () => {
+    api.studentAssignments.mockResolvedValue({ items: [{ assignment_id: "assignment-a", title: "تمرین صوتی", instructions: "بخوانید", deadline: "2027-01-03T10:00:00Z", max_score: "20", status: "published" }] });
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
+    vi.stubGlobal("MediaRecorder", undefined);
+    try {
+      renderAt("/student/classes/class-a", null);
+      await screen.findByRole("heading", { name: "روخوانی" });
+      fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
+      fireEvent.change(await screen.findByLabelText("نوع پاسخ"), { target: { value: "audio" } });
+      fireEvent.click(screen.getByRole("button", { name: "ضبط پاسخ صوتی" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("ضبط صوت در این مرورگر پشتیبانی نمی‌شود");
+      expect(screen.getByLabelText("بارگذاری فایل پاسخ")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      if (descriptor) Object.defineProperty(navigator, "mediaDevices", descriptor);
+      else delete navigator.mediaDevices;
+    }
+  });
+
+  it("explains microphone permission denial and leaves audio upload available", async () => {
+    api.studentAssignments.mockResolvedValue({ items: [{ assignment_id: "assignment-a", title: "تمرین صوتی", instructions: "بخوانید", deadline: "2027-01-03T10:00:00Z", max_score: "20", status: "published" }] });
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" })) } });
+    vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return false; } });
+    try {
+      renderAt("/student/classes/class-a", null);
+      await screen.findByRole("heading", { name: "روخوانی" });
+      fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
+      fireEvent.change(await screen.findByLabelText("نوع پاسخ"), { target: { value: "audio" } });
+      fireEvent.click(screen.getByRole("button", { name: "ضبط پاسخ صوتی" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("دسترسی میکروفون داده نشد");
+      expect(screen.getByLabelText("بارگذاری فایل پاسخ")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      if (descriptor) Object.defineProperty(navigator, "mediaDevices", descriptor);
+      else delete navigator.mediaDevices;
+    }
   });
 
   it("supports saving one student's attendance independently", async () => {

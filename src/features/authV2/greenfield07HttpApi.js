@@ -141,6 +141,35 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentAttendance() { return request("/attendance", { basePath: "/api/v2/student" }); },
     async studentClassAttendance(classId) { return request(`/classes/${encodeURIComponent(classId)}/attendance`, { basePath: "/api/v2/student" }); },
     async adminInstitutionAttendanceSummary(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/attendance-summary`, { basePath: "/api/v2/admin" }); },
+    async teacherAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/teacher" }); },
+    async studentAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/student" }); },
+    async teacherAssignments(classId) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { basePath: "/api/v2/teacher" }); },
+    async studentAssignments(classId) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { basePath: "/api/v2/student" }); },
+    async teacherCreateAssignment(classId, payload) { return request(`/classes/${encodeURIComponent(classId)}/assignments`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherUpdateAssignment(classId, assignmentId, payload) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}`, { method: "PUT", basePath: "/api/v2/teacher", body: payload }); },
+    async teacherPublishAssignment(classId, assignmentId, expectedRevision) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/publish`, { method: "POST", basePath: "/api/v2/teacher", body: { expected_revision: expectedRevision } }); },
+    async teacherAssignmentSubmissions(classId, assignmentId) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/submissions`, { basePath: "/api/v2/teacher" }); },
+    async teacherReviewAssignment(classId, assignmentId, submissionId, payload) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/review`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },
+    async studentAssignmentSubmission(classId, assignmentId) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/submission`, { basePath: "/api/v2/student" }); },
+    async studentSubmitAssignmentText(classId, assignmentId, textResponse) { return request(`/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/text`, { method: "POST", basePath: "/api/v2/student", body: { text_response: textResponse } }); },
+    async studentUploadAssignment(classId, assignmentId, { kind, file, onProgress = () => {} }) {
+      try {
+        const csrf = await fetcher(`${PREFIX}/csrf`, { method: "GET", credentials: "include", cache: "no-store", headers: { Accept: "application/json" } });
+        if (!csrf.ok) throw new Greenfield07ApiError(csrf.status, "csrf_unavailable");
+        const token = (await csrf.json())?.csrf_token;
+        if (!token) throw new Greenfield07ApiError(502, "csrf_unavailable");
+        return await new Promise((resolve, reject) => {
+          const xhr = xhrFactory(); xhr.open("POST", `/api/v2/student/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/upload`);
+          xhr.withCredentials = true; xhr.setRequestHeader("X-CSRF-Token", token); xhr.setRequestHeader("Accept", "application/json");
+          xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100)); };
+          xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) { try { resolve(JSON.parse(xhr.responseText)); } catch { reject(new Greenfield07ApiError(502, "invalid_response")); } } else { let code = "request_failed"; try { code = JSON.parse(xhr.responseText)?.code || code; } catch {} reject(new Greenfield07ApiError(xhr.status, code)); } };
+          xhr.onerror = () => reject(new Greenfield07ApiError(0, "network_error"));
+          const data = new FormData(); data.append("kind", kind); data.append("file", file); xhr.send(data);
+        });
+      } catch (error) { if (error instanceof Greenfield07ApiError) throw error; throw new Greenfield07ApiError(0, "network_error"); }
+    },
+    teacherAssignmentFileUrl(assignmentId, submissionId, attemptNumber) { return `/api/v2/teacher/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/attempts/${attemptNumber}/file`; },
+    studentAssignmentFileUrl(assignmentId, submissionId, attemptNumber) { return `/api/v2/student/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/attempts/${attemptNumber}/file`; },
     async studentDisplayName() { return request("/profile", { basePath: "/api/v2/student" }); },
     async updateStudentDisplayName(displayName) { return request("/profile", { method: "PUT", basePath: "/api/v2/student", body: { display_name: displayName } }); },
     async classEnrollmentRequests(classId) { return request(`/classes/${encodeURIComponent(classId)}/enrollment-requests`, { basePath: "/api/v2/admin" }); },

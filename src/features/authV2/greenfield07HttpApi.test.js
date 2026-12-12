@@ -302,4 +302,36 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(xhr.setRequestHeader).toHaveBeenCalledWith("X-CSRF-Token", "upload-csrf");
     expect(progress).toHaveBeenCalledWith(50);
   });
+
+  it("maps assignment authoring, review and learner submissions to scoped same-origin APIs", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "assignment-csrf" }) : json({ items: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    expect(api.studentAssignmentFileUrl("assignment-a", "submission-a", 2)).toBe(
+      "/api/v2/student/assignments/assignment-a/submissions/submission-a/attempts/2/file",
+    );
+    expect(api.teacherAssignmentFileUrl("assignment-a", "submission-a", 2)).toBe(
+      "/api/v2/teacher/assignments/assignment-a/submissions/submission-a/attempts/2/file",
+    );
+    await api.teacherAssignments("class-a");
+    await api.teacherCreateAssignment("class-a", { title: "تمرین", max_score: 20 });
+    await api.teacherUpdateAssignment("class-a", "assignment-a", { expected_revision: 1, title: "تازه" });
+    await api.teacherPublishAssignment("class-a", "assignment-a", 2);
+    await api.teacherAssignmentSubmissions("class-a", "assignment-a");
+    await api.teacherReviewAssignment("class-a", "assignment-a", "submission-a", { attempt_number: 1, decision: "graded", score: 18 });
+    await api.studentAssignments("class-a");
+    await api.studentAssignmentSubmission("class-a", "assignment-a");
+    await api.studentSubmitAssignmentText("class-a", "assignment-a", "پاسخ");
+    const calls = fetcher.mock.calls;
+    expect(calls.filter(([path]) => !path.endsWith("/csrf")).map(([path]) => path)).toEqual([
+      "/api/v2/teacher/classes/class-a/assignments", "/api/v2/teacher/classes/class-a/assignments",
+      "/api/v2/teacher/classes/class-a/assignments/assignment-a", "/api/v2/teacher/classes/class-a/assignments/assignment-a/publish",
+      "/api/v2/teacher/classes/class-a/assignments/assignment-a/submissions",
+      "/api/v2/teacher/classes/class-a/assignments/assignment-a/submissions/submission-a/review",
+      "/api/v2/student/classes/class-a/assignments", "/api/v2/student/classes/class-a/assignments/assignment-a/submission",
+      "/api/v2/student/classes/class-a/assignments/assignment-a/submissions/text",
+    ]);
+    const mutations = calls.filter(([, options]) => options.method && options.method !== "GET");
+    expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "assignment-csrf")).toBe(true);
+    expect(JSON.parse(mutations.at(-1)[1].body)).toEqual({ text_response: "پاسخ" });
+  });
 });
