@@ -23,6 +23,8 @@ const api = vi.hoisted(() => ({
   teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
   teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), studentClassExams: vi.fn(),
   teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
+  classMessages: vi.fn(), sendClassMessage: vi.fn(), notifications: vi.fn(), notificationUnreadCount: vi.fn(),
+  markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -72,6 +74,11 @@ describe("Learning Workspace screens", () => {
     });
     api.studentDisplayName.mockResolvedValue({ display_name: "آوا" });
     api.studentWorkspaceClass.mockResolvedValue({ ...classRow, sessions: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled" }] });
+    api.classMessages.mockResolvedValue({ items: [], page: 1, has_more: false, unread_count: 0 });
+    api.sendClassMessage.mockResolvedValue({ id: "message-a" });
+    api.notifications.mockResolvedValue({ items: [] }); api.notificationUnreadCount.mockResolvedValue({ unread_count: 0 });
+    api.markNotificationRead.mockResolvedValue({ read: true }); api.markAllNotificationsRead.mockResolvedValue({ marked_read: 0 });
+    api.createAnnouncement.mockResolvedValue({ id: "announcement-a" });
   });
 
   it("shows real teacher-owned or institution-assigned class data", async () => {

@@ -5,6 +5,7 @@ import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import ExamPanel from "./ExamPanel";
 import GradebookPanel, { StudentReportCards } from "./GradebookPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
+import ClassMessagingPanel from "../communication/ClassMessagingPanel";
 import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
@@ -413,6 +414,7 @@ function ClassWorkspace({ audience }) {
     <Link className="learning-back-link" to={isTeacher ? `${ROOT}/teacher` : `${ROOT}/student/classes`}>بازگشت به کلاس‌ها</Link>
     <StatePanel state={state} />
     {detail && <><header className="learning-workspace-heading"><span className="learning-card-icon"><EventNoteRounded /></span><div><span className="g08-kicker">{detail.course_title}</span><h1>{detail.class_title}</h1><p>{detail.institution_name || (detail.owner_type === "teacher" ? "کلاس مستقل مربی" : "کلاس مؤسسه")}</p></div></header>
+      <ClassMessagingPanel classId={classId} audience={audience} roster={workspace.roster?.items || []} />
       <div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {detail.class_status === "scheduled" ? "برنامه‌ریزی‌شده" : detail.class_status}</p><p>مربی: {detail.teacher_name || "مربی"}</p>{detail.capacity != null && <p>ظرفیت: {detail.enrolled_count ?? 0} از {detail.capacity}</p>}<p>بازهٔ برگزاری: {detail.start_date} تا {detail.end_date}</p><p>برنامهٔ هفتگی: {formatWeeklySchedule(detail.weekly_schedule)}</p></article>
         {isTeacher ? <article className="learning-panel"><h2><GroupsOutlined /> فهرست قرآن‌آموزان</h2>{workspace.roster.items.length ? <ul className="learning-roster">{workspace.roster.items.map((student) => <li key={student.account_id}><span>{student.display_name}</span><small>{new Date(student.enrolled_at).toLocaleDateString("fa-IR")}</small></li>)}</ul> : <p>هنوز قرآن‌آموزی در این کلاس ثبت‌نام نشده است.</p>}</article> : null}</div>
       <section className="learning-sessions"><header><div><span className="g08-kicker">برنامهٔ کلاس</span><h2>جلسه‌ها</h2></div>{isTeacher && <button className="g08-course-submit" onClick={() => setEditing({})}>افزودن جلسه</button>}</header>

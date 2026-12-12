@@ -6,6 +6,7 @@ export const G08_ADMIN_PREFIXES = Object.freeze([
   "/api/v2/auth", "/api/v2/admin", "/api/v2/teacher", "/api/v2/applications", "/api/v2/platform",
   "/api/v2/public",
   "/api/v2/enrollment", "/api/v2/student",
+  "/api/v2/classes", "/api/v2/communication",
 ]);
 
 /** Fixed loopback proxy for the opt-in GREENFIELD-08 disposable preview. */

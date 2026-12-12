@@ -1,0 +1,68 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CommunicationCenter } from "./CommunicationCenter";
+import ClassMessagingPanel from "./ClassMessagingPanel";
+
+const api = vi.hoisted(() => ({
+  notifications: vi.fn(), notificationUnreadCount: vi.fn(), markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(), teacherWorkspace: vi.fn(),
+  classMessages: vi.fn(), markClassMessagesRead: vi.fn(), sendClassMessage: vi.fn(),
+}));
+vi.mock("../authV2/greenfield07HttpApi", () => ({
+  createGreenfield07HttpApi: () => api,
+  greenfield07ErrorMessage: () => "سرویس در دسترس نیست.",
+}));
+
+describe("class communication and notification center", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.notifications.mockResolvedValue({ items: [], has_more: false });
+    api.notificationUnreadCount.mockResolvedValue({ unread_count: 0 });
+    api.markNotificationRead.mockResolvedValue({ read: true });
+    api.markAllNotificationsRead.mockResolvedValue({ marked_read: 0 });
+    api.createAnnouncement.mockResolvedValue({ id: "notice" });
+    api.teacherWorkspace.mockResolvedValue({ items: [{ class_id: "class-a", class_title: "روخوانی" }] });
+    api.classMessages.mockResolvedValue({ items: [], page: 1, has_more: false, unread_count: 0 });
+    api.markClassMessagesRead.mockResolvedValue({ marked_read: 1 });
+    api.sendClassMessage.mockResolvedValue({ id: "message-a" });
+  });
+
+  it("shows persistent unread notifications and marks them read in the API", async () => {
+    api.notifications.mockResolvedValue({ items: [{ id: "note-a", kind: "session", title: "جلسهٔ تازه", body: "فردا", created_at: "2026-12-12T10:00:00Z", read_at: null, class_id: "class-a" }] });
+    api.notificationUnreadCount.mockResolvedValue({ unread_count: 1 });
+    render(<MemoryRouter><CommunicationCenter role="student" /></MemoryRouter>);
+    expect(await screen.findByText("جلسهٔ تازه")).toBeInTheDocument();
+    expect(screen.getByText("۱")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /خواندن همه/ }));
+    await waitFor(() => expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1));
+  });
+
+  it("offers teacher announcements only for classes returned by the real workspace API", async () => {
+    render(<MemoryRouter><CommunicationCenter role="teacher" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "ارسال اطلاعیه" }));
+    expect(await screen.findByRole("option", { name: "روخوانی" })).toBeInTheDocument();
+    expect(screen.getByLabelText("متن اطلاعیه")).toHaveProperty("maxLength", 1000);
+    fireEvent.change(screen.getByLabelText("کلاس"), { target: { value: "class-a" } });
+    fireEvent.change(screen.getByLabelText("عنوان"), { target: { value: "زمان جلسه" } });
+    fireEvent.change(screen.getByLabelText("متن اطلاعیه"), { target: { value: "جلسه فردا برگزار می‌شود." } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال اطلاعیه" }));
+    await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith(expect.objectContaining({ scope_type: "class", scope_id: "class-a", title: "زمان جلسه" })));
+  });
+
+  it("sends student messages through the class conversation API", async () => {
+    render(<MemoryRouter><ClassMessagingPanel classId="class-a" audience="student" /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("متن پیام"), { target: { value: "سلام مربی" } });
+    fireEvent.click(screen.getByRole("button", { name: /ارسال/ }));
+    await waitFor(() => expect(api.sendClassMessage).toHaveBeenCalledWith("class-a", null, "سلام مربی"));
+  });
+
+  it("uses a separate CSRF-protected read action after a read-only history request reports unread messages", async () => {
+    api.classMessages
+      .mockResolvedValueOnce({ items: [], page: 1, has_more: false, unread_count: 2 })
+      .mockResolvedValueOnce({ items: [], page: 1, has_more: false, unread_count: 0 });
+    render(<MemoryRouter><ClassMessagingPanel classId="class-a" audience="student" /></MemoryRouter>);
+    await waitFor(() => expect(api.markClassMessagesRead).toHaveBeenCalledWith("class-a", null));
+    expect(api.classMessages).toHaveBeenCalledTimes(2);
+  });
+});
