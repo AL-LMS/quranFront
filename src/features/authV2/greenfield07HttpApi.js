@@ -333,6 +333,25 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminSucceedAdministrator(institutionId, successorAccountId, expectedAppointmentRevision, idempotencyKey) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/appointments/succeed`, { method: "POST", basePath: "/api/v2/admin", body: { successor_account_id: successorAccountId, expected_appointment_revision: expectedAppointmentRevision, reason_code: "administrator_succession" }, extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() } });
     },
+    async classMessages(classId, peerId, { page = 1, pageSize = 30 } = {}) {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+      if (peerId) query.set("peer_id", peerId);
+      return request(`/classes/${encodeURIComponent(classId)}/messages?${query}`, { basePath: "/api/v2" });
+    },
+    async sendClassMessage(classId, peerId, body) {
+      const query = peerId ? `?peer_id=${encodeURIComponent(peerId)}` : "";
+      return request(`/classes/${encodeURIComponent(classId)}/messages${query}`, { method: "POST", basePath: "/api/v2", body: { body } });
+    },
+    async notifications({ page = 1, pageSize = 15 } = {}) {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+      return request(`/notifications?${query}`, { basePath: "/api/v2/communication" });
+    },
+    async notificationUnreadCount() { return request("/notifications/unread-count", { basePath: "/api/v2/communication" }); },
+    async markNotificationRead(notificationId) { return request(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: "POST", basePath: "/api/v2/communication", body: {} }); },
+    async markAllNotificationsRead() { return request("/notifications/read-all", { method: "POST", basePath: "/api/v2/communication", body: {} }); },
+    async createAnnouncement({ scope_type, scope_id, title, body, idempotency_key = newIdempotencyKey() }) {
+      return request("/announcements", { method: "POST", basePath: "/api/v2/communication", body: { scope_type, scope_id: scope_id || null, idempotency_key, title, body } });
+    },
     async csrf() {
       const payload = await request("/csrf");
       if (typeof payload?.csrf_token !== "string" || !payload.csrf_token) throw new Greenfield07ApiError(502, "invalid_response");
