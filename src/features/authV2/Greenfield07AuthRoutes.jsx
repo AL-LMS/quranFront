@@ -267,6 +267,14 @@ function InstitutionSummary({ institution }) {
 function Dashboard() {
   const state = useInstitutionAdminContext();
   const { authority, summary, query = "" } = state;
+  const [attendanceSummary, setAttendanceSummary] = useState({ loading: true, error: "", data: null });
+  useEffect(() => {
+    let active = true;
+    API.adminInstitutionAttendanceSummary(authority.institution_id)
+      .then((data) => { if (active) setAttendanceSummary({ loading: false, error: "", data }); })
+      .catch(() => { if (active) setAttendanceSummary({ loading: false, error: "گزارش حضور اکنون در دسترس نیست.", data: null }); });
+    return () => { active = false; };
+  }, [authority.institution_id]);
   return <main className="m3-dashboard-body g08-dashboard-content" lang="fa" dir="rtl">
     <div className="m3-dashboard-section-label"><span /> مدیریت مؤسسه</div>
     <h1 className="m3-dashboard-title">داشبورد مؤسسه</h1>
@@ -292,6 +300,12 @@ function Dashboard() {
       </section>
       <InstitutionSummary institution={summary.institution} />
     </div>
+    <section className="m3-content-card g08-institution-attendance" aria-labelledby="institution-attendance-heading">
+      <div className="m3-card-heading"><div><span className="m3-card-kicker">آمار آموزشی</span><h2 id="institution-attendance-heading">حضور و غیاب جلسه‌ها</h2></div><GroupsOutlined /></div>
+      {attendanceSummary.loading && <p role="status">در حال دریافت آمار حضور…</p>}
+      {attendanceSummary.error && <p role="alert" className="g08-admin-alert">{attendanceSummary.error}</p>}
+      {attendanceSummary.data && (attendanceSummary.data.sessions.length ? <div className="g08-institution-attendance-list">{attendanceSummary.data.sessions.slice(0, 8).map((item) => <article key={item.session_id}><div><strong>{item.class_title}</strong><span>{item.title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</span></div><span>حاضر {item.present} · غایب {item.absent} · با تأخیر {item.late} · موجه {item.excused} · ثبت‌نشده {item.enrolled - item.recorded}</span></article>)}</div> : <p>هنوز برای جلسه‌های مؤسسه گزارشی ثبت نشده است.</p>)}
+    </section>
     <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
   </main>;
 }
