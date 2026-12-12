@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   teacherSessionMaterials: vi.fn(), studentSessionMaterials: vi.fn(), teacherCreateMaterial: vi.fn(), teacherUploadMaterial: vi.fn(),
   teacherSetMaterialStatus: vi.fn(), teacherReorderMaterials: vi.fn(), teacherUpdateMaterial: vi.fn(),
   studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
+  teacherSessionAttendance: vi.fn(), teacherRecordAttendanceBulk: vi.fn(), teacherClassAttendanceSummary: vi.fn(),
+  teacherRecordAttendance: vi.fn(),
+  studentAttendance: vi.fn(), studentClassAttendance: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -30,6 +33,14 @@ describe("Learning Workspace screens", () => {
     api.teacherSessionMaterials.mockResolvedValue({ items: [] });
     api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
+    api.studentAttendance.mockResolvedValue({ items: [], summary: { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 } });
+    api.studentClassAttendance.mockResolvedValue({ items: [], summary: {} });
+    api.teacherClassAttendanceSummary.mockResolvedValue({ sessions: [] });
+    api.teacherSessionAttendance.mockResolvedValue({
+      session: { status: "scheduled" }, can_record: true,
+      summary: { enrolled: 1, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 1 },
+      items: [{ enrollment_id: "enrollment-a", student_name: "آوا", attendance_status: "unrecorded", revision: null, note: null, history: [] }],
+    });
     api.studentDisplayName.mockResolvedValue({ display_name: "آوا" });
     api.studentWorkspaceClass.mockResolvedValue({ ...classRow, sessions: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled" }] });
   });
@@ -65,6 +76,38 @@ describe("Learning Workspace screens", () => {
     expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
+  });
+
+  it("keeps unrecorded attendance distinct and saves a correction through the bulk API", async () => {
+    api.teacherRecordAttendanceBulk.mockResolvedValue({ items: [] });
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    expect(await screen.findByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("unrecorded");
+    fireEvent.change(screen.getByLabelText("وضعیت آوا"), { target: { value: "present" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ 1 تغییر" }));
+    await waitFor(() => expect(api.teacherRecordAttendanceBulk).toHaveBeenCalledWith("class-a", "session-a", [
+      { enrollment_id: "enrollment-a", status: "present", note: null, expected_revision: null },
+    ]));
+  });
+
+  it("shows a student's own attendance history without loading a roster", async () => {
+    api.studentAttendance.mockResolvedValue({
+      items: [{ session_id: "session-a", class_title: "روخوانی", session_title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", attendance_status: "late" }],
+      summary: { enrolled: 1, recorded: 1, present: 0, absent: 0, late: 1, excused: 0, unrecorded: 0 },
+    });
+    render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
+    expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
+  });
+
+  it("supports saving one student's attendance independently", async () => {
+    api.teacherRecordAttendance.mockResolvedValue({ revision: 1 });
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    fireEvent.change(await screen.findByRole("combobox", { name: "وضعیت آوا" }), { target: { value: "late" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت این مورد" }));
+    await waitFor(() => expect(api.teacherRecordAttendance).toHaveBeenCalledWith("class-a", "session-a", "enrollment-a", {
+      status: "late", note: null, expected_revision: null,
+    }));
   });
 
   it("updates a student's persisted display name using the authenticated API", async () => {

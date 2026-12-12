@@ -56,6 +56,7 @@ export function TeacherLearningDashboard() {
 
 export function StudentLearningDashboard({ kind = "classes" }) {
   const state = useResource(() => api.studentWorkspace(), []);
+  const attendance = useResource(() => api.studentAttendance(), []);
   const [profile, setProfile] = useState("");
   const [profileState, setProfileState] = useState("idle");
   const [profileError, setProfileError] = useState("");
@@ -72,8 +73,85 @@ export function StudentLearningDashboard({ kind = "classes" }) {
     {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article></div>
       {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
+    {kind === "home" && <StudentAttendancePanel state={attendance} />}
     {kind === "home" && <form className="learning-profile" onSubmit={saveProfile}><label htmlFor="student-display-name">نام نمایشی شما</label>{profileError && <p role="alert">{profileError}</p>}<div><input id="student-display-name" maxLength={80} value={profile} onChange={(event) => { setProfile(event.target.value); setProfileState("idle"); }} placeholder="نامی که مربی در فهرست کلاس می‌بیند" /><button className="g08-course-submit" disabled={profileState === "saving" || !profile.trim()}>ذخیره</button></div>
       {profileState === "saved" && <small role="status">نام نمایشی ذخیره شد.</small>}{profileState !== "idle" && profileState !== "saved" && profileState !== "saving" && <small role="alert">{profileState}</small>}</form>}
+  </section>;
+}
+
+const STATUS_LABELS = { present: "حاضر", absent: "غایب", late: "با تأخیر", excused: "موجه", unrecorded: "ثبت‌نشده" };
+
+function AttendanceSummary({ summary }) {
+  if (!summary) return null;
+  return <div className="attendance-summary" aria-label="خلاصهٔ حضور و غیاب">
+    {["present", "absent", "late", "excused", "unrecorded"].map((status) => <span key={status} className={`attendance-stat attendance-${status}`}><strong>{summary[status] ?? 0}</strong>{STATUS_LABELS[status]}</span>)}
+    {Number.isInteger(summary.enrolled) && <span className="attendance-total">از {summary.enrolled} قرآن‌آموز</span>}
+  </div>;
+}
+
+function StudentAttendancePanel({ state }) {
+  return <section className="learning-panel attendance-history" aria-labelledby="student-attendance-title">
+    <h2 id="student-attendance-title">گزارش حضور من</h2>
+    {state.loading && <p role="status">در حال دریافت سابقهٔ حضور…</p>}
+    {state.error && <p className="learning-error-text" role="alert">{state.error}</p>}
+    {state.data && <><AttendanceSummary summary={state.data.summary} />
+      {state.data.items.length ? <ul>{state.data.items.slice(0, 8).map((item) => <li key={item.session_id}><span><strong>{item.class_title}</strong><small>{item.session_title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</small></span><b className={`attendance-badge attendance-${item.attendance_status}`}>{STATUS_LABELS[item.attendance_status]}</b></li>)}</ul> : <p className="learning-material-empty">هنوز سابقه‌ای برای جلسه‌های کلاس‌های شما ثبت نشده است.</p>}</>}
+  </section>;
+}
+
+function TeacherAttendancePanel({ classId, session }) {
+  const state = useResource(() => api.teacherSessionAttendance(classId, session.session_id), [classId, session.session_id]);
+  const [values, setValues] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [savingId, setSavingId] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!state.data) return;
+    setValues(Object.fromEntries(state.data.items.map((row) => [row.enrollment_id, { status: row.attendance_status, note: row.note || "" }])));
+  }, [state.data]);
+  const changed = (state.data?.items || []).filter((row) => {
+    const value = values[row.enrollment_id];
+    return value && (value.status !== row.attendance_status || value.note !== (row.note || ""));
+  });
+  function update(id, field, value) { setValues((current) => ({ ...current, [id]: { ...current[id], [field]: value } })); }
+  async function save() {
+    if (!changed.length || busy) return;
+    setBusy(true); setError("");
+    try {
+      await api.teacherRecordAttendanceBulk(classId, session.session_id, changed.map((row) => ({
+        enrollment_id: row.enrollment_id,
+        status: values[row.enrollment_id].status,
+        note: values[row.enrollment_id].note.trim() || null,
+        expected_revision: row.revision ?? null,
+      })));
+      await state.refresh();
+    } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  async function saveOne(row) {
+    if (busy || savingId) return;
+    const value = values[row.enrollment_id];
+    setSavingId(row.enrollment_id); setError("");
+    try {
+      await api.teacherRecordAttendance(classId, session.session_id, row.enrollment_id, {
+        status: value.status, note: value.note.trim() || null, expected_revision: row.revision ?? null,
+      });
+      await state.refresh();
+    } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setSavingId(""); }
+  }
+  return <section className="attendance-panel" aria-label={`حضور و غیاب ${session.title}`}>
+    <header><div><h3>حضور و غیاب</h3><span>{state.data?.items.length ?? 0} قرآن‌آموز</span></div>{changed.length > 0 && <button className="g08-course-submit" type="button" disabled={busy || !state.data?.can_record} onClick={save}>{busy ? "در حال ذخیره…" : `ذخیرهٔ ${changed.length} تغییر`}</button>}</header>
+    {state.loading && <p role="status">در حال دریافت فهرست حضور…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{error && <p role="alert" className="learning-error-text">{error}</p>}
+    {state.data && <><AttendanceSummary summary={state.data.summary} />
+      {!state.data.items.length ? <p className="learning-material-empty">برای این جلسه قرآن‌آموز ثبت‌نام‌شده‌ای نیست.</p> : <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>قرآن‌آموز</th><th>وضعیت و ثبت</th><th>یادداشت</th><th>تاریخچه</th></tr></thead><tbody>{state.data.items.map((row) => <tr key={row.enrollment_id}>
+        <td>{row.student_name}</td>
+        <td><select aria-label={`وضعیت ${row.student_name}`} value={values[row.enrollment_id]?.status || row.attendance_status} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row.enrollment_id, "status", event.target.value)}><option value="unrecorded">ثبت‌نشده</option>{Object.entries(STATUS_LABELS).filter(([key]) => key !== "unrecorded").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{changed.some((item) => item.enrollment_id === row.enrollment_id) && <button className="attendance-save-row" type="button" disabled={!state.data.can_record || busy || savingId !== ""} onClick={() => saveOne(row)}>{savingId === row.enrollment_id ? "…" : "ثبت این مورد"}</button>}</td>
+        <td><input aria-label={`یادداشت ${row.student_name}`} maxLength={500} value={values[row.enrollment_id]?.note || ""} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row.enrollment_id, "note", event.target.value)} placeholder="اختیاری" /></td>
+        <td><details><summary>{row.history.length} تغییر</summary><ol>{row.history.map((event) => <li key={event.revision}>{event.event_type === "recorded" ? "ثبت" : "اصلاح"}: {STATUS_LABELS[event.new_status]} · {new Date(event.changed_at).toLocaleString("fa-IR")}</li>)}</ol></details></td>
+      </tr>)}</tbody></table></div>}
+      {!state.data.can_record && <p className="learning-material-empty">برای جلسهٔ لغوشده امکان ثبت حضور وجود ندارد.</p>}
+    </>}
   </section>;
 }
 
@@ -172,7 +250,8 @@ function ClassWorkspace({ audience }) {
   const { classId } = useParams();
   const state = useResource(() => audience === "teacher"
     ? Promise.all([api.teacherWorkspaceClass(classId), api.teacherWorkspaceRoster(classId), api.teacherWorkspaceSessions(classId)]).then(([detail, roster, sessions]) => ({ detail, roster, sessions }))
-    : api.studentWorkspaceClass(classId).then((detail) => ({ detail })), [classId, audience]);
+    : Promise.all([api.studentWorkspaceClass(classId), api.studentClassAttendance(classId)]).then(([detail, attendance]) => ({ detail: { ...detail, attendance } })), [classId, audience]);
+  const attendanceSummary = useResource(() => audience === "teacher" ? api.teacherClassAttendanceSummary(classId) : Promise.resolve(null), [classId, audience]);
   const [editing, setEditing] = useState(null);
   const [busySession, setBusySession] = useState("");
   const [actionError, setActionError] = useState("");
@@ -193,10 +272,16 @@ function ClassWorkspace({ audience }) {
       <div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {detail.class_status === "scheduled" ? "برنامه‌ریزی‌شده" : detail.class_status}</p><p>مربی: {detail.teacher_name || "مربی"}</p>{detail.capacity != null && <p>ظرفیت: {detail.enrolled_count ?? 0} از {detail.capacity}</p>}<p>بازهٔ برگزاری: {detail.start_date} تا {detail.end_date}</p><p>برنامهٔ هفتگی: {formatWeeklySchedule(detail.weekly_schedule)}</p></article>
         {isTeacher ? <article className="learning-panel"><h2><GroupsOutlined /> فهرست قرآن‌آموزان</h2>{workspace.roster.items.length ? <ul className="learning-roster">{workspace.roster.items.map((student) => <li key={student.account_id}><span>{student.display_name}</span><small>{new Date(student.enrolled_at).toLocaleDateString("fa-IR")}</small></li>)}</ul> : <p>هنوز قرآن‌آموزی در این کلاس ثبت‌نام نشده است.</p>}</article> : null}</div>
       <section className="learning-sessions"><header><div><span className="g08-kicker">برنامهٔ کلاس</span><h2>جلسه‌ها</h2></div>{isTeacher && <button className="g08-course-submit" onClick={() => setEditing({})}>افزودن جلسه</button>}</header>
+        {isTeacher && attendanceSummary.data && <article className="learning-panel"><h3>خلاصهٔ حضور کلاس</h3>{attendanceSummary.data.sessions.length ? <AttendanceSummary summary={attendanceSummary.data.sessions.reduce((sum, item) => ({
+          enrolled: sum.enrolled + item.enrolled, recorded: sum.recorded + item.recorded,
+          present: sum.present + item.present, absent: sum.absent + item.absent, late: sum.late + item.late,
+          excused: sum.excused + item.excused, unrecorded: sum.unrecorded + item.enrolled - item.recorded,
+        }), { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 })} /> : <p className="learning-material-empty">هنوز جلسه‌ای برای خلاصهٔ حضور وجود ندارد.</p>}</article>}
         {actionError && <p className="learning-error-text" role="alert">{actionError}</p>}
         {editing && <SessionEditor key={editing.session_id || "new"} classId={classId} session={editing.session_id ? editing : null} onSaved={async () => { setEditing(null); await state.refresh(); }} onCancel={() => setEditing(null)} />}
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
-          {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
+            {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
+            {isTeacher && <TeacherAttendancePanel classId={classId} session={session} />}{!isTeacher && workspace.detail.attendance?.items.filter((item) => item.session_id === session.session_id).map((item) => <p key={item.session_id} className={`attendance-badge attendance-${item.attendance_status}`}>حضور شما: {STATUS_LABELS[item.attendance_status]}</p>)}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
       </section></>}
   </section>;
 }

@@ -94,6 +94,27 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls[1][0]).toBe("/api/v2/admin/institution");
   });
 
+  it("maps attendance reads and correction writes to the authenticated session contract", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf-session" }) : json({ items: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherSessionAttendance("class-a", "session-a");
+    await api.teacherRecordAttendanceBulk("class-a", "session-a", [{ enrollment_id: "enrollment-a", status: "present", note: null, expected_revision: null }]);
+    await api.studentAttendance();
+    await api.adminInstitutionAttendanceSummary("institution-a");
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/teacher/classes/class-a/sessions/session-a/attendance",
+      "/api/v2/auth/csrf",
+      "/api/v2/teacher/classes/class-a/sessions/session-a/attendance/bulk",
+      "/api/v2/student/attendance",
+      "/api/v2/admin/institutions/institution-a/attendance-summary",
+    ]);
+    expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ items: [
+      { enrollment_id: "enrollment-a", status: "present", note: null, expected_revision: null },
+    ] });
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include")).toBe(true);
+    expect(fetcher.mock.calls[2][1].headers["X-CSRF-Token"]).toBe("csrf-session");
+  });
+
   it("preserves a caller-held idempotency key for an unresolved admin mutation", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ csrf_token: "csrf-session" }))

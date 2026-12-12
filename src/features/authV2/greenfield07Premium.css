@@ -102,3 +102,4 @@
 .g07-role-select select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #d9d7ec; border-radius: 12px; background: #fff; color: #20264d; font: inherit; }
 .g07-role-select select:focus-visible { outline: 3px solid #aaa5ed; outline-offset: 2px; }
 .g07-role-select small { color: #626986; font-weight: 400; line-height: 1.7; }
+.g08-institution-attendance{margin-top:22px}.g08-institution-attendance-list{display:grid;gap:8px}.g08-institution-attendance-list article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface)}.g08-institution-attendance-list article>div{display:grid;gap:4px}.g08-institution-attendance-list article span{color:var(--al-color-muted);font-size:12px}@media(max-width:700px){.g08-institution-attendance-list article{align-items:flex-start;flex-direction:column}}
