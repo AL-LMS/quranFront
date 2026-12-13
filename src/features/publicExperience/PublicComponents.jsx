@@ -71,13 +71,13 @@ export function PublicCourseCard({ course }) {
   </article>;
 }
 
-export function PublicProfileCard({ profile, kind }) {
+export function PublicProfileCard({ profile, kind, showSummary = false }) {
   const isTeacher = kind === "teacher";
   const Icon = isTeacher ? SchoolRounded : LocationCityRounded;
   const path = isTeacher ? `/teachers/${profile.slug}` : `/institutions/${profile.slug}`;
   return <Link className="public-profile-card" to={path}>
     <span className={`public-profile-avatar ${isTeacher ? "is-teacher" : "is-institution"}`} aria-hidden="true"><i>{profile.display_name?.trim().slice(0, 1) || <Icon />}</i><Icon className="public-profile-type" /></span>
-    <span className="public-profile-copy"><b>{profile.display_name}</b>{profile.tagline && <small>{profile.tagline}</small>}{profile.category && <em>{profile.category}</em>}</span>
+    <span className="public-profile-copy"><b>{profile.display_name}</b>{profile.tagline && <small>{profile.tagline}</small>}{showSummary && profile.summary && <span className="public-profile-card-summary">{profile.summary}</span>}{profile.category && <em>{profile.category}</em>}</span>
     <ArrowBackRounded className="public-profile-arrow" />
   </Link>;
 }

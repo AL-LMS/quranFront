@@ -24,21 +24,21 @@ import { authHrefWithReturn, createPublicCourseReturn, validatePublicCourseRetur
 import "./publicExperience.css";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
 
-const AUTH_ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
-  ? "/__integration/g08-admin"
+const AUTH_ROOT = import.meta.env.DEV
+  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
   : "";
 const WEEK_DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const authApi = createGreenfield07HttpApi();
 
 function usePublicResource(path) {
-  const [state, setState] = useState({ loading: true, data: null, error: false });
+  const [state, setState] = useState({ loading: true, data: null, error: false, status: null });
   useEffect(() => {
     const controller = new AbortController();
-    setState({ loading: true, data: null, error: false });
+    setState({ loading: true, data: null, error: false, status: null });
     publicRequest(path, { signal: controller.signal })
-      .then((data) => setState({ loading: false, data, error: false }))
+      .then((data) => setState({ loading: false, data, error: false, status: null }))
       .catch((error) => {
-        if (error.name !== "AbortError") setState({ loading: false, data: null, error: true });
+        if (error.name !== "AbortError") setState({ loading: false, data: null, error: true, status: error.status || null });
       });
     return () => controller.abort();
   }, [path]);
@@ -125,12 +125,12 @@ export function PublicHomePage() {
       </div>
     </div></section></PublicReveal>
     <PublicReveal><section className="public-section public-community-section" id="teachers"><div className="public-container">
-      <PublicSectionHeading eyebrow="همراهان یادگیری" title="مربیان تأییدشده" />
+      <PublicSectionHeading eyebrow="همراهان یادگیری" title="مربیان تأییدشده" action={<Link className="public-text-action" to="/teachers">همهٔ مربیان <ArrowBackRounded /></Link>} />
       {teachers.loading ? <PublicLoading rows={2} /> : teachers.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> :
         teachers.data.items.length ? <div className="public-profile-grid">{teachers.data.items.map((profile) => <PublicProfileCard key={profile.slug} profile={profile} kind="teacher" />)}</div> : <PublicEmpty title="پروفایل عمومی مربیان در دسترس نیست." />}
     </div></section></PublicReveal>
     <PublicReveal><section className="public-section public-institutions-section" id="institutions"><div className="public-container">
-      <PublicSectionHeading eyebrow="آموزشگاه‌های همراه" title="مؤسسه‌های فعال" />
+      <PublicSectionHeading eyebrow="آموزشگاه‌های همراه" title="مؤسسه‌های فعال" action={<Link className="public-text-action" to="/institutions">همهٔ مؤسسه‌ها <ArrowBackRounded /></Link>} />
       {institutions.loading ? <PublicLoading rows={2} /> : institutions.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> :
         institutions.data.items.length ? <div className="public-profile-grid">{institutions.data.items.map((profile) => <PublicProfileCard key={profile.slug} profile={profile} kind="institution" />)}</div> : <PublicEmpty title="مؤسسهٔ عمومی برای نمایش وجود ندارد." />}
     </div></section></PublicReveal>
@@ -348,6 +348,20 @@ export function PublicCourseDetailPage() {
     </div>;
   }
 
+  function selectedClassMessage() {
+    if (!selectedClass) return null;
+    if (authState === "checking") return `کلاس انتخابی شما: ${selectedClass.title}. در حال بررسی وضعیت ورود هستیم.`;
+    if (authState === "error") return `کلاس انتخابی شما: ${selectedClass.title}. وضعیت ورود بررسی نشد؛ برای دیدن امکان ثبت درخواست، اتصال را بررسی کنید.`;
+    if (authState === "other") return `کلاس انتخابی شما: ${selectedClass.title}. ثبت درخواست فقط با حساب فعال قرآن‌آموز امکان‌پذیر است.`;
+    if (student && requestsError) return `کلاس انتخابی شما: ${selectedClass.title}. وضعیت درخواست قبلی دریافت نشد؛ ابتدا آن را دوباره بررسی کنید.`;
+    if (student && requestsLoading) return `کلاس انتخابی شما: ${selectedClass.title}. در حال دریافت وضعیت درخواست شما هستیم.`;
+    const status = requestState[selectedClass.id];
+    const statusLabel = { pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" }[status];
+    if (statusLabel) return `وضعیت درخواست کلاس «${selectedClass.title}»: ${statusLabel}.`;
+    if (student && requestsReady) return `کلاس انتخابی شما: ${selectedClass.title}. هنوز درخواستی برای این کلاس ثبت نکرده‌اید.`;
+    return `کلاس انتخابی شما: ${selectedClass.title}. پس از ورود با حساب قرآن‌آموز می‌توانید وضعیت و امکان ثبت درخواست را بررسی کنید.`;
+  }
+
   return <PublicLayout><div className="public-container public-page-space public-course-detail-page">
     {resource.loading ? <PublicLoading rows={1} /> : resource.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to="/courses"><ArrowBackRounded /> بازگشت به دوره‌ها</Link>
@@ -371,7 +385,7 @@ export function PublicCourseDetailPage() {
       </article>
       <section className="public-available-classes">
         <PublicSectionHeading eyebrow="برنامه و ثبت‌نام" title="کلاس‌های زمان‌بندی‌شده" />
-        {selectedClass && <p className="public-selected-class-note" role="status">کلاس انتخابی شما: {selectedClass.title}. پس از ورود، می‌توانید درخواست همین کلاس را ثبت کنید.</p>}
+        {selectedClass && <p className="public-selected-class-note" role="status">{selectedClassMessage()}</p>}
         {requestsError && student && <p className="public-request-read-error" role="alert">وضعیت درخواست‌های قبلی دریافت نشد؛ برای جلوگیری از ثبت درخواست تکراری، ابتدا دوباره آن‌ها را بررسی کنید.</p>}
         {resource.data.classes.length ? <div className="public-classes-list">{resource.data.classes.map((item) => {
           const isSelected = selectedClass?.id === item.id;
@@ -403,20 +417,79 @@ export function PublicCourseDetailPage() {
 function PublicProfilePage({ kind }) {
   const { slug } = useParams(); const [retry, setRetry] = useRetryKey();
   const profile = usePublicResource(`/${kind}s/${encodeURIComponent(slug)}?retry=${retry}`);
-  const courses = usePublicResource(`/courses?owner_slug=${encodeURIComponent(slug)}&limit=24&retry=${retry}`);
   const teacher = kind === "teacher";
   return <PublicLayout><div className="public-container public-page-space">
-    {profile.loading ? <PublicLoading rows={1} /> : profile.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
-      <Link className="public-back-link" to="/">بازگشت به خانه</Link>
+    {profile.loading ? <PublicLoading rows={1} /> : profile.error ? profile.status === 404 ? <PublicEmpty title="این صفحهٔ عمومی پیدا نشد." action={<Link className="public-button public-button-outline" to={`/${kind}s`}>بازگشت به فهرست</Link>} /> : <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
+      <Link className="public-back-link" to={`/${kind}s`}>بازگشت به فهرست {teacher ? "مربیان" : "مؤسسه‌ها"}</Link>
       <section className="public-profile-hero"><span className="public-profile-hero-icon">{teacher ? <SchoolRounded /> : <LocationCityRounded />}</span>
         <span className="public-eyebrow">{teacher ? "مربی تأییدشده" : "مؤسسهٔ فعال"}</span><h1>{profile.data.display_name}</h1><p>{profile.data.tagline}</p><div>{profile.data.category}</div>
-      </section><div className="public-profile-summary"><h2>درباره</h2><p>{profile.data.summary}</p></div>
+      </section>{profile.data.summary && <div className="public-profile-summary"><h2>درباره</h2><p>{profile.data.summary}</p></div>}
+      {!teacher && <section className="public-profile-related"><PublicSectionHeading eyebrow="همراهان مؤسسه" title="مربیان تأییدشدهٔ این مؤسسه" />
+        {profile.data.affiliated_teachers?.length ? <div className="public-profile-grid">{profile.data.affiliated_teachers.map((item) => <PublicProfileCard key={item.slug} profile={item} kind="teacher" />)}</div> : <PublicEmpty title="مربی عمومی تأییدشده‌ای برای نمایش وجود ندارد." />}
+      </section>}
       <section><PublicSectionHeading eyebrow="محتوای عمومی" title="دوره‌های تأییدشده" />
-        {courses.loading ? <PublicLoading /> : courses.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : courses.data.items.length ? <div className="public-card-grid">{courses.data.items.map((course) => <PublicCourseCard key={course.id} course={course} />)}</div> : <PublicEmpty title="دورهٔ عمومی فعالی برای نمایش وجود ندارد." />}
+        {profile.data.courses?.length ? <div className="public-profile-course-list">{profile.data.courses.map((course) => <article className="public-profile-course" key={course.id}>
+          <PublicCourseCard course={course} />
+          {course.classes?.length > 0 && <div className="public-profile-course-classes"><h3>کلاس‌های زمان‌بندی‌شده</h3><div>{course.classes.map((item) => <div className="public-profile-class" key={item.id}>
+            <b>{item.title}</b><span>{formatPersianDate(item.start_date)} تا {formatPersianDate(item.end_date)}</span>
+            {item.weekly_schedule?.length > 0 && <small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]} ${formatTehranTime(slot.starts_at)} تا ${formatTehranTime(slot.ends_at)}`).join(" · ")}</small>}
+            <small>ظرفیت کل: {formatPersianNumber(item.capacity)} نفر</small>
+          </div>)}</div></div>}
+        </article>)}</div> : <PublicEmpty title="دورهٔ عمومی فعالی برای نمایش وجود ندارد." />}
       </section>
     </>}
   </div></PublicLayout>;
 }
 
+function PublicDirectoryPage({ kind }) {
+  const [params, setParams] = useSearchParams();
+  const [input, setInput] = useState(params.get("search") || "");
+  const [retry, setRetry] = useRetryKey();
+  useEffect(() => setInput(params.get("search") || ""), [params]);
+  const search = params.get("search")?.trim() || "";
+  const category = params.get("category") || "";
+  const parsedOffset = Number(params.get("offset") || 0);
+  const offset = Number.isSafeInteger(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+  const limit = 12;
+  const query = new URLSearchParams();
+  if (search) query.set("search", search);
+  if (category) query.set("category", category);
+  query.set("limit", String(limit)); query.set("offset", String(offset)); query.set("retry", String(retry));
+  const resource = usePublicResource(`/${kind}s?${query}`);
+  const teacher = kind === "teacher";
+  const title = teacher ? "مربیان تأییدشده" : "مؤسسه‌های فعال";
+  const heading = teacher ? "همراه یادگیری خود را پیدا کنید" : "مؤسسه‌های آموزشی را بشناسید";
+  const total = resource.data?.total || 0;
+  const hasFilters = Boolean(search || category || input.trim());
+  function submit(event) {
+    event.preventDefault(); const next = new URLSearchParams(params);
+    input.trim() ? next.set("search", input.trim()) : next.delete("search"); next.delete("offset"); setParams(next);
+  }
+  function reset() { setInput(""); setParams({}); }
+  function page(nextOffset) { const next = new URLSearchParams(params); next.set("offset", String(Math.max(0, nextOffset))); setParams(next); }
+  const start = total === 0 ? 0 : offset + 1;
+  const end = Math.min(offset + limit, total);
+  return <PublicLayout><div className="public-container public-page-space public-directory-page">
+    <header className="public-page-intro public-directory-intro"><span className="public-eyebrow">فهرست عمومی دارالقرآن</span><h1>{heading}</h1><p>پروفایل‌های تأییدشده و اطلاعات عمومی منتشرشده را جست‌وجو کنید.</p></header>
+    <section className="public-directory-controls" aria-label={`جست‌وجوی ${title}`}>
+      <form className="public-search-bar public-directory-search" onSubmit={submit} role="search"><SearchRounded aria-hidden="true" /><input aria-label={`جست‌وجو در ${title}`} value={input} onChange={(event) => setInput(event.target.value)} placeholder={teacher ? "نام، موضوع یا دسته‌بندی مربی" : "نام، موضوع یا دسته‌بندی مؤسسه"} /><button className="public-button" type="submit">جست‌وجو</button></form>
+      <div className="public-directory-filter-row">
+        <label className="public-catalog-filter">دسته‌بندی <select aria-label="فیلتر دسته‌بندی" value={category} disabled={resource.loading || resource.error} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("category", event.target.value) : next.delete("category"); next.delete("offset"); setParams(next); }}><option value="">همهٔ دسته‌ها</option>{resource.data?.categories?.map((item) => <option value={item} key={item}>{item}</option>)}</select></label>
+        {resource.data && <span className="public-catalog-count" role="status">{formatPersianNumber(total)} {teacher ? "مربی" : "مؤسسه"}</span>}
+        {hasFilters && <button className="public-catalog-reset" type="button" onClick={reset}>پاک‌کردن فیلترها</button>}
+      </div>
+    </section>
+    {resource.loading ? <PublicLoading rows={3} /> : resource.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : resource.data.items.length ? <>
+      <div className="public-profile-grid public-directory-grid">{resource.data.items.map((profile) => <PublicProfileCard key={profile.slug} profile={profile} kind={kind} showSummary />)}</div>
+      <div className="public-directory-pagination"><span>{formatPersianNumber(start)}–{formatPersianNumber(end)} از {formatPersianNumber(total)}</span><div>
+        <button type="button" className="public-button public-button-outline" disabled={offset === 0} onClick={() => page(offset - limit)}>قبلی</button>
+        <button type="button" className="public-button public-button-outline" disabled={offset + limit >= total} onClick={() => page(offset + limit)}>بعدی</button>
+      </div></div>
+    </> : <PublicEmpty title={hasFilters ? "نتیجه‌ای با این جست‌وجو پیدا نشد." : `${title} عمومی برای نمایش وجود ندارد.`} action={hasFilters ? <button className="public-button public-button-outline" type="button" onClick={reset}>پاک‌کردن فیلترها</button> : null} />}
+  </div></PublicLayout>;
+}
+
 export function PublicTeacherProfilePage() { return <PublicProfilePage kind="teacher" />; }
 export function PublicInstitutionProfilePage() { return <PublicProfilePage kind="institution" />; }
+export function PublicTeacherDirectoryPage() { return <PublicDirectoryPage kind="teacher" />; }
+export function PublicInstitutionDirectoryPage() { return <PublicDirectoryPage kind="institution" />; }

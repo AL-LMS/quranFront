@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicHomePage, PublicCourseCatalogPage, PublicCourseDetailPage } from "./PublicExperience";
+import { PublicHomePage, PublicCourseCatalogPage, PublicCourseDetailPage, PublicTeacherDirectoryPage, PublicInstitutionDirectoryPage, PublicTeacherProfilePage, PublicInstitutionProfilePage } from "./PublicExperience";
 import { PublicCourseCard } from "./PublicComponents";
 import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
@@ -64,7 +64,7 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(await screen.findByText("آشنایی با تجوید")).toBeInTheDocument();
     expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
     expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /ثبت‌نام/ })[0]).toHaveAttribute("href", "/signup");
+    expect(screen.getAllByRole("link", { name: /ثبت‌نام/ })[0]).toHaveAttribute("href", "/__integration/g07-auth/signup");
   });
 
   it("searches the real catalog and shows an explicit error instead of mock content", async () => {
@@ -79,6 +79,62 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("فهرست عمومی در دسترس نیست");
     await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=unknown"), expect.any(Object)));
     expect(screen.queryByText("دورهٔ نمونه")).not.toBeInTheDocument();
+  });
+
+  it("keeps directory filters, result counts, and pagination connected to public endpoints", async () => {
+    publicRequest.mockImplementation((path) => {
+      if (path.startsWith("/teachers")) return Promise.resolve({
+        items: [{ slug: "teacher-a", display_name: "مربی الف", summary: "معرفی عمومی تأییدشده", category: "قرآن" }],
+        total: 14, limit: 12, offset: Number(new URLSearchParams(path.split("?")[1]).get("offset")), categories: ["قرآن"],
+      });
+      return Promise.resolve({ items: [], total: 0, limit: 12, offset: 0, categories: [] });
+    });
+    render(<MemoryRouter initialEntries={["/teachers?search=تجوید&category=قرآن"]}>
+      <Routes><Route path="/teachers" element={<PublicTeacherDirectoryPage />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "همراه یادگیری خود را پیدا کنید" })).toBeInTheDocument();
+    expect(screen.getByText("۱۴ مربی")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "جست‌وجو در مربیان تأییدشده" })).toHaveValue("تجوید");
+    expect(screen.getByText("معرفی عمومی تأییدشده")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "بعدی" }));
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("offset=12"), expect.any(Object)));
+  });
+
+  it("loads the dedicated institution directory from its own public endpoint", async () => {
+    publicRequest.mockResolvedValue({ items: [{ slug: "institution-a", display_name: "مؤسسه الف", category: "قرآن" }], total: 1, limit: 12, offset: 0, categories: ["قرآن"] });
+    render(<MemoryRouter initialEntries={["/institutions"]}>
+      <Routes><Route path="/institutions" element={<PublicInstitutionDirectoryPage />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "مؤسسه‌های آموزشی را بشناسید" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /مؤسسه الف/ })).toHaveAttribute("href", "/institutions/institution-a");
+    expect(publicRequest).toHaveBeenCalledWith(expect.stringMatching(/^\/institutions\?/), expect.any(Object));
+  });
+
+  it("renders real profile courses, scheduled classes, and approved affiliated teachers", async () => {
+    const profile = {
+      slug: "darolquran", display_name: "مؤسسهٔ دارالقرآن", summary: "معرفی عمومی تأییدشده", category: "قرآن",
+      affiliated_teachers: [{ slug: "teacher-a", display_name: "مربی الف", category: "قرآن" }],
+      courses: [{ id: COURSE_ID, title: "دورهٔ روخوانی", category: "قرآن", owner_type: "institution", owner_slug: "darolquran", owner_name: "مؤسسهٔ دارالقرآن", available_class_count: 1,
+        classes: [{ id: CLASS_ID, title: "کلاس عصر", capacity: 12, start_date: "2027-03-21", end_date: "2027-05-01" }] }],
+    };
+    publicRequest.mockResolvedValue(profile);
+    render(<MemoryRouter initialEntries={["/institutions/darolquran"]}>
+      <Routes><Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "مؤسسهٔ دارالقرآن" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "مربیان تأییدشدهٔ این مؤسسه" })).toBeInTheDocument();
+    expect(screen.getByText("دورهٔ روخوانی")).toBeInTheDocument();
+    expect(screen.getByText("کلاس عصر")).toBeInTheDocument();
+    expect(screen.getByText("مربی الف")).toBeInTheDocument();
+  });
+
+  it("shows a not-found state for a profile removed from the approved public projection", async () => {
+    publicRequest.mockRejectedValue({ status: 404, code: "not_found" });
+    render(<MemoryRouter initialEntries={["/teachers/no-longer-public"]}>
+      <Routes><Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByText("این صفحهٔ عمومی پیدا نشد.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "بازگشت به فهرست" })).toHaveAttribute("href", "/teachers");
   });
 
   it("routes homepage course searches into the existing API-backed catalog", async () => {
@@ -174,6 +230,16 @@ describe("public experience uses the real public HTTP contract", () => {
       expect(enrollmentApi.requestClassEnrollment).not.toHaveBeenCalled();
     }
   );
+
+  it("uses the student's actual selected-class request status in the route notice", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [{ class_id: CLASS_ID, status: "pending" }] });
+    render(<MemoryRouter initialEntries={[`/courses/${COURSE_ID}?class=${CLASS_ID}`]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByText(/وضعیت درخواست کلاس «کلاس نوبت عصر»: در انتظار بررسی/)).toBeInTheDocument();
+  });
 
   it("turns an enrollment conflict without an existing request into the authoritative full state", async () => {
     publicRequest.mockResolvedValue(detailPayload());
@@ -276,12 +342,20 @@ describe("public navigation accessibility", () => {
     const menuButton = screen.getByRole("button", { name: "نمایش فهرست" });
     fireEvent.click(menuButton);
 
-    expect(screen.getByRole("link", { name: "ورود به حساب" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "ورود به حساب" })).toHaveAttribute("href", "/__integration/g07-auth/login");
     expect(menuButton).toHaveAttribute("aria-expanded", "true");
     fireEvent.keyDown(document, { key: "Escape" });
 
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(menuButton).toHaveFocus();
+  });
+
+  it("replaces public login actions with the role-authorized dashboard link for a verified session", async () => {
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "institution", approval_state: "approved" });
+    renderShell();
+    expect(await screen.findByRole("link", { name: /پنل من/ })).toHaveAttribute("href", "/__integration/g07-auth/dashboard");
+    const navigation = screen.getByRole("navigation", { name: "ناوبری عمومی" });
+    expect(within(navigation).queryByRole("link", { name: "ورود" })).toBeNull();
   });
 
   it("dismisses the mobile menu after outside interaction and route navigation", () => {

@@ -6,27 +6,24 @@ import MenuRounded from "@mui/icons-material/MenuRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
+import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
 import "../../design-system/alLmsDesignSystem.css";
 import "./publicExperience.css";
 
-const AUTH_ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
-  ? "/__integration/g08-admin"
+const AUTH_ROOT = import.meta.env.DEV
+  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
   : "";
-
-function SectionLink({ href, children, onClick, current }) {
-  return <a href={href} className={current ? "public-nav-link active" : "public-nav-link"}
-    aria-current={current ? "location" : undefined} onClick={onClick}>{children}</a>;
-}
+const AUTH_API = createGreenfield07HttpApi();
 
 function RouteLinks({ onNavigate }) {
   const location = useLocation();
-  const teachersActive = location.pathname === "/" && location.hash === "#teachers";
-  const institutionsActive = location.pathname === "/" && location.hash === "#institutions";
+  const teachersActive = location.pathname === "/teachers" || location.pathname.startsWith("/teachers/");
+  const institutionsActive = location.pathname === "/institutions" || location.pathname.startsWith("/institutions/");
   return <>
     <NavLink to="/" end className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>خانه</NavLink>
     <NavLink to="/courses" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>دوره‌ها</NavLink>
-    <SectionLink href="/#teachers" onClick={onNavigate} current={teachersActive}>مربیان</SectionLink>
-    <SectionLink href="/#institutions" onClick={onNavigate} current={institutionsActive}>مؤسسه‌ها</SectionLink>
+    <NavLink to="/teachers" className={`public-nav-link${teachersActive ? " active" : ""}`} onClick={onNavigate}>مربیان</NavLink>
+    <NavLink to="/institutions" className={`public-nav-link${institutionsActive ? " active" : ""}`} onClick={onNavigate}>مؤسسه‌ها</NavLink>
   </>;
 }
 
@@ -36,6 +33,23 @@ export function PublicNavbar() {
   const menuButtonRef = useRef(null);
   const mobileMenuRef = useRef(null);
   const location = useLocation();
+  const [dashboardHref, setDashboardHref] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    AUTH_API.profile().then((profile) => {
+      if (!active || !profile) return;
+      const { primary_role: role, approval_state: approval } = profile;
+      if (["pending", "rejected"].includes(approval) && ["teacher", "institution"].includes(role)) {
+        setDashboardHref(`${AUTH_ROOT}/application`);
+        return;
+      }
+      if (!["approved", "not_required"].includes(approval)) return;
+      const route = { institution: "dashboard", teacher: "teacher", student: "student", platform_admin: "platform" }[role];
+      if (route) setDashboardHref(`${AUTH_ROOT}/${route}`);
+    }).catch(() => { if (active) setDashboardHref(null); });
+    return () => { active = false; };
+  }, [location.pathname]);
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname, location.search, location.hash]);
 
@@ -69,8 +83,10 @@ export function PublicNavbar() {
       <div className="public-desktop-links"><div className="public-nav-links"><RouteLinks /></div></div>
       <div className="public-nav-actions">
         <ThemeSwitcher compact />
-        <Link className="public-login-link" to={`${AUTH_ROOT}/login`}>ورود</Link>
-        <Link className="public-signup-link" to={`${AUTH_ROOT}/signup`}>ثبت‌نام <ArrowBackRounded fontSize="small" /></Link>
+        {dashboardHref ? <Link className="public-signup-link public-dashboard-link" to={dashboardHref}>پنل من <ArrowBackRounded fontSize="small" /></Link> : <>
+          <Link className="public-login-link" to={`${AUTH_ROOT}/login`}>ورود</Link>
+          <Link className="public-signup-link" to={`${AUTH_ROOT}/signup`}>ثبت‌نام <ArrowBackRounded fontSize="small" /></Link>
+        </>}
         <button ref={menuButtonRef} className="public-menu-button" type="button"
           aria-label={menuOpen ? "بستن فهرست" : "نمایش فهرست"} aria-expanded={menuOpen}
           aria-controls="public-mobile-menu" onClick={() => setMenuOpen((open) => !open)}>
@@ -83,7 +99,7 @@ export function PublicNavbar() {
       aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
       <nav className="public-mobile-links" aria-label="فهرست موبایل">
         <RouteLinks onNavigate={closeMenu} />
-        <Link className="public-mobile-login" to={`${AUTH_ROOT}/login`} onClick={closeMenu}>ورود به حساب</Link>
+        {dashboardHref ? <Link className="public-mobile-login" to={dashboardHref} onClick={closeMenu}>ورود به پنل من</Link> : <Link className="public-mobile-login" to={`${AUTH_ROOT}/login`} onClick={closeMenu}>ورود به حساب</Link>}
       </nav>
     </div>
   </header>;
@@ -102,8 +118,8 @@ export function PublicFooter() {
       <nav className="public-footer-nav" aria-label="پیوندهای عمومی">
         <span>کاوش</span>
         <Link to="/courses">دوره‌ها</Link>
-        <a href="/#teachers">مربیان</a>
-        <a href="/#institutions">مؤسسه‌ها</a>
+        <Link to="/teachers">مربیان</Link>
+        <Link to="/institutions">مؤسسه‌ها</Link>
       </nav>
       <nav className="public-footer-account" aria-label="حساب کاربری">
         <Link to={`${AUTH_ROOT}/login`}>ورود</Link>

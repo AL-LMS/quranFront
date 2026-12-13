@@ -146,6 +146,68 @@
   .public-page-space { padding-block: 33px 56px; }.public-page-intro h1 { font-size: 27px; }.public-page-intro p { font-size: 12px; }.public-search-bar { flex-wrap: wrap; }.public-search-bar input { flex-basis: calc(100% - 45px); }.public-search-bar .public-button { width: 100%; }.public-filter-row { align-items: flex-start; flex-direction: column; }.public-filter-row select { min-width: min(100%, 240px); }.public-course-detail { grid-template-columns: 1fr; }.public-detail-art { min-height: 195px; }.public-detail-copy { padding: 23px; }.public-detail-copy h1 { font-size: 27px; }.public-class-card { align-items: flex-start; flex-wrap: wrap; gap: 10px; }.public-class-card > div { min-width: calc(100% - 40px); }.public-class-card > span { margin-inline-start: 39px; }.public-profile-hero { padding: 25px 18px; }.public-profile-hero h1 { font-size: 26px; }
 }
 
+/* Public directories and profile projections */
+.public-directory-page { min-height: 55vh; }
+.public-directory-intro { max-width: 760px; margin-inline: auto; text-align: center; }
+.public-directory-intro h1 { margin: 8px 0; color: var(--public-color-text); font-size: clamp(30px, 4vw, 46px); line-height: 1.5; }
+.public-directory-intro p { margin: 0; color: var(--public-color-muted); line-height: 2; }
+.public-directory-controls { max-width: 920px; margin: 30px auto 28px; padding: 18px; border: 1px solid var(--public-color-border); border-radius: 22px; background: var(--public-color-surface); box-shadow: var(--public-shadow-card); }
+.public-directory-search { margin: 0; }
+.public-directory-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 15px; }
+.public-directory-filter-row .public-catalog-count { margin-inline-start: auto; }
+.public-directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.public-directory-grid .public-profile-card { align-items: flex-start; min-height: 150px; }
+.public-profile-card-summary { display: -webkit-box; overflow: hidden; margin-top: 7px; color: var(--public-color-muted); font-size: 11px; line-height: 1.9; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.public-directory-pagination { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 25px; padding-top: 18px; border-top: 1px solid var(--public-color-border); color: var(--public-color-muted); font-size: 12px; }
+.public-directory-pagination > div { display: flex; gap: 8px; }
+.public-directory-pagination button:disabled { opacity: .48; cursor: not-allowed; }
+.public-profile-related { margin-block: 36px; }
+.public-profile-course-list { display: grid; gap: 22px; }
+.public-profile-course { overflow: hidden; border: 1px solid var(--public-color-border); border-radius: 22px; background: var(--public-color-surface); box-shadow: var(--public-shadow-card); }
+.public-profile-course > .public-course-card { border: 0; border-radius: 0; box-shadow: none; }
+.public-profile-course > .public-course-card { min-height: 0; }
+.public-profile-course-classes { padding: 18px 20px 20px; border-top: 1px solid var(--public-color-border); }
+.public-profile-course-classes h3 { margin: 0 0 13px; color: var(--public-color-text); font-size: 14px; }
+.public-profile-course-classes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.public-profile-class { display: grid; gap: 4px; padding: 13px 15px; border: 1px solid var(--public-color-border); border-radius: 14px; color: var(--public-color-muted); background: var(--public-color-accent); font-size: 11px; }
+.public-profile-class b { color: var(--public-color-text); font-size: 13px; }
+.public-profile-class small { color: var(--public-color-muted); font-size: 10px; }
+.public-dashboard-link { min-height: 42px; }
+.public-class-card > .public-class-icon { margin: 0; align-self: start; }
+.public-class-card > .public-class-main { min-width: 0; }
+.public-class-card > .public-class-action-area { min-width: 0; }
+.public-class-action-area > * { max-width: 100%; }
+.public-text-action { display: inline-flex; align-items: center; gap: 5px; color: var(--public-brand); font-size: 12px; font-weight: 900; text-decoration: none; }
+.public-text-action svg { width: 18px; }
+.public-text-action:hover { color: var(--public-color-gold); }
+.public-text-action:focus-visible, .public-directory-pagination button:focus-visible { outline: 3px solid var(--public-color-gold); outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .public-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-directory-controls { margin-top: 22px; }
+  .public-class-card { grid-template-columns: 42px minmax(0, 1fr); }
+  .public-class-card > .public-class-icon { margin: 0; }
+  .public-class-action-area { grid-column: 2; align-items: flex-start; width: 100%; }
+  .public-class-action-area .public-enrollment-guest-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(100%, 460px); }
+}
+@media (max-width: 640px) {
+  .public-directory-intro { text-align: right; }
+  .public-directory-intro h1 { font-size: 27px; }
+  .public-directory-controls { margin: 20px 0; padding: 12px; border-radius: 17px; }
+  .public-directory-filter-row { align-items: stretch; flex-direction: column; }
+  .public-directory-filter-row .public-catalog-count { margin-inline-start: 0; }
+  .public-directory-grid { grid-template-columns: 1fr; }
+  .public-directory-grid .public-profile-card { min-height: 120px; }
+  .public-directory-pagination { align-items: stretch; flex-direction: column; }
+  .public-directory-pagination > div { width: 100%; }
+  .public-directory-pagination button { flex: 1; }
+  .public-profile-course-classes { padding: 14px; }
+  .public-profile-course-classes > div { grid-template-columns: 1fr; }
+  .public-class-card > .public-class-icon { margin: 0 !important; }
+  .public-class-card > .public-class-action-area { grid-column: 2; }
+  .public-class-action-area .public-enrollment-guest-actions { grid-template-columns: 1fr; width: 100%; }
+}
+
 /* Public experience v1: shared, semantic shell tokens and responsive navigation. */
 .public-experience {
   --public-content-width: 1200px;
@@ -737,4 +799,17 @@
   .public-enrollment-guest-actions { grid-template-columns: 1fr; width: 100%; }
   .public-enrollment-status { justify-content: flex-start; width: fit-content; }
   .public-no-enrollment { align-items: flex-start; font-size: 11px; }
+}
+
+/* Final responsive overrides for public profile/directory and course class rows. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .public-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-class-card { grid-template-columns: 42px minmax(0, 1fr); }
+  .public-class-card > .public-class-icon { margin: 0; }
+  .public-class-card > .public-class-action-area { grid-column: 2; align-items: flex-start; }
+  .public-class-action-area .public-enrollment-guest-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(100%, 460px); }
+}
+@media (max-width: 640px) {
+  .public-class-card > .public-class-icon { margin: 0 !important; }
+  .public-directory-grid { grid-template-columns: 1fr; }
 }
