@@ -5,6 +5,7 @@ import Greenfield07AuthRoutes, { secondsUntilChallengeExpiry, selectInstitutionA
 
 const api = vi.hoisted(() => ({
   signup: vi.fn(), requestRegistrationOtp: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
+  requestPasswordRecovery: vi.fn(), resetPassword: vi.fn(),
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
   studentClasses: vi.fn(), studentEnrollmentRequests: vi.fn(),
@@ -42,6 +43,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.verifyPhone.mockResolvedValue({ accountId: "acct", primaryRole: "student", approvalState: "not_required" });
     api.signinPassword.mockResolvedValue({ authenticated: true });
     api.requestSigninOtp.mockResolvedValue({ challengeId: "otp-1", expiresIn: 300 });
+    api.requestPasswordRecovery.mockResolvedValue({ challengeId: "recovery-1", expiresIn: 300 });
+    api.resetPassword.mockResolvedValue({ passwordReset: true });
     api.signinOtp.mockResolvedValue({ authenticated: true });
     api.session.mockResolvedValue({ authenticated: true, account_id: "account-1" });
     api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "approved" });
@@ -101,6 +104,36 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     await screen.findByRole("heading", { name: "تکمیل درخواست همکاری" });
     expect(api.myApplication).toHaveBeenCalledTimes(1);
     expect(api.adminSummary).not.toHaveBeenCalled();
+  });
+
+  it("requests recovery without exposing account details and completes one-time reset", async () => {
+    renderAt("/__integration/g07-auth/login");
+    fireEvent.click(screen.getByRole("link", { name: "رمز عبور را فراموش کرده‌اید؟" }));
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.click(screen.getByRole("button", { name: "درخواست کد بازیابی" }));
+    await screen.findByRole("heading", { name: "رمز تازه انتخاب کنید" });
+    expect(api.requestPasswordRecovery).toHaveBeenCalledWith("09120000001");
+    fireEvent.change(screen.getByLabelText("کد تأیید"), { target: { value: "۱۲۳۴۵۶" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "new-password-123" } });
+    fireEvent.change(screen.getByLabelText("تکرار رمز تازه"), { target: { value: "new-password-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ رمز تازه" }));
+    await screen.findByRole("heading", { name: "رمز عبور به‌روز شد" });
+    expect(api.resetPassword).toHaveBeenCalledWith({ challengeId: "recovery-1", code: "123456", password: "new-password-123", passwordConfirmation: "new-password-123" });
+  });
+
+  it("shows a generic verification error for an expired or reused recovery code", async () => {
+    api.resetPassword.mockRejectedValue({ status: 401, code: "invalid_credentials" });
+    renderAt("/__integration/g07-auth/password-recovery/verify");
+    fireEvent.click(screen.getByRole("link", { name: "درخواست کد تازه" }));
+    await screen.findByRole("heading", { name: "تنظیم دوبارهٔ رمز عبور" });
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.click(screen.getByRole("button", { name: "درخواست کد بازیابی" }));
+    await screen.findByRole("heading", { name: "رمز تازه انتخاب کنید" });
+    fireEvent.change(screen.getByLabelText("کد تأیید"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "new-password-123" } });
+    fireEvent.change(screen.getByLabelText("تکرار رمز تازه"), { target: { value: "new-password-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ رمز تازه" }));
+    await screen.findByText("کد معتبر نیست، منقضی شده یا قبلاً استفاده شده است. می‌توانید کد تازه‌ای درخواست کنید.");
   });
 
   it("lets applicants complete a rejected profile and submit it for renewed review", async () => {
@@ -292,7 +325,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     const destination = "/courses/6b3e7242-5589-4dec-8816-2113993092d4";
     const selected = `${destination}?class=c680a3d8-6e91-4df2-9127-4a7604c362ef`;
     renderAt("/__integration/g07-auth/login?return_to=" + encodeURIComponent(selected));
-    expect(screen.getByRole("navigation", { name: "روش ورود" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "انتخاب روش ورود" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ورود با رمز عبور" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "ورود با پیامک" })).toHaveAttribute("href", expect.stringContaining("send-otp?return_to="));
   });
@@ -324,11 +357,10 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(screen.getByRole("heading", { name: "دسترسی مجاز نیست" })).toBeInTheDocument();
   });
 
-  it("uses premium completion and non-recovery copy on password entry", () => {
+  it("uses premium completion and exposes the working password recovery route", () => {
     renderAt("/__integration/g07-auth/login");
     expect(within(screen.getByRole("complementary", { name: "معرفی سامانه دارالقرآن" })).getByText("اقرأ")).toBeInTheDocument();
-    expect(screen.getByText("بازیابی حساب از این درگاه ارائه نمی‌شود")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /بازیابی/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "رمز عبور را فراموش کرده‌اید؟" })).toHaveAttribute("href", "/__integration/g07-auth/password-recovery");
   });
 
   it("keeps the authoritative dashboard visible when logout has an unknown failure", async () => {

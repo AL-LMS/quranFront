@@ -59,18 +59,21 @@ function PremiumShell({ eyebrow = "حساب امن شما", title, description, 
 
 function AuthenticationMethod({ active, location, children }) {
   const returnTo = readPublicCourseReturn(location.search);
-  return <nav className="g07-auth-method" aria-label="روش ورود">
+  return <div className="m3-auth-method" role="group" aria-label="انتخاب روش ورود">
     <Link to={authHrefWithReturn(ROOT, "login", returnTo)} aria-current={active === "password" ? "page" : undefined}>ورود با رمز عبور</Link>
     <Link to={authHrefWithReturn(ROOT, "send-otp", returnTo)} aria-current={active === "otp" ? "page" : undefined}>ورود با پیامک</Link>
     {children}
-  </nav>;
+  </div>;
 }
 
 function RegistrationProgress({ step }) {
-  return <ol className="g07-registration-progress" aria-label="مراحل ثبت‌نام">
-    <li className={step === 1 ? "is-current" : "is-complete"} aria-current={step === 1 ? "step" : undefined}><span>۱</span><b>ایجاد حساب</b></li>
-    <li className={step === 2 ? "is-current" : ""} aria-current={step === 2 ? "step" : undefined}><span>۲</span><b>تأیید شمارهٔ همراه</b></li>
-  </ol>;
+  return <div className="g07-registration-progress">
+    <ol aria-label="مراحل ثبت‌نام">
+      <li className={step === 1 ? "is-current" : "is-complete"} aria-current={step === 1 ? "step" : undefined}><span>۱</span><b>ایجاد حساب</b></li>
+      <li className={step === 2 ? "is-current" : ""} aria-current={step === 2 ? "step" : undefined}><span>۲</span><b>تأیید شمارهٔ همراه</b></li>
+    </ol>
+    <span className={`g07-registration-connector${step === 2 ? " is-complete" : ""}`} aria-hidden="true" />
+  </div>;
 }
 
 function authErrorText(error, context = "general") {
@@ -112,8 +115,8 @@ function useChallengeCountdown(challenge) {
 function Phone({ value, onChange, error }) {
   return <PhoneField label="شمارهٔ همراه" value={value} onChange={onChange} error={error} />;
 }
-function Password({ value, onChange, error, newPassword = false }) {
-  return <PasswordField label="رمز عبور" value={value} onChange={onChange} error={error}
+function Password({ value, onChange, error, newPassword = false, label = "رمز عبور" }) {
+  return <PasswordField label={label} value={value} onChange={onChange} error={error}
     autoComplete={newPassword ? "new-password" : "current-password"}
     hint={newPassword ? "حداقل ۱۲ نویسه انتخاب کنید." : undefined} />;
 }
@@ -190,10 +193,79 @@ function Login() {
       <Phone value={phone} onChange={(value) => { setPhone(value); setValidation((current) => ({ ...current, phone: "" })); }} error={validation.phone} />
       <Password value={password} onChange={(event) => { setPassword(event.target.value); setValidation((current) => ({ ...current, password: "" })); }} error={validation.password} />
       <div className="m3-form-between"><span className="m3-form-secure"><LockOutlined fontSize="small" /> ورود ایمن</span>
-        <span className="m3-form-help-unavailable">بازیابی حساب از این درگاه ارائه نمی‌شود</span></div>
+        <Link className="g07-recovery-link" to={authHrefWithReturn(ROOT, "password-recovery", readPublicCourseReturn(location.search))}>رمز عبور را فراموش کرده‌اید؟</Link></div>
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>ورود به حساب</Submit>
     </form>
+  </PremiumShell>;
+}
+
+function PasswordRecoveryRequest() {
+  const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
+  const [phone, setPhone] = useState(() => location.state?.phone || "");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [sent, setSent] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!v2DomesticPhonePattern.test(phone)) { setError({ status: 400, code: "invalid_request" }); return; }
+    setBusy(true);
+    try {
+      const challenge = await API.requestPasswordRecovery(phone);
+      setChallenge({ ...challenge, phone, purpose: "password_recovery", requestedAt: Date.now() });
+      setSent(true);
+      navigate(authHrefWithReturn(ROOT, "password-recovery/verify", readPublicCourseReturn(location.search)), { replace: true });
+    } catch (failure) { setError(failure); } finally { setBusy(false); }
+  }
+  return <PremiumShell eyebrow="بازیابی دسترسی" title="تنظیم دوبارهٔ رمز عبور"
+    description="شمارهٔ همراه حساب را وارد کنید. اگر شماره تأیید شده باشد، کد بازیابی برای آن ارسال می‌شود."
+    footer={<>رمز را به یاد آوردید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>بازگشت به ورود <ChevronLeftRounded fontSize="small" /></Link></>}>
+    <form className="m3-form" onSubmit={submit} noValidate>
+      <Phone value={phone} onChange={(value) => { setPhone(value); setSent(false); }} />
+      <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
+      {sent && <p className="m3-feedback-info" role="status">اگر حسابی با این شماره و تلفن تأییدشده وجود داشته باشد، کد بازیابی ارسال می‌شود.</p>}
+      <Submit busy={busy}>درخواست کد بازیابی</Submit>
+    </form>
+    <div className="m3-subtle-notice"><LockOutlined fontSize="small" /> کد و رمز فقط برای همین درخواست استفاده می‌شوند و در مرورگر ذخیره نمی‌شوند.</div>
+  </PremiumShell>;
+}
+
+function PasswordRecoveryVerify() {
+  const location = useLocation(); const { challenge, setChallenge } = useChallenge();
+  const [code, setCode] = useState(""); const [password, setPassword] = useState(""); const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [done, setDone] = useState(false);
+  const secondsLeft = useChallengeCountdown(challenge); const expired = secondsLeft === 0;
+  const returnTo = readPublicCourseReturn(location.search);
+  if (done) return <PremiumShell eyebrow="بازیابی کامل شد" title="رمز عبور به‌روز شد"
+    description="اکنون می‌توانید با رمز تازه وارد شوید. نشست‌های قبلی نیز پایان یافته‌اند."
+    footer={<Link to={authHrefWithReturn(ROOT, "login", returnTo)}>ورود با رمز تازه <ChevronLeftRounded fontSize="small" /></Link>} />;
+  if (!challenge || challenge.purpose !== "password_recovery") return <PremiumShell eyebrow="بازیابی دسترسی" title="درخواست بازیابی در این نشست موجود نیست"
+    description="برای حفظ امنیت، کد بازیابی در مرورگر نگهداری نمی‌شود. شمارهٔ همراه را دوباره وارد کنید."
+    footer={<Link to={authHrefWithReturn(ROOT, "password-recovery", returnTo)}>درخواست کد تازه <ChevronLeftRounded fontSize="small" /></Link>} />;
+  async function submit(event) {
+    event.preventDefault(); if (busy) return; setError(null);
+    if (expired) { setError("اعتبار کد پایان یافته است. درخواست بازیابی تازه‌ای ثبت کنید."); return; }
+    if (!/^\d{6}$/.test(code)) { setError("کد شش‌رقمی را وارد کنید."); return; }
+    if (password.length < 12) { setError("رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد."); return; }
+    if (password !== confirmation) { setError("تکرار رمز عبور با رمز تازه یکسان نیست."); return; }
+    setBusy(true);
+    try {
+      await API.resetPassword({ challengeId: challenge.challengeId, code, password, passwordConfirmation: confirmation });
+      setPassword(""); setConfirmation(""); setCode(""); setChallenge(null); setDone(true);
+    } catch (failure) { setError(authErrorText(failure, "otp")); } finally { setBusy(false); }
+  }
+  return <PremiumShell eyebrow="تأیید هویت" title="رمز تازه انتخاب کنید"
+    description="کد یک‌بارمصرف و رمز تازه را وارد کنید. هر کد فقط یک‌بار قابل استفاده است."
+    footer={<Link to={authHrefWithReturn(ROOT, "password-recovery", returnTo)} state={{ phone: challenge.phone }}>تغییر شمارهٔ همراه <ChevronLeftRounded fontSize="small" /></Link>}>
+    <div className="m3-otp-callout g07-recovery-callout"><span><LockOutlined /></span><div><span>کد بازیابی برای شمارهٔ تأییدشدهٔ شما ارسال شده است.</span><small>{secondsLeft == null ? "اعتبار کد از پاسخ سامانه دریافت می‌شود." : expired ? "اعتبار این کد پایان یافته است." : `زمان باقی‌مانده: ${Math.floor(secondsLeft / 60).toLocaleString("fa-IR")}:${String(secondsLeft % 60).padStart(2, "0").toLocaleString("fa-IR")}`}</small></div></div>
+    <form className="m3-form" onSubmit={submit} noValidate>
+      <OtpCodeField value={code} onChange={setCode} disabled={busy || expired} />
+      <Password newPassword value={password} onChange={(event) => setPassword(event.target.value)} />
+      <Password newPassword label="تکرار رمز تازه" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+      <Feedback error={typeof error === "string" ? error : error ? authErrorText(error, "otp") : ""} />
+      <Submit busy={busy}>ذخیرهٔ رمز تازه</Submit>
+    </form>
+    {expired && <Link className="m3-secondary-button g07-resend-otp" to={authHrefWithReturn(ROOT, "password-recovery", returnTo)} state={{ phone: challenge.phone }}>درخواست کد تازه</Link>}
   </PremiumShell>;
 }
 
@@ -474,6 +546,8 @@ function Dashboard() {
 export default function Greenfield07AuthRoutes() {
   return <ThemeProvider><Provider><Routes>
     <Route index element={<Navigate to="login" replace />} /><Route path="login" element={<Login />} />
+    <Route path="password-recovery" element={<PasswordRecoveryRequest />} />
+    <Route path="password-recovery/verify" element={<PasswordRecoveryVerify />} />
     <Route path="signup" element={<Signup />} /><Route path="verify-registration" element={<Verify registration />} />
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
