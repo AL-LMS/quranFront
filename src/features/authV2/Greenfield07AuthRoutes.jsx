@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, Outlet, Route, Routes, useNavigate, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate, useLocation, useOutletContext } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
+import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import MenuRounded from "@mui/icons-material/MenuRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import SchoolRounded from "@mui/icons-material/SchoolRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
@@ -14,10 +16,10 @@ import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
-import { StudentEnrollmentLayout, StudentEnrollmentPage } from "../enrollment/StudentEnrollment";
+import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
-import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
+import { AuthShell, Brand, Feedback, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
 import OtpCodeField from "./OtpCodeField";
 import { v2DomesticPhonePattern } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
@@ -427,31 +429,136 @@ function RegistrationComplete() {
   </PremiumShell>;
 }
 
+function ApplicantLayout() {
+  const [state, setState] = useState({ loading: true, profile: null, error: "" });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    Promise.all([API.session(), API.profile(), API.myApplication()]).then(([session, account, application]) => {
+      if (session?.authenticated !== true || session.account_id !== account?.account_id || account.account_id !== application.account_id ||
+          !["teacher", "institution"].includes(account.primary_role) || account.primary_role !== application.primary_role) {
+        throw Object.assign(new Error("وضعیت درخواست در دسترس نیست."), { status: 403, code: "forbidden" });
+      }
+      if (!["pending", "rejected"].includes(account.approval_state)) {
+        if (account.approval_state === "approved" && application.approval_state === "approved") navigate(landingFor(account), { replace: true });
+        else throw Object.assign(new Error("وضعیت درخواست در دسترس نیست."), { status: 403, code: "forbidden" });
+      } else {
+        if (account.approval_state !== application.approval_state) throw Object.assign(new Error("وضعیت درخواست تغییر کرده است. صفحه را تازه‌سازی کنید."), { status: 409, code: "application_conflict" });
+        if (active) setState({ loading: false, profile: account, application, error: "" });
+      }
+    }).catch((failure) => {
+      if (active) setState({ loading: false, profile: null, error: greenfield07ErrorMessage(failure) });
+    });
+    return () => { active = false; };
+  }, [navigate]);
+  async function logout() {
+    if (busy) return;
+    setBusy(true); setLogoutError("");
+    try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); }
+    catch (failure) {
+      try {
+        const session = await API.session();
+        if (session?.authenticated !== true || session.account_id !== state.profile?.account_id) navigate(`${ROOT}/login`, { replace: true });
+        else setLogoutError(greenfield07ErrorMessage(failure));
+      } catch (readFailure) {
+        if (readFailure?.status === 401) navigate(`${ROOT}/login`, { replace: true });
+        else setLogoutError(greenfield07ErrorMessage(failure));
+      }
+    } finally { setBusy(false); }
+  }
+  if (state.loading) return <main className="g08-layout-gate" role="status">در حال دریافت وضعیت درخواست…</main>;
+  if (state.error) return <main className="g08-layout-gate" dir="rtl"><section role="alert"><h1>درخواست حساب</h1><p>{state.error}</p><Link to={`${ROOT}/login`}>ورود دوباره</Link></section></main>;
+  const roleLabel = state.profile.primary_role === "teacher" ? "مربی" : "مؤسسه";
+  const mobileNav = (mobile = false) => <nav className={mobile ? "g08-layout-mobile-links" : "g08-layout-links"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
+    <NavLink to={`${ROOT}/application`} end className={({ isActive }) => `m3-side-link${isActive ? " m3-side-active" : ""}`} onClick={() => setMobileOpen(false)}><AccountCircleOutlined /><span>درخواست من</span></NavLink>
+  </nav>;
+  const crumb = location.pathname.endsWith("/application") ? "درخواست من" : "درخواست من";
+  return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout g07-applicant-layout" lang="fa" dir="rtl">
+    {mobileOpen && <button className="g08-mobile-scrim" type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} />}
+    <aside className={`m3-dashboard-sidebar g08-persistent-sidebar${mobileOpen ? " g08-mobile-open" : ""}`}>
+      <Link to={`${ROOT}/application`} className="g08-layout-brand" aria-label="دارالقرآن"><Brand /></Link>
+      <div className="m3-sidebar-divider" /><div className="m3-sidebar-heading">درخواست حساب {roleLabel}</div>{mobileNav()}
+      <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><AccountCircleOutlined /><strong>حساب {roleLabel}</strong><span>وضعیت و اطلاعات درخواست</span></div>
+        <button className="m3-side-link m3-logout-side" type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>
+    </aside>
+    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header">
+      <div className="g08-header-start"><button className="g08-mobile-menu-button" type="button" aria-label="باز کردن ناوبری" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><MenuRounded /></button>
+        <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/application`}>حساب {roleLabel}</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
+      <div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><CommunicationCenter role={state.profile.primary_role} /><details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>حساب {roleLabel}</span><AccountCircleOutlined /></summary><div role="menu"><p>درخواست حساب {roleLabel}</p><button type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div></details></div>
+    </header>
+    {mobileOpen && <div className="g08-mobile-drawer">{mobileNav(true)}<button type="button" className="m3-side-link m3-logout-side" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>}
+    {logoutError && <p className="g08-admin-alert" role="alert">{logoutError}</p>}
+    <main className="g08-layout-content"><Outlet context={state.application} /></main></div>
+  </div>;
+}
+
 function ApplicantApplicationPage() {
   const [profile, setProfile] = useState(null); const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
-  const navigate = useNavigate();
-  useEffect(() => { API.myApplication().then((value) => { setProfile(value); setForm({ display_name: value.display_name || "", organization_name: value.organization_name || "", organization_code: value.organization_code || "", summary: value.summary || "" }); }).catch((failure) => setError(greenfield07ErrorMessage(failure))); }, []);
+  const [attempted, setAttempted] = useState(false);
+  const application = useOutletContext();
+  useEffect(() => {
+    if (!application) return;
+    setProfile(application);
+    setForm({ display_name: application.display_name || "", organization_name: application.organization_name || "", organization_code: application.organization_code || "", summary: application.summary || "" });
+  }, [application]);
+  const institution = profile?.primary_role === "institution";
+  const codeValid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form?.organization_code || "");
+  const checks = profile && form ? [
+    form.display_name.trim().length >= 2 && form.display_name.trim().length <= 120,
+    form.summary.trim().length >= 10 && form.summary.trim().length <= 1000,
+    !institution || Boolean(form.organization_name.trim() && form.organization_name.trim().length <= 160),
+    !institution || (codeValid && form.organization_code.length <= 64),
+  ] : [];
+  const completion = checks.length ? Math.round(checks.filter(Boolean).length / checks.length * 100) : 0;
+  const formReady = checks.length > 0 && checks.every(Boolean);
+  const savedProfileReady = profile && Boolean(profile.display_name?.trim() && profile.summary?.trim() &&
+    (!institution || (profile.organization_name?.trim() && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(profile.organization_code || ""))));
+  const fieldErrors = form ? {
+    display_name: form.display_name.trim().length < 2 ? "نام نمایشی دست‌کم ۲ نویسه باشد." : form.display_name.trim().length > 120 ? "نام نمایشی حداکثر ۱۲۰ نویسه باشد." : "",
+    organization_name: institution && !form.organization_name.trim() ? "نام مؤسسه را وارد کنید." : form.organization_name.length > 160 ? "نام مؤسسه حداکثر ۱۶۰ نویسه باشد." : "",
+    organization_code: institution && !codeValid ? "کد باید یک شناسهٔ انگلیسی کوچک با خط تیره میان بخش‌ها باشد." : form.organization_code.length > 64 ? "کد حداکثر ۶۴ نویسه باشد." : "",
+    summary: form.summary.trim().length < 10 ? "معرفی کوتاه دست‌کم ۱۰ نویسه باشد." : form.summary.length > 1000 ? "معرفی کوتاه حداکثر ۱۰۰۰ نویسه باشد." : "",
+  } : {};
   async function save(event) {
-    event.preventDefault(); if (busy) return; setBusy(true); setError(""); setNotice("");
+    event.preventDefault(); if (busy) return; setAttempted(true); setError(""); setNotice("");
+    if (!formReady) { setError("موارد مشخص‌شده را کامل کنید تا درخواست برای بررسی فرستاده شود."); return; }
+    setBusy(true);
     const payload = profile.primary_role === "institution"
       ? form
       : { display_name: form.display_name, summary: form.summary };
     try { const result = await API.updateMyApplication(payload); setProfile(result); setForm({ display_name: result.display_name || "", organization_name: result.organization_name || "", organization_code: result.organization_code || "", summary: result.summary || "" }); setNotice("اطلاعات درخواست ذخیره شد."); }
     catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); }
   }
-  async function logout() { try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } }
   if (!profile || !form) return <PremiumShell title="درخواست حساب" description="در حال دریافت وضعیت درخواست شما…"><div role="status">در حال بارگذاری…</div><Feedback error={error} /></PremiumShell>;
-  return <PremiumShell eyebrow="درخواست حساب" title={profile.approval_state === "approved" ? "درخواست تأیید شد" : "تکمیل درخواست همکاری"} description="وضعیت و اطلاعات درخواست از سامانه دریافت می‌شود." footer={<button className="m3-secondary-button" type="button" onClick={logout}>خروج امن</button>}>
-    <div className="m3-subtle-notice">وضعیت: {profile.approval_state === "pending" ? "در انتظار بررسی" : profile.approval_state === "rejected" ? "نیازمند اصلاح" : "تأییدشده"}</div>
-    {profile.review_reason && <Feedback error={`دلیل بازبینی: ${profile.review_reason}`} />}{notice && <div className="m3-subtle-notice" role="status">{notice}</div>}
-    {profile.approval_state !== "approved" ? <form className="m3-form" onSubmit={save}>
-      <Field label="نام نمایشی" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
-      {profile.primary_role === "institution" && <><Field label="نام مؤسسه" value={form.organization_name} onChange={(e) => setForm({ ...form, organization_name: e.target.value })} /><Field label="کد پیشنهادی مؤسسه" value={form.organization_code} onChange={(e) => setForm({ ...form, organization_code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></>}
-      <label className="m3-field"><span>معرفی کوتاه</span><textarea rows={4} maxLength={1000} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></label>
-      <Feedback error={error} /><Submit busy={busy}>{profile.approval_state === "rejected" ? "اصلاح و ارسال دوباره" : "ذخیرهٔ درخواست"}</Submit>
-    </form> : <p>دسترسی‌های آموزشی فقط پس از تکمیل مسیرهای مربوط در دسترس خواهند بود.</p>}
-  </PremiumShell>;
+  const statusLabel = profile.approval_state === "pending" && !savedProfileReady ? "تکمیل اطلاعات برای بررسی" : profile.approval_state === "pending" ? "در انتظار بررسی" : profile.approval_state === "rejected" ? "نیازمند اصلاح" : "تأییدشده";
+  return <section className="g07-application-page" dir="rtl" lang="fa">
+    <span className="g08-kicker">درخواست حساب {institution ? "مؤسسه" : "مربی"}</span>
+    <h1>{profile.approval_state === "rejected" ? "اصلاح درخواست" : "تکمیل پروفایل درخواست"}</h1>
+    <p className="g07-application-intro">اطلاعات لازم برای بررسی را تکمیل کنید. نام و معرفی درخواست جدا از اطلاعات ورود شماست؛ نمایش عمومی آن‌ها فقط از مسیر انتشار مجاز انجام می‌شود. شمارهٔ همراه و اطلاعات ورود خصوصی می‌مانند.</p>
+    <div className={`g07-application-status is-${profile.approval_state}`}><span>وضعیت درخواست</span><strong>{statusLabel}</strong></div>
+    {profile.review_reason && <div className="m3-feedback m3-feedback-info g07-application-review" role="note"><strong>توضیح مدیر سامانه</strong><p>{profile.review_reason}</p></div>}
+    {profile.approval_state !== "approved" ? <article className="g07-application-card">
+      <div className="g07-application-progress-head"><div><span className="g08-kicker">پیشرفت اطلاعات</span><strong>{formReady ? "آمادهٔ ارسال" : "موارد لازم را تکمیل کنید"}</strong></div><b>{completion.toLocaleString("fa-IR")}٪</b></div>
+      <div className="g07-application-progress" role="progressbar" aria-label="پیشرفت تکمیل درخواست" aria-valuemin="0" aria-valuemax="100" aria-valuenow={completion}><span style={{ width: `${completion}%` }} /></div>
+      <div className="m3-feedback m3-feedback-info g07-application-guidance" role="note">این فرم از فیلدهای فعلی درخواست استفاده می‌کند؛ پیش‌نویس ناقص در سرویس فعلی ذخیره نمی‌شود.</div>
+      {notice && <p className="g07-application-success" role="status">{notice}</p>}
+      <form className="g07-application-form" onSubmit={save} noValidate>
+        <label className="g07-application-field"><span>نام نمایشی <b>*</b></span><input value={form.display_name} minLength={2} maxLength={120} required aria-invalid={attempted && Boolean(fieldErrors.display_name)} aria-describedby="g07-display-help" onChange={(e) => setForm({ ...form, display_name: e.target.value })} /><small id="g07-display-help">{attempted && fieldErrors.display_name ? fieldErrors.display_name : "۲ تا ۱۲۰ نویسه"}</small></label>
+        {institution && <>
+          <label className="g07-application-field"><span>نام مؤسسه <b>*</b></span><input value={form.organization_name} maxLength={160} required aria-invalid={attempted && Boolean(fieldErrors.organization_name)} aria-describedby="g07-org-name-help" onChange={(e) => setForm({ ...form, organization_name: e.target.value })} /><small id="g07-org-name-help">{attempted && fieldErrors.organization_name ? fieldErrors.organization_name : "حداکثر ۱۶۰ نویسه"}</small></label>
+          <label className="g07-application-field"><span>کد پیشنهادی مؤسسه <b>*</b></span><input dir="ltr" value={form.organization_code} maxLength={64} required aria-invalid={attempted && Boolean(fieldErrors.organization_code)} aria-describedby="g07-org-code-help" onChange={(e) => setForm({ ...form, organization_code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /><small id="g07-org-code-help">{attempted && fieldErrors.organization_code ? fieldErrors.organization_code : "حروف کوچک انگلیسی، عدد و خط تیره؛ برای نمونه: dar-alquran"}</small></label>
+        </>}
+        <label className="g07-application-field g07-application-summary"><span>معرفی کوتاه <b>*</b></span><textarea rows={5} minLength={10} maxLength={1000} required value={form.summary} aria-invalid={attempted && Boolean(fieldErrors.summary)} aria-describedby="g07-summary-help" onChange={(e) => setForm({ ...form, summary: e.target.value })} /><small id="g07-summary-help">{attempted && fieldErrors.summary ? fieldErrors.summary : `${form.summary.length.toLocaleString("fa-IR")} از ۱۰۰۰ نویسه · دست‌کم ۱۰ نویسه`}</small></label>
+        <Feedback error={error} />
+        <button className="g07-application-submit" type="submit" disabled={busy}>{busy ? "در حال ذخیره و ارسال…" : profile.approval_state === "rejected" ? "اصلاح و ارسال دوباره" : "ذخیره و ارسال برای بررسی"}</button>
+      </form>
+    </article> : <article className="g07-application-card"><h2>پروفایل تأیید شد</h2><p>برای دسترسی آموزشی، سامانه وضعیت جاری حساب را هنگام ورود بررسی می‌کند.</p></article>}
+  </section>;
 }
 
 function PlatformAdminLayout() {
@@ -556,6 +663,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="classes" element={<StudentLearningDashboard />} />
       <Route path="classes/:classId" element={<StudentClassWorkspace />} />
       <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />
+      <Route path="profile" element={<StudentProfilePage />} />
     </Route>
     <Route path="teacher" element={<TeacherLayout />}>
       <Route index element={<TeacherHome />} />
@@ -566,7 +674,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses/:courseId/classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
-    <Route path="application" element={<ApplicantApplicationPage />} />
+    <Route path="application" element={<ApplicantLayout />}><Route index element={<ApplicantApplicationPage />} /></Route>
     <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />

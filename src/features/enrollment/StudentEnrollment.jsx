@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
+import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
@@ -56,6 +57,7 @@ export function StudentEnrollmentLayout() {
     { path: "student", label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { path: "student/classes", label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
     { path: "student/requests", label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
+    { path: "student/profile", label: "پروفایل من", icon: <BadgeOutlined /> },
   ];
   const nav = (mobile = false) => <nav className={mobile ? "g08-layout-mobile-links" : "g08-layout-links"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
     {links.map((item) => <NavLink key={item.path} to={`${ROOT}/${item.path}`} end={item.end}
@@ -63,7 +65,7 @@ export function StudentEnrollmentLayout() {
       {item.icon}<span>{item.label}</span></NavLink>)}
   </nav>;
   const name = state.profile.display_name || "حساب قرآن‌آموز";
-  const crumb = location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
+  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
   return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
     {mobileOpen && <button className="g08-mobile-scrim" type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} />}
     <aside className={`m3-dashboard-sidebar g08-persistent-sidebar${mobileOpen ? " g08-mobile-open" : ""}`}>
@@ -81,6 +83,59 @@ export function StudentEnrollmentLayout() {
     {logoutError && <p className="g08-admin-alert" role="alert">{logoutError}</p>}
     <main className="g08-layout-content"><Outlet /></main></div>
   </div>;
+}
+
+export function StudentProfilePage() {
+  const [profile, setProfile] = useState({ loading: true, displayName: "", error: "" });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api.studentDisplayName()
+      .then((value) => { if (active) setProfile({ loading: false, displayName: value.display_name || "", error: "" }); })
+      .catch((failure) => { if (active) setProfile({ loading: false, displayName: "", error: greenfield07ErrorMessage(failure) }); });
+    return () => { active = false; };
+  }, []);
+  async function save(event) {
+    event.preventDefault();
+    const displayName = profile.displayName.trim();
+    if (busy) return;
+    if (!displayName || displayName.length > 80) {
+      setError("نام نمایشی را وارد کنید؛ حداکثر ۸۰ نویسه مجاز است.");
+      setMessage("");
+      return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const saved = await api.updateStudentDisplayName(displayName);
+      setProfile((current) => ({ ...current, displayName: saved.display_name }));
+      setMessage("نام نمایشی شما ذخیره شد.");
+    } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
+    finally { setBusy(false); }
+  }
+  if (profile.loading) return <section className="student-profile-page" dir="rtl"><p role="status">در حال دریافت پروفایل…</p></section>;
+  if (profile.error) return <section className="student-profile-page" dir="rtl"><h1>پروفایل من</h1><p role="alert">{profile.error}</p></section>;
+  const complete = Boolean(profile.displayName.trim());
+  return <section className="student-profile-page" dir="rtl" lang="fa">
+    <span className="g08-kicker">فضای قرآن‌آموزی</span>
+    <h1>پروفایل من</h1>
+    <p className="student-profile-intro">نام نمایشی خود را برای نمایش در فهرست کلاس‌هایی که در آن‌ها عضو هستید تنظیم کنید.</p>
+    <article className="student-profile-card">
+      <div className="student-profile-progress-head"><div><span className="g08-kicker">تکمیل پروفایل</span><strong>{complete ? "تکمیل‌شده" : "یک مورد باقی مانده"}</strong></div><b>{complete ? "۱۰۰٪" : "۰٪"}</b></div>
+      <div className="student-profile-progress" role="progressbar" aria-label="پیشرفت پروفایل" aria-valuemin="0" aria-valuemax="100" aria-valuenow={complete ? 100 : 0}><span style={{ width: complete ? "100%" : "0%" }} /></div>
+      <form className="student-profile-form" onSubmit={save} noValidate>
+        <label htmlFor="student-profile-display-name">نام نمایشی <span aria-hidden="true">*</span></label>
+        <input id="student-profile-display-name" autoComplete="nickname" maxLength={80} value={profile.displayName}
+          aria-invalid={Boolean(error)} aria-describedby={error ? "student-profile-error" : "student-profile-help"}
+          onChange={(event) => { setProfile((current) => ({ ...current, displayName: event.target.value })); setError(""); setMessage(""); }} />
+        <small id="student-profile-help">این نام در فهرست کلاس‌های خودتان نمایش داده می‌شود و به‌تنهایی اطلاعات عمومی شما را منتشر نمی‌کند.</small>
+        {error && <p id="student-profile-error" role="alert" className="student-profile-error">{error}</p>}
+        {message && <p role="status" className="student-profile-success">{message}</p>}
+        <button className="g08-course-submit" type="submit" disabled={busy || !profile.displayName.trim()}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پروفایل"}</button>
+      </form>
+    </article>
+  </section>;
 }
 
 function useEnrollmentData(kind) {

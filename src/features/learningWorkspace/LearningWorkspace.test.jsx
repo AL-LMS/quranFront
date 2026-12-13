@@ -228,14 +228,11 @@ describe("Learning Workspace screens", () => {
     }));
   });
 
-  it("updates a student's persisted display name using the authenticated API", async () => {
-    api.updateStudentDisplayName.mockResolvedValue({ display_name: "نام تازه" });
+  it("links the student dashboard to the dedicated profile completion page", async () => {
     render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
-    const field = await screen.findByLabelText("نام نمایشی شما");
-    fireEvent.change(field, { target: { value: "نام تازه" } });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
-    await screen.findByText("نام نمایشی ذخیره شد.");
-    expect(api.updateStudentDisplayName).toHaveBeenCalledWith("نام تازه");
+    expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/profile");
+    expect(api.studentDisplayName).toHaveBeenCalled();
+    expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });
 
   it("creates text content as a draft and only exposes published content to students", async () => {

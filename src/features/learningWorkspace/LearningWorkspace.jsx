@@ -67,14 +67,8 @@ export function StudentLearningDashboard({ kind = "classes" }) {
   const assignments = useResource(() => api.studentAssignmentSummary(), []);
   const exams = useResource(() => api.studentExamSummary(), []);
   const [profile, setProfile] = useState("");
-  const [profileState, setProfileState] = useState("idle");
   const [profileError, setProfileError] = useState("");
   useEffect(() => { api.studentDisplayName().then((value) => setProfile(value.display_name || "")).catch((error) => setProfileError(greenfield07ErrorMessage(error))); }, []);
-  async function saveProfile(event) {
-    event.preventDefault(); setProfileState("saving");
-    try { const result = await api.updateStudentDisplayName(profile); setProfile(result.display_name); setProfileState("saved"); }
-    catch (error) { setProfileState(greenfield07ErrorMessage(error)); }
-  }
   return <section className="learning-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>{kind === "home" ? "فضای یادگیری من" : "کلاس‌های من"}</h1>
     {kind === "home" && <p className="learning-intro">کلاس‌های پذیرفته‌شده و برنامهٔ جلسات شما.</p>}
@@ -84,8 +78,7 @@ export function StudentLearningDashboard({ kind = "classes" }) {
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
     {kind === "home" && <><StudentAttendancePanel state={attendance} /><StudentReportCards /></>}
     {kind === "home" && <AnalyticsPanel role="student" />}
-    {kind === "home" && <form className="learning-profile" onSubmit={saveProfile}><label htmlFor="student-display-name">نام نمایشی شما</label>{profileError && <p role="alert">{profileError}</p>}<div><input id="student-display-name" maxLength={80} value={profile} onChange={(event) => { setProfile(event.target.value); setProfileState("idle"); }} placeholder="نامی که مربی در فهرست کلاس می‌بیند" /><button className="g08-course-submit" disabled={profileState === "saving" || !profile.trim()}>ذخیره</button></div>
-      {profileState === "saved" && <small role="status">نام نمایشی ذخیره شد.</small>}{profileState !== "idle" && profileState !== "saved" && profileState !== "saving" && <small role="alert">{profileState}</small>}</form>}
+    {kind === "home" && <section className="learning-profile" aria-labelledby="student-profile-summary-title"><div><label id="student-profile-summary-title">پروفایل قرآن‌آموز</label>{profileError ? <small role="alert">{profileError}</small> : <small>{profile.trim() ? "نام نمایشی شما ثبت شده است." : "برای نمایش در فهرست کلاس، نام نمایشی خود را تکمیل کنید."}</small>}</div><Link className="g08-course-submit" to="profile">{profile.trim() ? "ویرایش پروفایل" : "تکمیل پروفایل"}</Link></section>}
   </section>;
 }
 

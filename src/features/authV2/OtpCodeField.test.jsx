@@ -19,4 +19,12 @@ describe("accessible OTP code field", () => {
     fireEvent.paste(input, { clipboardData });
     expect(onChange).toHaveBeenCalledWith("123456");
   });
+
+  it("renders each code digit in its own decorative cell while keeping one accessible input", () => {
+    render(<OtpCodeField value="1234" onChange={() => {}} />);
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.getByTestId("otp-cell-display")).toHaveAttribute("aria-hidden", "true");
+    ["1", "2", "3", "4"].forEach((digit, index) => expect(screen.getByTestId(`otp-digit-${index}`)).toHaveTextContent(digit));
+    expect(screen.getByTestId("otp-placeholder-4")).toHaveClass("m3-otp-cell-placeholder");
+  });
 });
