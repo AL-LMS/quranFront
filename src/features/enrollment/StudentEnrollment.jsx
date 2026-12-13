@@ -102,7 +102,7 @@ export function StudentProfilePage() {
     const displayName = profile.displayName.trim();
     if (busy) return;
     if (!displayName || displayName.length > 80) {
-      setError("نام نمایشی را وارد کنید؛ حداکثر ۸۰ نویسه مجاز است.");
+      setError("برای ذخیرهٔ نام، دست‌کم یک نویسه وارد کنید؛ حداکثر ۸۰ نویسه مجاز است.");
       setMessage("");
       return;
     }
@@ -120,16 +120,16 @@ export function StudentProfilePage() {
   return <section className="student-profile-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای قرآن‌آموزی</span>
     <h1>پروفایل من</h1>
-    <p className="student-profile-intro">نام نمایشی خود را برای نمایش در فهرست کلاس‌هایی که در آن‌ها عضو هستید تنظیم کنید.</p>
+    <p className="student-profile-intro">ثبت نام نمایشی اختیاری است. در صورت ثبت، این نام در فهرست کلاس‌هایی که عضو آن‌ها هستید نمایش داده می‌شود و بر فعال‌بودن حساب یا دسترسی شما اثری ندارد.</p>
     <article className="student-profile-card">
-      <div className="student-profile-progress-head"><div><span className="g08-kicker">تکمیل پروفایل</span><strong>{complete ? "تکمیل‌شده" : "یک مورد باقی مانده"}</strong></div><b>{complete ? "۱۰۰٪" : "۰٪"}</b></div>
-      <div className="student-profile-progress" role="progressbar" aria-label="پیشرفت پروفایل" aria-valuemin="0" aria-valuemax="100" aria-valuenow={complete ? 100 : 0}><span style={{ width: complete ? "100%" : "0%" }} /></div>
+      <div className="student-profile-progress-head"><div><span className="g08-kicker">وضعیت نام نمایشی</span><strong>{complete ? "ثبت‌شده" : "ثبت نشده · اختیاری"}</strong></div><b>{complete ? "ثبت شده" : "اختیاری"}</b></div>
+      <div className="student-profile-progress" role="meter" aria-label="وضعیت نام نمایشی اختیاری" aria-valuemin={0} aria-valuemax={1} aria-valuenow={complete ? 1 : 0}><span style={{ width: complete ? "100%" : "0%" }} /></div>
       <form className="student-profile-form" onSubmit={save} noValidate>
-        <label htmlFor="student-profile-display-name">نام نمایشی <span aria-hidden="true">*</span></label>
+        <label htmlFor="student-profile-display-name">نام نمایشی <span>(اختیاری)</span></label>
         <input id="student-profile-display-name" autoComplete="nickname" maxLength={80} value={profile.displayName}
           aria-invalid={Boolean(error)} aria-describedby={error ? "student-profile-error" : "student-profile-help"}
           onChange={(event) => { setProfile((current) => ({ ...current, displayName: event.target.value })); setError(""); setMessage(""); }} />
-        <small id="student-profile-help">این نام در فهرست کلاس‌های خودتان نمایش داده می‌شود و به‌تنهایی اطلاعات عمومی شما را منتشر نمی‌کند.</small>
+        <small id="student-profile-help">می‌توانید این فیلد را خالی بگذارید. نام ثبت‌شده فقط در فهرست مجاز کلاس‌های شما نمایش داده می‌شود و اطلاعات عمومی را منتشر نمی‌کند.</small>
         {error && <p id="student-profile-error" role="alert" className="student-profile-error">{error}</p>}
         {message && <p role="status" className="student-profile-success">{message}</p>}
         <button className="g08-course-submit" type="submit" disabled={busy || !profile.displayName.trim()}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پروفایل"}</button>

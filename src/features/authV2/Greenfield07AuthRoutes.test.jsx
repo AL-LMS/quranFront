@@ -157,8 +157,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
     expect(screen.getByLabelText(/نام مؤسسه/)).toHaveValue("آموزشگاه مهر");
     expect(screen.getByLabelText(/کد پیشنهادی مؤسسه/)).toHaveValue("amoozesh-mehr");
+    expect(screen.getByText("فقط حروف کوچک انگلیسی، عدد و خط تیره.")).toBeInTheDocument();
     expect(screen.queryByLabelText(/دلیل بازبینی/)).not.toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "پیشرفت تکمیل درخواست" })).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByRole("progressbar", { name: "تکمیل اطلاعات پروفایل" })).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("keeps incomplete institution details unsent and shows the existing required-field errors", async () => {
@@ -166,7 +167,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.myApplication.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "pending", display_name: "", organization_name: null, organization_code: null, summary: "" });
     renderAt("/__integration/g07-auth/application");
     await screen.findByRole("heading", { name: "تکمیل پروفایل درخواست" });
-    expect(screen.getByText("تکمیل اطلاعات برای بررسی")).toBeInTheDocument();
+    expect(screen.getByText("در انتظار بررسی")).toBeInTheDocument();
+    expect(screen.getByText(/وضعیت بررسی از میزان تکمیل اطلاعات جداست/)).toBeInTheDocument();
+    expect(screen.getByText("فیلدهای لازم را تکمیل کنید")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "ذخیره و ارسال برای بررسی" }));
     expect(await screen.findByText("موارد مشخص‌شده را کامل کنید تا درخواست برای بررسی فرستاده شود.")).toBeInTheDocument();
     expect(api.updateMyApplication).not.toHaveBeenCalled();
@@ -178,12 +181,24 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     renderAt("/__integration/g07-auth/student/profile");
     await screen.findByRole("heading", { name: "پروفایل من" });
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/نام نمایشی/)).toHaveValue("قرآن‌آموز نمونه");
-    fireEvent.change(screen.getByLabelText(/نام نمایشی/), { target: { value: "قرآن‌آموز تازه" } });
+    expect(screen.getByLabelText("نام نمایشی (اختیاری)")).toHaveValue("قرآن‌آموز نمونه");
+    fireEvent.change(screen.getByLabelText("نام نمایشی (اختیاری)"), { target: { value: "قرآن‌آموز تازه" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ پروفایل" }));
     await screen.findByText("نام نمایشی شما ذخیره شد.");
     expect(api.updateStudentDisplayName).toHaveBeenCalledWith("قرآن‌آموز تازه");
     expect(api.profile).toHaveBeenCalled();
+  });
+
+  it("keeps the student display name optional and does not report it as incomplete account setup", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "student", approval_state: "not_required" });
+    api.studentDisplayName.mockResolvedValue({ display_name: "" });
+    renderAt("/__integration/g07-auth/student/profile");
+    await screen.findByRole("heading", { name: "پروفایل من" });
+    expect(screen.getByLabelText("نام نمایشی (اختیاری)")).toHaveValue("");
+    expect(screen.getByText("ثبت نشده · اختیاری")).toBeInTheDocument();
+    expect(screen.getByText(/بر فعال‌بودن حساب یا دسترسی شما اثری ندارد/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ذخیرهٔ پروفایل" })).toBeDisabled();
+    expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });
 
   it("opens the student profile from the dashboard without leaving the shared authenticated shell", async () => {

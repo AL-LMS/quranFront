@@ -516,8 +516,6 @@ function ApplicantApplicationPage() {
   ] : [];
   const completion = checks.length ? Math.round(checks.filter(Boolean).length / checks.length * 100) : 0;
   const formReady = checks.length > 0 && checks.every(Boolean);
-  const savedProfileReady = profile && Boolean(profile.display_name?.trim() && profile.summary?.trim() &&
-    (!institution || (profile.organization_name?.trim() && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(profile.organization_code || ""))));
   const fieldErrors = form ? {
     display_name: form.display_name.trim().length < 2 ? "نام نمایشی دست‌کم ۲ نویسه باشد." : form.display_name.trim().length > 120 ? "نام نمایشی حداکثر ۱۲۰ نویسه باشد." : "",
     organization_name: institution && !form.organization_name.trim() ? "نام مؤسسه را وارد کنید." : form.organization_name.length > 160 ? "نام مؤسسه حداکثر ۱۶۰ نویسه باشد." : "",
@@ -535,23 +533,28 @@ function ApplicantApplicationPage() {
     catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); }
   }
   if (!profile || !form) return <PremiumShell title="درخواست حساب" description="در حال دریافت وضعیت درخواست شما…"><div role="status">در حال بارگذاری…</div><Feedback error={error} /></PremiumShell>;
-  const statusLabel = profile.approval_state === "pending" && !savedProfileReady ? "تکمیل اطلاعات برای بررسی" : profile.approval_state === "pending" ? "در انتظار بررسی" : profile.approval_state === "rejected" ? "نیازمند اصلاح" : "تأییدشده";
+  const statusLabel = profile.approval_state === "pending" ? "در انتظار بررسی" : profile.approval_state === "rejected" ? "نیازمند اصلاح" : "تأییدشده";
+  const statusDescription = profile.approval_state === "pending"
+    ? "وضعیت بررسی از میزان تکمیل اطلاعات جداست. درخواست ارسال‌شده در صف بررسی قرار دارد."
+    : profile.approval_state === "rejected"
+      ? "وضعیت بررسی از میزان تکمیل اطلاعات جداست. موارد خواسته‌شده را اصلاح و دوباره ارسال کنید."
+      : "وضعیت بررسی از تکمیل پروفایل جداست؛ درخواست شما تأیید شده است.";
   return <section className="g07-application-page" dir="rtl" lang="fa">
     <span className="g08-kicker">درخواست حساب {institution ? "مؤسسه" : "مربی"}</span>
     <h1>{profile.approval_state === "rejected" ? "اصلاح درخواست" : "تکمیل پروفایل درخواست"}</h1>
     <p className="g07-application-intro">اطلاعات لازم برای بررسی را تکمیل کنید. نام و معرفی درخواست جدا از اطلاعات ورود شماست؛ نمایش عمومی آن‌ها فقط از مسیر انتشار مجاز انجام می‌شود. شمارهٔ همراه و اطلاعات ورود خصوصی می‌مانند.</p>
-    <div className={`g07-application-status is-${profile.approval_state}`}><span>وضعیت درخواست</span><strong>{statusLabel}</strong></div>
+    <div className={`g07-application-status is-${profile.approval_state}`}><div><span>وضعیت بررسی درخواست</span><small>{statusDescription}</small></div><strong>{statusLabel}</strong></div>
     {profile.review_reason && <div className="m3-feedback m3-feedback-info g07-application-review" role="note"><strong>توضیح مدیر سامانه</strong><p>{profile.review_reason}</p></div>}
     {profile.approval_state !== "approved" ? <article className="g07-application-card">
-      <div className="g07-application-progress-head"><div><span className="g08-kicker">پیشرفت اطلاعات</span><strong>{formReady ? "آمادهٔ ارسال" : "موارد لازم را تکمیل کنید"}</strong></div><b>{completion.toLocaleString("fa-IR")}٪</b></div>
-      <div className="g07-application-progress" role="progressbar" aria-label="پیشرفت تکمیل درخواست" aria-valuemin="0" aria-valuemax="100" aria-valuenow={completion}><span style={{ width: `${completion}%` }} /></div>
-      <div className="m3-feedback m3-feedback-info g07-application-guidance" role="note">این فرم از فیلدهای فعلی درخواست استفاده می‌کند؛ پیش‌نویس ناقص در سرویس فعلی ذخیره نمی‌شود.</div>
+      <div className="g07-application-progress-head"><div><span className="g08-kicker">تکمیل اطلاعات پروفایل</span><strong>{formReady ? "فیلدهای پروفایل کامل است" : "فیلدهای لازم را تکمیل کنید"}</strong></div><b>{completion.toLocaleString("fa-IR")}٪</b></div>
+      <div className="g07-application-progress" role="progressbar" aria-label="تکمیل اطلاعات پروفایل" aria-valuemin="0" aria-valuemax="100" aria-valuenow={completion}><span style={{ width: `${completion}%` }} /></div>
+      <div className="m3-feedback m3-feedback-info g07-application-guidance" role="note">این فرم از فیلدهای فعلی درخواست استفاده می‌کند و پیش‌نویس ناقص ذخیره نمی‌شود. کامل بودن پروفایل به‌معنای تأیید درخواست نیست.</div>
       {notice && <p className="g07-application-success" role="status">{notice}</p>}
       <form className="g07-application-form" onSubmit={save} noValidate>
         <label className="g07-application-field"><span>نام نمایشی <b>*</b></span><input value={form.display_name} minLength={2} maxLength={120} required aria-invalid={attempted && Boolean(fieldErrors.display_name)} aria-describedby="g07-display-help" onChange={(e) => setForm({ ...form, display_name: e.target.value })} /><small id="g07-display-help">{attempted && fieldErrors.display_name ? fieldErrors.display_name : "۲ تا ۱۲۰ نویسه"}</small></label>
         {institution && <>
           <label className="g07-application-field"><span>نام مؤسسه <b>*</b></span><input value={form.organization_name} maxLength={160} required aria-invalid={attempted && Boolean(fieldErrors.organization_name)} aria-describedby="g07-org-name-help" onChange={(e) => setForm({ ...form, organization_name: e.target.value })} /><small id="g07-org-name-help">{attempted && fieldErrors.organization_name ? fieldErrors.organization_name : "حداکثر ۱۶۰ نویسه"}</small></label>
-          <label className="g07-application-field"><span>کد پیشنهادی مؤسسه <b>*</b></span><input dir="ltr" value={form.organization_code} maxLength={64} required aria-invalid={attempted && Boolean(fieldErrors.organization_code)} aria-describedby="g07-org-code-help" onChange={(e) => setForm({ ...form, organization_code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /><small id="g07-org-code-help">{attempted && fieldErrors.organization_code ? fieldErrors.organization_code : "حروف کوچک انگلیسی، عدد و خط تیره؛ برای نمونه: dar-alquran"}</small></label>
+          <label className="g07-application-field"><span>کد پیشنهادی مؤسسه <b>*</b></span><input dir="ltr" value={form.organization_code} maxLength={64} required aria-invalid={attempted && Boolean(fieldErrors.organization_code)} aria-describedby="g07-org-code-help" onChange={(e) => setForm({ ...form, organization_code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /><small id="g07-org-code-help">{attempted && fieldErrors.organization_code ? fieldErrors.organization_code : "فقط حروف کوچک انگلیسی، عدد و خط تیره."}</small></label>
         </>}
         <label className="g07-application-field g07-application-summary"><span>معرفی کوتاه <b>*</b></span><textarea rows={5} minLength={10} maxLength={1000} required value={form.summary} aria-invalid={attempted && Boolean(fieldErrors.summary)} aria-describedby="g07-summary-help" onChange={(e) => setForm({ ...form, summary: e.target.value })} /><small id="g07-summary-help">{attempted && fieldErrors.summary ? fieldErrors.summary : `${form.summary.length.toLocaleString("fa-IR")} از ۱۰۰۰ نویسه · دست‌کم ۱۰ نویسه`}</small></label>
         <Feedback error={error} />
