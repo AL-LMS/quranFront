@@ -18,6 +18,7 @@ import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/gre
 import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
 import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
+import { authHrefWithReturn, readPublicCourseReturn } from "./internalReturnDestination";
 import "../../design-system/alLmsDesignSystem.css";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { CommunicationCenter } from "../communication/CommunicationCenter";
@@ -64,7 +65,7 @@ function Password({ value, onChange, error, newPassword = false }) {
 function Submit({ busy, children }) { return <PrimaryButton busy={busy}>{children}</PrimaryButton>; }
 
 function Login() {
-  const navigate = useNavigate();
+  const navigate = useNavigate(); const location = useLocation();
   const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
   async function submit(event) {
@@ -73,12 +74,12 @@ function Login() {
     setError(null);
     if (!v2DomesticPhonePattern.test(phone) || !password) { setError({ status: 400, code: "invalid_request" }); return; }
     setBusy(true);
-    try { await API.signinPassword(phone, password); navigate(landingFor(await API.profile())); }
+    try { await API.signinPassword(phone, password); const profile = await API.profile(); const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null; navigate(returnTo || landingFor(profile)); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="خوش آمدید" title="خوشحالیم دوباره می‌بینیمت!"
     description="برای ادامه مسیر یادگیری، وارد حساب کاربری خود شوید."
-    footer={<>هنوز حساب ندارید؟ <Link to={`${ROOT}/signup`}>ایجاد حساب کاربری <ChevronLeftRounded fontSize="small" /></Link></>}>
+    footer={<>هنوز حساب ندارید؟ <Link to={authHrefWithReturn(ROOT, "signup", readPublicCourseReturn(location.search))}>ایجاد حساب کاربری <ChevronLeftRounded fontSize="small" /></Link></>}>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={setPhone} />
       <Password value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -99,7 +100,7 @@ function landingFor(profile) {
 }
 
 function Signup() {
-  const navigate = useNavigate(); const { setChallenge } = useChallenge();
+  const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
   const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
   const [requestedRole, setRequestedRole] = useState("student");
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
@@ -109,12 +110,12 @@ function Signup() {
     setError(null);
     if (!v2DomesticPhonePattern.test(phone) || password.length < 12) { setError({ status: 400, code: "invalid_request" }); return; }
     setBusy(true);
-    try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration" }); navigate(`${ROOT}/verify-registration`); }
+    try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration" }); navigate(authHrefWithReturn(ROOT, "verify-registration", readPublicCourseReturn(location.search))); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="شروع یک مسیر تازه" title="حساب یادگیری‌ات را بساز"
     description="با شمارهٔ همراه و رمز عبور، حساب یادگیری خود را ایجاد کنید."
-    footer={<>از قبل حساب دارید؟ <Link to={`${ROOT}/login`}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link></>}>
+    footer={<>از قبل حساب دارید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link></>}>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={setPhone} />
       <label className="g07-role-select">نوع حساب
@@ -132,7 +133,7 @@ function Signup() {
 }
 
 function OtpRequest() {
-  const navigate = useNavigate(); const { setChallenge } = useChallenge();
+  const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
   const [phone, setPhone] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
   async function submit(event) {
     event.preventDefault();
@@ -143,12 +144,12 @@ function OtpRequest() {
     try {
       const challenge = await API.requestSigninOtp(phone);
       setChallenge({ ...challenge, phone, purpose: "login" });
-      navigate(`${ROOT}/verify-login`);
+      navigate(authHrefWithReturn(ROOT, "verify-login", readPublicCourseReturn(location.search)));
     } catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="ورود آسان" title="ورود با پیامک"
     description="شمارهٔ همراه حساب خود را وارد کنید. پاسخ درخواست برای حساب‌های مختلف یکسان است."
-    footer={<>ترجیح می‌دهید با رمز وارد شوید؟ <Link to={`${ROOT}/login`}>ورود با رمز عبور <ChevronLeftRounded fontSize="small" /></Link></>}>
+    footer={<>ترجیح می‌دهید با رمز وارد شوید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود با رمز عبور <ChevronLeftRounded fontSize="small" /></Link></>}>
     <div className="m3-otp-intro"><LockOutlined /><span>کد یک‌بارمصرف فقط به شمارهٔ ثبت‌شده ارسال می‌شود.</span></div>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={setPhone} />
@@ -159,7 +160,7 @@ function OtpRequest() {
 }
 
 function Verify({ registration }) {
-  const navigate = useNavigate(); const { challenge, setChallenge } = useChallenge();
+  const navigate = useNavigate(); const location = useLocation(); const { challenge, setChallenge } = useChallenge();
   const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
   async function submit(event) {
     event.preventDefault();
@@ -171,25 +172,26 @@ function Verify({ registration }) {
       if (registration) {
         const outcome = await API.verifyPhone(challenge.challengeId, code);
         setChallenge({ ...challenge, outcome });
-        navigate(`${ROOT}/registration-complete`, { replace: true });
+        navigate(authHrefWithReturn(ROOT, "registration-complete", readPublicCourseReturn(location.search)), { replace: true });
       } else {
         await API.signinOtp(challenge.challengeId, code);
         const profile = await API.profile();
         setChallenge(null);
-        navigate(landingFor(profile), { replace: true });
+        const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null;
+        navigate(returnTo || landingFor(profile), { replace: true });
       }
     } catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   if (!challenge || challenge.purpose !== (registration ? "registration" : "login")) {
     return <PremiumShell eyebrow="درخواست تازه" title="درخواست کد موجود نیست"
       description="برای حفظ امنیت، کد باید از همین نشست و مسیر درخواست دریافت شود."
-      footer={<Link to={`${ROOT}/${registration ? "signup" : "send-otp"}`}>شروع دوباره <ChevronLeftRounded fontSize="small" /></Link>}>
+      footer={<Link to={authHrefWithReturn(ROOT, registration ? "signup" : "send-otp", readPublicCourseReturn(location.search))}>شروع دوباره <ChevronLeftRounded fontSize="small" /></Link>}>
       <div className="m3-feedback m3-feedback-error" role="alert">درخواست تأیید پیدا نشد یا نشست آن پایان یافته است.</div>
     </PremiumShell>;
   }
   return <PremiumShell eyebrow="یک قدم تا ادامه" title={registration ? "تأیید شمارهٔ همراه" : "تأیید کد ورود"}
     description={registration ? "کد ارسال‌شده به شمارهٔ همراه را وارد کنید." : "برای ورود امن، کد یک‌بارمصرف را وارد کنید."}
-    footer={<Link to={`${ROOT}/${registration ? "signup" : "send-otp"}`}>تغییر شماره <ChevronLeftRounded fontSize="small" /></Link>}>
+    footer={<Link to={authHrefWithReturn(ROOT, registration ? "signup" : "send-otp", readPublicCourseReturn(location.search))}>تغییر شماره <ChevronLeftRounded fontSize="small" /></Link>}>
     <div className="m3-otp-callout"><span><LockOutlined /></span><div>کد برای <strong dir="ltr">{challenge.phone}</strong> درخواست شده است.<small>اعتبار کد پنج دقیقه است و فقط یک‌بار استفاده می‌شود.</small></div></div>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Field name="code" label="کد تأیید" value={code} inputMode="numeric" autoComplete="one-time-code" placeholder="• • • • • •" maxLength={6}
@@ -201,13 +203,14 @@ function Verify({ registration }) {
 }
 
 function RegistrationComplete() {
+  const location = useLocation();
   const { challenge } = useChallenge();
   const outcome = challenge?.outcome;
   if (!outcome) return <Navigate to={`${ROOT}/signup`} replace />;
   const pending = outcome?.approvalState === "pending";
   return <PremiumShell eyebrow="ثبت‌نام" title={pending ? "درخواست شما ثبت شد" : "شمارهٔ همراه تأیید شد"}
     description={pending ? "حساب شما پس از بررسی و تأیید مدیر سامانه فعال می‌شود." : "حساب قرآن‌آموزی شما فعال است و می‌توانید وارد شوید."}
-    footer={<Link to={`${ROOT}/login`}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link>}>
+    footer={<Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link>}>
     <div className="m3-subtle-notice">{outcome?.primaryRole === "teacher" ? "درخواست حساب مربی" : outcome?.primaryRole === "institution" ? "درخواست حساب مؤسسه" : "حساب قرآن‌آموزی"} · {pending ? "در انتظار تأیید" : "فعال"}</div>
   </PremiumShell>;
 }

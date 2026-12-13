@@ -77,6 +77,8 @@ import {
   PublicHomePage,
   PublicCourseCatalogPage,
   PublicCourseDetailPage,
+  PublicTeacherDirectoryPage,
+  PublicInstitutionDirectoryPage,
   PublicTeacherProfilePage,
   PublicInstitutionProfilePage,
 } from "./features/publicExperience/PublicExperience";
@@ -243,7 +245,9 @@ function App() {
             <Route path="/" element={<PublicHomePage />} />
             <Route path="/courses" element={<PublicCourseCatalogPage />} />
             <Route path="/courses/:courseId" element={<PublicCourseDetailPage />} />
+            <Route path="/teachers" element={<PublicTeacherDirectoryPage />} />
             <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
+            <Route path="/institutions" element={<PublicInstitutionDirectoryPage />} />
             <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
           </>
         ) : <Route path="/" element={<HomePage />} />}

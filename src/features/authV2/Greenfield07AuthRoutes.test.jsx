@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Greenfield07AuthRoutes, { selectInstitutionAdminScope } from "./Greenfield07AuthRoutes";
 
@@ -27,7 +27,11 @@ vi.mock("./greenfield07HttpApi", () => ({
     : error?.status === 401 ? "نشست پایان یافته" : "درخواست ناموفق",
 }));
 function renderAt(path) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Greenfield07AuthRoutes />} /></Routes></MemoryRouter>);
+  function PublicReturnProbe() { const location = useLocation(); return <output data-testid="public-return-location">{location.pathname + location.search}</output>; }
+  return render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/__integration/g07-auth/*" element={<Greenfield07AuthRoutes />} />
+    <Route path="/courses/:courseId" element={<PublicReturnProbe />} />
+  </Routes></MemoryRouter>);
 }
 
 describe("GREENFIELD-07 integrated browser flow", () => {
@@ -137,6 +141,17 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(api.signinPassword).toHaveBeenCalledWith("09120000001", "synthetic-password");
     expect(api.session).toHaveBeenCalledTimes(1);
     expect(api.institutionAuthority).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns an active student to the validated selected public class after password login", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "student", approval_state: "not_required" });
+    const destination = "/courses/6b3e7242-5589-4dec-8816-2113993092d4?class=c680a3d8-6e91-4df2-9127-4a7604c362ef";
+    renderAt("/__integration/g07-auth/login?return_to=" + encodeURIComponent(destination));
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
+    expect(await screen.findByTestId("public-return-location")).toHaveTextContent(destination);
+    expect(api.signinPassword).toHaveBeenCalledTimes(1);
   });
 
   it("starts registration, verifies phone, and shows the server-approved student activation state", async () => {
