@@ -65,6 +65,20 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     return { challengeId: payload.challenge_id, expiresIn: payload.expires_in };
   }
 
+  function analyticsQuery({ dateFrom, dateTo, courseId, classId } = {}) {
+    const query = new URLSearchParams();
+    if (dateFrom) query.set("date_from", dateFrom);
+    if (dateTo) query.set("date_to", dateTo);
+    if (courseId) query.set("course_id", courseId);
+    if (classId) query.set("class_id", classId);
+    return query.toString();
+  }
+
+  function analyticsCsvUrl(path, filters) {
+    const query = analyticsQuery(filters);
+    return `/api/v2${path}/export.csv${query ? `?${query}` : ""}`;
+  }
+
   function signedIn(payload) {
     if (payload?.authenticated !== true || typeof payload.csrf_token !== "string" || !payload.csrf_token) {
       throw new Greenfield07ApiError(502, "invalid_response");
@@ -142,6 +156,13 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentClassAttendance(classId) { return request(`/classes/${encodeURIComponent(classId)}/attendance`, { basePath: "/api/v2/student" }); },
     async teacherClassGradebook(classId) { return request(`/classes/${encodeURIComponent(classId)}/gradebook`, { basePath: "/api/v2/teacher" }); },
     async studentClassGradebook(classId) { return request(`/classes/${encodeURIComponent(classId)}/gradebook`, { basePath: "/api/v2/student" }); },
+    async platformAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/platform" }); },
+    platformAnalyticsCsvUrl(filters = {}) { return analyticsCsvUrl("/platform/analytics", filters); },
+    async adminInstitutionAnalytics(institutionId, filters = {}) { const query = analyticsQuery(filters); return request(`/institutions/${encodeURIComponent(institutionId)}/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/admin" }); },
+    adminInstitutionAnalyticsCsvUrl(institutionId, filters = {}) { return analyticsCsvUrl(`/admin/institutions/${encodeURIComponent(institutionId)}/analytics`, filters); },
+    async teacherAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" }); },
+    teacherAnalyticsCsvUrl(filters = {}) { return analyticsCsvUrl("/teacher/analytics", filters); },
+    async studentAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/student" }); },
     async teacherSetGradeWeights(classId, assignmentWeight, examWeight) { return request(`/classes/${encodeURIComponent(classId)}/gradebook/weights`, { method: "PUT", basePath: "/api/v2/teacher", body: { assignment_weight: assignmentWeight, exam_weight: examWeight } }); },
     async teacherStudentSkills(classId, studentId) { return request(`/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}/skills`, { basePath: "/api/v2/teacher" }); },
     async teacherAddSkillAssessment(classId, studentId, payload) { return request(`/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}/skills`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },

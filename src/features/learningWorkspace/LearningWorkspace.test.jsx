@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
   classMessages: vi.fn(), sendClassMessage: vi.fn(), notifications: vi.fn(), notificationUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(),
+  teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(), studentAnalytics: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -79,6 +80,9 @@ describe("Learning Workspace screens", () => {
     api.notifications.mockResolvedValue({ items: [] }); api.notificationUnreadCount.mockResolvedValue({ unread_count: 0 });
     api.markNotificationRead.mockResolvedValue({ read: true }); api.markAllNotificationsRead.mockResolvedValue({ marked_read: 0 });
     api.createAnnouncement.mockResolvedValue({ id: "announcement-a" });
+    api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
+    api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");
+    api.studentAnalytics.mockResolvedValue({ metrics: {}, classes: [], upcoming_assignments: [], upcoming_exams: [] });
   });
 
   it("shows real teacher-owned or institution-assigned class data", async () => {

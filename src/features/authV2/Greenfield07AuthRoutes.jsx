@@ -21,6 +21,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfiel
 import "../../design-system/alLmsDesignSystem.css";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { CommunicationCenter } from "../communication/CommunicationCenter";
+import AnalyticsPanel from "../analytics/AnalyticsPanel";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import "./V2PreviewExperience.css";
 import "./greenfield07Premium.css";
@@ -288,6 +289,7 @@ function Dashboard() {
     <div className="m3-dashboard-section-label"><span /> مدیریت مؤسسه</div>
     <h1 className="m3-dashboard-title">داشبورد مؤسسه</h1>
     <p className="m3-dashboard-subtitle">نمایی از هویت سازمانی و وضعیت دسترسی تأییدشدهٔ شما.</p>
+    <AnalyticsPanel role="institution" institutionId={authority.institution_id} />
     <section className="m3-welcome-banner g07-admin-welcome">
       <div className="m3-welcome-content"><div className="m3-welcome-tag"><CheckCircleRounded fontSize="small" /> عضویت و انتصاب جاری تأیید شد</div>
         <h2>{authority.institution_name}</h2><p>دسترسی مدیریتی این حساب بر اساس وضعیت فعلی مؤسسه از سرور تأیید شده است.</p>

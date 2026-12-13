@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   platformApplication: vi.fn(),
   approvePlatformApplication: vi.fn(),
   rejectPlatformApplication: vi.fn(),
+  platformAnalytics: vi.fn(), platformAnalyticsCsvUrl: vi.fn(),
 }));
 
 vi.mock("../../authV2/greenfield07HttpApi", () => ({
@@ -26,6 +27,8 @@ describe("platform application eligibility and role-specific details", () => {
     api.platformApplications.mockResolvedValue({ items: [teacher] });
     api.platformApplication.mockResolvedValue(teacher);
     api.approvePlatformApplication.mockResolvedValue({ ...teacher, approval_state: "approved" });
+    api.platformAnalytics.mockResolvedValue({ metrics: {}, role_distribution: [], application_status: [], account_growth: [] });
+    api.platformAnalyticsCsvUrl.mockReturnValue("/platform-analytics.csv");
   });
 
   it("does not render institution-only fields for a teacher applicant", async () => {

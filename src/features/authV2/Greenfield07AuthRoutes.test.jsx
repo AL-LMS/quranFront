@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
   adminInstitutionAttendanceSummary: vi.fn(),
   adminInstitutionGradebookSummary: vi.fn(),
+  platformAnalytics: vi.fn(), platformAnalyticsCsvUrl: vi.fn(),
+  adminInstitutionAnalytics: vi.fn(), adminInstitutionAnalyticsCsvUrl: vi.fn(),
+  teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(), studentAnalytics: vi.fn(),
   myApplication: vi.fn(), updateMyApplication: vi.fn(), platformApplications: vi.fn(),
   platformApplication: vi.fn(), approvePlatformApplication: vi.fn(), rejectPlatformApplication: vi.fn(),
 }));
@@ -49,6 +52,13 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.adminScopedInstitution.mockResolvedValue({ institution_id: "institution-1", name: "مؤسسه", code: "DEMO-1", status: "active", updated_at: "2026-01-01T00:00:00Z" });
     api.adminInstitutionAttendanceSummary.mockResolvedValue({ sessions: [] });
     api.adminInstitutionGradebookSummary.mockResolvedValue({ classes: [] });
+    api.platformAnalytics.mockResolvedValue({ metrics: {}, role_distribution: [], application_status: [], account_growth: [] });
+    api.adminInstitutionAnalytics.mockResolvedValue({ metrics: {}, classes: [], enrollment_trend: [] });
+    api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
+    api.studentAnalytics.mockResolvedValue({ metrics: {}, classes: [], upcoming_assignments: [], upcoming_exams: [] });
+    api.platformAnalyticsCsvUrl.mockReturnValue("/platform-analytics.csv");
+    api.adminInstitutionAnalyticsCsvUrl.mockReturnValue("/institution-analytics.csv");
+    api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");
     api.adminMembers.mockResolvedValue({ items: [], page: 1, page_size: 25, total: 0 });
     api.myApplication.mockResolvedValue({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", display_name: "مربی آزمایشی", summary: "معرفی کوتاه آزمایشی", review_reason: null });
     api.updateMyApplication.mockImplementation(async (fields) => ({ account_id: "account-1", primary_role: "teacher", approval_state: "pending", ...fields }));
