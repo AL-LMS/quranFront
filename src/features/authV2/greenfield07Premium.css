@@ -143,4 +143,42 @@
 :root[data-al-theme="dark"] .m3-auth-screen .m3-visibility { color: #BEB8EE; }
 :root[data-al-theme="dark"] .m3-auth-screen .m3-visibility:hover { color: #FFFFFF; background: #403B68; }
 :root[data-al-theme="dark"] .m3-auth-screen .m3-field-message { color: #FFADB7; }
+.m3-auth-method { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; padding: 5px; margin: 0 0 18px; border: 1px solid var(--al-color-border); border-radius: 14px; background: var(--al-color-canvas); }
+.m3-auth-method a { display: flex; min-height: 42px; align-items: center; justify-content: center; border-radius: 10px; color: var(--al-color-muted); font-size: 13px; font-weight: 750; text-align: center; text-decoration: none; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+.m3-auth-method a:hover { color: var(--al-color-primary); }
+.m3-auth-method a[aria-current="page"] { color: var(--al-color-primary-dark); background: var(--al-color-surface); box-shadow: 0 1px 5px #20264d14; }
+.m3-auth-method a:focus-visible, .g07-registration-resume button:focus-visible, .g07-resend-otp:focus-visible { outline: 3px solid #9a90ef; outline-offset: 3px; }
+.g07-registration-progress { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0 0 20px; padding: 0; list-style: none; }
+.g07-registration-progress li { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--al-color-muted); font-size: 12px; }
+.g07-registration-progress li + li { justify-content: flex-start; }
+.g07-registration-progress li:first-child::after { position: absolute; z-index: 0; top: 16px; right: 36px; left: 7px; height: 1px; background: var(--al-color-border); content: ""; }
+.g07-registration-progress li:first-child.is-complete::after { background: var(--al-color-primary); }
+.g07-registration-progress li span { position: relative; z-index: 1; display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border: 1px solid var(--al-color-border); border-radius: 50%; background: var(--al-color-surface); font-weight: 800; }
+.g07-registration-progress li b { max-width: 112px; font-weight: 700; }
+.g07-registration-progress li.is-current { color: var(--al-color-primary); }
+.g07-registration-progress li.is-current span, .g07-registration-progress li.is-complete span { border-color: var(--al-color-primary); color: var(--al-color-primary); }
+.g07-registration-resume { display: grid; gap: 6px; margin: 13px 0; color: var(--al-color-muted); font-size: 12px; line-height: 1.8; }
+.g07-registration-resume button { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--al-color-primary); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.g07-registration-resume button:disabled { opacity: .6; cursor: wait; }
+.m3-otp-code-input { width: 100%; min-height: 58px; padding: 12px 18px; border: 1px solid var(--m3-field-border, var(--al-color-border)); border-radius: 13px; outline: none; background: var(--m3-field-bg, var(--al-color-surface)); color: var(--m3-field-text, var(--al-color-text)); font: inherit; font-size: 24px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: .45em; text-align: center; transition: border-color .16s ease, box-shadow .16s ease; }
+.m3-otp-code-input::placeholder { color: var(--m3-field-placeholder, var(--al-color-muted)); opacity: .7; }
+.m3-otp-code-input:focus { border-color: var(--al-color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--al-color-primary) 18%, transparent); }
+.m3-otp-code-input:disabled { opacity: .65; cursor: not-allowed; }
+.m3-otp-callout small { display: block; margin-top: 6px; }
+.g07-resend-otp { width: 100%; margin-top: 9px; }
+.m3-feedback-info { border: 1px solid var(--al-color-border); border-radius: 12px; padding: 11px 13px; color: var(--al-color-text); background: var(--al-color-surface-muted); font-size: 13px; line-height: 1.85; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-footer a,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-method a[aria-current="page"],
+:root[data-al-theme="dark"] .m3-auth-screen .g07-registration-resume button { color: #D1CCFF; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-method a[aria-current="page"] { background: #302D50; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-footer a:hover,
+:root[data-al-theme="dark"] .m3-auth-screen .g07-registration-resume button:hover { color: #FFFFFF; }
+@media (max-width: 660px) {
+  .m3-auth-method { margin-bottom: 15px; }
+  .m3-auth-method a { min-height: 44px; font-size: 12px; }
+  .g07-registration-progress li { gap: 6px; font-size: 11px; }
+  .g07-registration-progress li:first-child::after { right: 31px; }
+  .g07-registration-progress li b { max-width: 105px; }
+  .m3-otp-code-input { min-height: 56px; padding-inline: 8px; font-size: 22px; letter-spacing: .35em; }
+}
 .g08-institution-attendance{margin-top:22px}.g08-institution-attendance-list{display:grid;gap:8px}.g08-institution-attendance-list article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface)}.g08-institution-attendance-list article>div{display:grid;gap:4px}.g08-institution-attendance-list article span{color:var(--al-color-muted);font-size:12px}@media(max-width:700px){.g08-institution-attendance-list article{align-items:flex-start;flex-direction:column}}

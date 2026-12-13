@@ -68,7 +68,7 @@ export function AuthShell({
   return (
     <div className="m3-preview m3-auth-screen" lang="fa" dir="rtl">
       <header className="m3-topbar">
-        <Link className="m3-topbar-brand" to={`${root}/login`} aria-label="دارالقرآن — صفحهٔ ورود"><Brand /></Link>
+        <Link className="m3-topbar-brand" to="/" aria-label="دارالقرآن — صفحهٔ اصلی"><Brand /></Link>
         <div className="m3-topbar-actions">
           <ThemeSwitcher compact />
           {preview ? <PreviewNotice /> : <span className="m3-preview-chip"><span className="m3-preview-dot" /> {topbarLabel}</span>}
@@ -84,7 +84,7 @@ export function AuthShell({
             {children}
             {footer && <div className="m3-auth-footer">{footer}</div>}
           </div>
-          <div className="m3-under-card"><LockOutlined fontSize="small" /> {bottomNote}</div>
+          {bottomNote && <div className="m3-under-card"><LockOutlined fontSize="small" /> {bottomNote}</div>}
         </div>
         <aside className="m3-auth-showcase" aria-label="معرفی سامانه دارالقرآن">
           <div className="m3-showcase-mesh" />

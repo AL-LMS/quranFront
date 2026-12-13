@@ -17,8 +17,9 @@ import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage } from "../enrollment/StudentEnrollment";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
-import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton, SecondaryLinks } from "./V2PreviewExperience";
-import { v2DomesticPhonePattern, toAsciiDigits } from "./phoneEntry";
+import { AuthShell, Brand, Feedback, Field, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
+import OtpCodeField from "./OtpCodeField";
+import { v2DomesticPhonePattern } from "./phoneEntry";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "./greenfield07HttpApi";
 import { authHrefWithReturn, readPublicCourseReturn } from "./internalReturnDestination";
 import "../../design-system/alLmsDesignSystem.css";
@@ -34,7 +35,7 @@ const ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP =
   : "/__integration/g07-auth";
 const AuthContext = createContext(null);
 const API = createGreenfield07HttpApi();
-const PREMIUM_BOTTOM_NOTE = "هویت و دسترسی شما فقط از وضعیت ثبت‌شده در سامانه بررسی می‌شود.";
+const PREMIUM_BOTTOM_NOTE = null;
 
 export function selectInstitutionAdminScope(scopes, accountId, requestedId) {
   if (!Array.isArray(scopes) || typeof accountId !== "string") return null;
@@ -54,6 +55,57 @@ function PremiumShell({ eyebrow = "حساب امن شما", title, description, 
   return <AuthShell eyebrow={eyebrow} title={title} description={description} footer={footer}
     root={ROOT} preview={false} helpHref={null} topbarLabel="ورود امن"
     bottomNote={PREMIUM_BOTTOM_NOTE}>{children}</AuthShell>;
+}
+
+function AuthenticationMethod({ active, location, children }) {
+  const returnTo = readPublicCourseReturn(location.search);
+  return <nav className="g07-auth-method" aria-label="روش ورود">
+    <Link to={authHrefWithReturn(ROOT, "login", returnTo)} aria-current={active === "password" ? "page" : undefined}>ورود با رمز عبور</Link>
+    <Link to={authHrefWithReturn(ROOT, "send-otp", returnTo)} aria-current={active === "otp" ? "page" : undefined}>ورود با پیامک</Link>
+    {children}
+  </nav>;
+}
+
+function RegistrationProgress({ step }) {
+  return <ol className="g07-registration-progress" aria-label="مراحل ثبت‌نام">
+    <li className={step === 1 ? "is-current" : "is-complete"} aria-current={step === 1 ? "step" : undefined}><span>۱</span><b>ایجاد حساب</b></li>
+    <li className={step === 2 ? "is-current" : ""} aria-current={step === 2 ? "step" : undefined}><span>۲</span><b>تأیید شمارهٔ همراه</b></li>
+  </ol>;
+}
+
+function authErrorText(error, context = "general") {
+  if (context === "otp" && (error?.status === 401 || error?.code === "challenge_expired" || error?.code === "invalid_challenge")) {
+    return "کد معتبر نیست، منقضی شده یا قبلاً استفاده شده است. می‌توانید کد تازه‌ای درخواست کنید.";
+  }
+  return error ? greenfield07ErrorMessage(error) : "";
+}
+
+function recoverUnknownSession(error, navigate, location) {
+  if (error?.code !== "mutation_outcome_unknown") return Promise.reject(error);
+  return API.session().then(async (session) => {
+    if (!session?.authenticated) throw error;
+    const profile = await API.profile();
+    const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null;
+    navigate(returnTo || landingFor(profile), { replace: true });
+  }).catch((readFailure) => {
+    if (readFailure === error) throw error;
+    throw error;
+  });
+}
+
+export function secondsUntilChallengeExpiry(challenge, now = Date.now()) {
+  if (!challenge?.requestedAt || !challenge?.expiresIn) return null;
+  return Math.max(0, Math.ceil((challenge.requestedAt + challenge.expiresIn * 1000 - now) / 1000));
+}
+
+function useChallengeCountdown(challenge) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!challenge?.challengeId || !challenge?.requestedAt || !challenge?.expiresIn) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [challenge?.challengeId, challenge?.requestedAt, challenge?.expiresIn]);
+  return secondsUntilChallengeExpiry(challenge, now);
 }
 
 function Phone({ value, onChange, error }) {
@@ -123,11 +175,16 @@ function Login() {
     if (Object.keys(nextValidation).length) { setValidation(nextValidation); return; }
     setBusy(true);
     try { await API.signinPassword(phone, password); const profile = await API.profile(); const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null; navigate(returnTo || landingFor(profile)); }
-    catch (failure) { setError(failure); } finally { setBusy(false); }
+    catch (failure) {
+      if (failure?.code === "mutation_outcome_unknown") {
+        try { await recoverUnknownSession(failure, navigate, location); } catch { setError(failure); }
+      } else setError(failure);
+    } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="خوش آمدید" title="خوشحالیم دوباره می‌بینیمت!"
     description="برای ادامه مسیر یادگیری، وارد حساب کاربری خود شوید."
     footer={<>هنوز حساب ندارید؟ <Link to={authHrefWithReturn(ROOT, "signup", readPublicCourseReturn(location.search))}>ایجاد حساب کاربری <ChevronLeftRounded fontSize="small" /></Link></>}>
+    <AuthenticationMethod active="password" location={location} />
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={(value) => { setPhone(value); setValidation((current) => ({ ...current, phone: "" })); }} error={validation.phone} />
       <Password value={password} onChange={(event) => { setPassword(event.target.value); setValidation((current) => ({ ...current, password: "" })); }} error={validation.password} />
@@ -136,7 +193,6 @@ function Login() {
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>ورود به حساب</Submit>
     </form>
-    <SecondaryLinks><span>روش دیگری را ترجیح می‌دهید؟</span><Link to={`${ROOT}/send-otp`}>ورود با پیامک</Link></SecondaryLinks>
   </PremiumShell>;
 }
 
@@ -149,8 +205,8 @@ function landingFor(profile) {
 
 function Signup() {
   const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
-  const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
-  const [requestedRole, setRequestedRole] = useState("student");
+  const [phone, setPhone] = useState(() => location.state?.phone || ""); const [password, setPassword] = useState("");
+  const [requestedRole, setRequestedRole] = useState(() => ["student", "teacher", "institution"].includes(location.state?.requestedRole) ? location.state.requestedRole : "student");
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [validation, setValidation] = useState({});
   async function submit(event) {
     event.preventDefault();
@@ -161,12 +217,24 @@ function Signup() {
     if (password.length < 12) nextValidation.password = "رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.";
     if (Object.keys(nextValidation).length) { setValidation(nextValidation); return; }
     setBusy(true);
-    try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration" }); navigate(authHrefWithReturn(ROOT, "verify-registration", readPublicCourseReturn(location.search))); }
+    try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration", requestedAt: Date.now() }); navigate(authHrefWithReturn(ROOT, "verify-registration", readPublicCourseReturn(location.search))); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
   }
+  async function resendRegistration() {
+    if (busy) return;
+    setError(null);
+    if (!v2DomesticPhonePattern.test(phone)) { setValidation((current) => ({ ...current, phone: "شمارهٔ همراه را به‌درستی وارد کنید." })); return; }
+    setBusy(true);
+    try {
+      const challenge = await API.requestRegistrationOtp(phone);
+      setChallenge({ ...challenge, phone, requestedRole, purpose: "registration", requestedAt: Date.now() });
+      navigate(authHrefWithReturn(ROOT, "verify-registration", readPublicCourseReturn(location.search)));
+    } catch (failure) { setError(failure); } finally { setBusy(false); }
+  }
   return <PremiumShell eyebrow="شروع یک مسیر تازه" title="حساب یادگیری‌ات را بساز"
-    description="با شمارهٔ همراه و رمز عبور، حساب یادگیری خود را ایجاد کنید."
+    description="ابتدا اطلاعات ورود و مسیر حساب را ثبت کنید؛ سپس شمارهٔ همراه را با کد یک‌بارمصرف تأیید کنید."
     footer={<>از قبل حساب دارید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link></>}>
+    <RegistrationProgress step={1} />
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={(value) => { setPhone(value); setValidation((current) => ({ ...current, phone: "" })); }} error={validation.phone} />
       <SignupRoleCards value={requestedRole} onChange={setRequestedRole} />
@@ -174,13 +242,14 @@ function Signup() {
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>دریافت کد تأیید</Submit>
     </form>
-    <div className="m3-subtle-notice"><LockOutlined fontSize="small" /> نام نمایشی را پس از ساخت حساب می‌توانید تکمیل کنید. ثبت‌نام به‌تنهایی دسترسی مدیریتی ایجاد نمی‌کند.</div>
+    <div className="g07-registration-resume"><span>حساب را قبلاً ساخته‌اید و کد به دستتان نرسیده؟</span><button type="button" className="m3-text-link" disabled={busy} onClick={resendRegistration}>درخواست دوبارهٔ کد تأیید</button><Feedback error={error ? greenfield07ErrorMessage(error) : ""} /></div>
+    <div className="m3-subtle-notice"><LockOutlined fontSize="small" /> نقش و دسترسی حساب از سرور تعیین می‌شود؛ ثبت‌نام، دسترسی مدیریتی ایجاد نمی‌کند.</div>
   </PremiumShell>;
 }
 
 function OtpRequest() {
   const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
-  const [phone, setPhone] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
+  const [phone, setPhone] = useState(() => location.state?.phone || ""); const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
@@ -189,14 +258,15 @@ function OtpRequest() {
     setBusy(true);
     try {
       const challenge = await API.requestSigninOtp(phone);
-      setChallenge({ ...challenge, phone, purpose: "login" });
+      setChallenge({ ...challenge, phone, purpose: "login", requestedAt: Date.now() });
       navigate(authHrefWithReturn(ROOT, "verify-login", readPublicCourseReturn(location.search)));
     } catch (failure) { setError(failure); } finally { setBusy(false); }
   }
   return <PremiumShell eyebrow="ورود آسان" title="ورود با پیامک"
     description="شمارهٔ همراه حساب خود را وارد کنید. پاسخ درخواست برای حساب‌های مختلف یکسان است."
     footer={<>ترجیح می‌دهید با رمز وارد شوید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود با رمز عبور <ChevronLeftRounded fontSize="small" /></Link></>}>
-    <div className="m3-otp-intro"><LockOutlined /><span>کد یک‌بارمصرف فقط به شمارهٔ ثبت‌شده ارسال می‌شود.</span></div>
+    <AuthenticationMethod active="otp" location={location} />
+    <div className="m3-otp-intro"><LockOutlined /><span>اگر شمارهٔ همراه تأییدشده باشد، کد ورود برای آن ارسال می‌شود.</span></div>
     <form className="m3-form" onSubmit={submit} noValidate>
       <Phone value={phone} onChange={setPhone} />
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
@@ -208,11 +278,24 @@ function OtpRequest() {
 function Verify({ registration }) {
   const navigate = useNavigate(); const location = useLocation(); const { challenge, setChallenge } = useChallenge();
   const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
+  const secondsLeft = useChallengeCountdown(challenge);
+  const expired = secondsLeft === 0;
+  const returnTo = readPublicCourseReturn(location.search);
+  const changePhoneHref = authHrefWithReturn(ROOT, registration ? "signup" : "send-otp", returnTo);
+  async function resend() {
+    if (busy || !expired) return;
+    setBusy(true); setError(null); setCode("");
+    try {
+      const next = registration ? await API.requestRegistrationOtp(challenge.phone) : await API.requestSigninOtp(challenge.phone);
+      setChallenge({ ...next, phone: challenge.phone, requestedRole: challenge.requestedRole, purpose: challenge.purpose, requestedAt: Date.now() });
+    } catch (failure) { setError(failure); } finally { setBusy(false); }
+  }
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
     setError(null);
-    if (!challenge || !/^\d{6}$/.test(code)) { setError({ status: 400, code: "invalid_request" }); return; }
+    if (!challenge || !/^\d{6}$/.test(code)) { setError("کد شش‌رقمی را وارد کنید."); return; }
+    if (expired) { setError("اعتبار کد پایان یافته است. کد تازه‌ای درخواست کنید."); return; }
     setBusy(true);
     try {
       if (registration) {
@@ -226,25 +309,31 @@ function Verify({ registration }) {
         const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null;
         navigate(returnTo || landingFor(profile), { replace: true });
       }
-    } catch (failure) { setError(failure); } finally { setBusy(false); }
+    } catch (failure) {
+      if (failure?.code === "mutation_outcome_unknown" && !registration) {
+        try { await recoverUnknownSession(failure, navigate, location); } catch { setError(greenfield07ErrorMessage(failure)); }
+      } else setError(authErrorText(failure, "otp"));
+    } finally { setBusy(false); }
   }
   if (!challenge || challenge.purpose !== (registration ? "registration" : "login")) {
-    return <PremiumShell eyebrow="درخواست تازه" title="درخواست کد موجود نیست"
-      description="برای حفظ امنیت، کد باید از همین نشست و مسیر درخواست دریافت شود."
-      footer={<Link to={authHrefWithReturn(ROOT, registration ? "signup" : "send-otp", readPublicCourseReturn(location.search))}>شروع دوباره <ChevronLeftRounded fontSize="small" /></Link>}>
-      <div className="m3-feedback m3-feedback-error" role="alert">درخواست تأیید پیدا نشد یا نشست آن پایان یافته است.</div>
+    return <PremiumShell eyebrow={registration ? "ثبت‌نام" : "ورود با پیامک"} title="کد در این نشست در دسترس نیست"
+      description={registration ? "برای ادامه، شمارهٔ همراه حساب ساخته‌شده را وارد و کد تازه‌ای درخواست کنید." : "برای ادامه، شمارهٔ همراه را دوباره وارد کنید تا درخواست تازه‌ای ثبت شود."}
+      footer={<Link to={changePhoneHref}>ورود به مسیر درخواست کد <ChevronLeftRounded fontSize="small" /></Link>}>
+      {registration && <RegistrationProgress step={2} />}
+      <div className="m3-feedback m3-feedback-info" role="status">کد و رمز عبور در مرورگر ذخیره نمی‌شوند. اگر صفحه تازه شده، با واردکردن شماره می‌توانید کد دیگری درخواست کنید.</div>
     </PremiumShell>;
   }
   return <PremiumShell eyebrow="یک قدم تا ادامه" title={registration ? "تأیید شمارهٔ همراه" : "تأیید کد ورود"}
-    description={registration ? "کد ارسال‌شده به شمارهٔ همراه را وارد کنید." : "برای ورود امن، کد یک‌بارمصرف را وارد کنید."}
-    footer={<Link to={authHrefWithReturn(ROOT, registration ? "signup" : "send-otp", readPublicCourseReturn(location.search))}>تغییر شماره <ChevronLeftRounded fontSize="small" /></Link>}>
-    <div className="m3-otp-callout"><span><LockOutlined /></span><div>کد برای <strong dir="ltr">{challenge.phone}</strong> درخواست شده است.<small>اعتبار کد پنج دقیقه است و فقط یک‌بار استفاده می‌شود.</small></div></div>
+    description={registration ? "در گام دوم، شمارهٔ همراه را با کد ارسال‌شده تأیید کنید." : "کد یک‌بارمصرف را برای ورود به حساب وارد کنید."}
+    footer={<Link to={changePhoneHref} state={{ phone: challenge.phone, requestedRole: challenge.requestedRole }}>تغییر شمارهٔ همراه <ChevronLeftRounded fontSize="small" /></Link>}>
+    {registration && <RegistrationProgress step={2} />}
+    <div className="m3-otp-callout"><span><LockOutlined /></span><div>کد برای <strong dir="ltr">{challenge.phone}</strong> درخواست شده است.<small>{secondsLeft == null ? "اعتبار کد از پاسخ سامانه دریافت می‌شود." : expired ? "اعتبار این کد پایان یافته است." : `زمان باقی‌مانده: ${Math.floor(secondsLeft / 60).toLocaleString("fa-IR")}:${String(secondsLeft % 60).padStart(2, "0").toLocaleString("fa-IR")}`}</small></div></div>
     <form className="m3-form" onSubmit={submit} noValidate>
-      <Field name="code" label="کد تأیید" value={code} inputMode="numeric" autoComplete="one-time-code" placeholder="• • • • • •" maxLength={6}
-        onChange={(event) => setCode(toAsciiDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} />
-      <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
-      <Submit busy={busy}>{registration ? "تأیید و ادامه به ورود" : "ورود"}</Submit>
+      <OtpCodeField value={code} onChange={setCode} disabled={busy || expired} />
+      <Feedback error={typeof error === "string" ? error : authErrorText(error, "otp")} />
+      <Submit busy={busy}>{registration ? "تأیید شمارهٔ همراه" : "ورود"}</Submit>
     </form>
+    {expired && <button className="m3-secondary-button g07-resend-otp" type="button" disabled={busy} onClick={resend}>درخواست کد تازه</button>}
   </PremiumShell>;
 }
 
@@ -252,7 +341,11 @@ function RegistrationComplete() {
   const location = useLocation();
   const { challenge } = useChallenge();
   const outcome = challenge?.outcome;
-  if (!outcome) return <Navigate to={`${ROOT}/signup`} replace />;
+  if (!outcome) return <PremiumShell eyebrow="ثبت‌نام" title="وضعیت تأیید در این نشست موجود نیست"
+    description="برای حفظ امنیت، نتیجهٔ ثبت‌نام در مرورگر ذخیره نمی‌شود. با شمارهٔ همراه وارد شوید تا وضعیت حساب را ببینید."
+    footer={<Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link>}>
+    <div className="m3-feedback m3-feedback-info" role="status">برای ساخت حساب دوباره اقدام نکنید؛ ابتدا ورود با همان شماره را امتحان کنید.</div>
+  </PremiumShell>;
   const pending = outcome?.approvalState === "pending";
   return <PremiumShell eyebrow="ثبت‌نام" title={pending ? "درخواست شما ثبت شد" : "شمارهٔ همراه تأیید شد"}
     description={pending ? "حساب شما پس از بررسی و تأیید مدیر سامانه فعال می‌شود." : "حساب قرآن‌آموزی شما فعال است و می‌توانید وارد شوید."}

@@ -11,6 +11,7 @@
   "endpoints": [
     {"method":"GET","path":"/csrf","auth":false,"response":{"csrf_token":"string"}},
     {"method":"POST","path":"/signup","auth":false,"body":{"phone":"domestic Iranian mobile","password":"string"},"status":202,"response":{"challenge_id":"uuid","expires_in":300}},
+    {"method":"POST","path":"/registration/otp/request","auth":false,"csrf":true,"body":{"phone":"domestic Iranian mobile"},"status":202,"response":{"accepted":true,"challenge_id":"uuid","expires_in":300},"privacy":"Uniform acknowledgement; sends only to a currently pending unverified registration subject to server-side issue limits. No account or phone state is disclosed."},
     {"method":"POST","path":"/phone/verify","auth":false,"body":{"challenge_id":"uuid","code":"six ASCII digits"},"response":{"phone_verified":true,"account_id":"uuid"}},
     {"method":"POST","path":"/signin/password","auth":false,"body":{"phone":"domestic Iranian mobile","password":"string"},"response":{"authenticated":true,"csrf_token":"string"},"sets_session_cookie":true},
     {"method":"POST","path":"/signin/otp/request","auth":false,"body":{"phone":"domestic Iranian mobile"},"status":202,"response":{"accepted":true,"challenge_id":"uuid","expires_in":300}},
