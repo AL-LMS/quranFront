@@ -11,12 +11,18 @@ import ScheduleRounded from "@mui/icons-material/ScheduleRounded";
 import LibraryBooksRounded from "@mui/icons-material/LibraryBooksRounded";
 import AssignmentTurnedInRounded from "@mui/icons-material/AssignmentTurnedInRounded";
 import InsightsRounded from "@mui/icons-material/InsightsRounded";
+import GroupsRounded from "@mui/icons-material/GroupsRounded";
+import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
+import HighlightOffRounded from "@mui/icons-material/HighlightOffRounded";
+import LockOutlined from "@mui/icons-material/LockOutlined";
 import OndemandVideoRounded from "@mui/icons-material/OndemandVideoRounded";
 import { publicRequest } from "./publicApi";
 import { PublicLayout } from "./PublicLayout";
-import { PublicCategoryIcon, PublicCourseCard, PublicEmpty, PublicError, PublicLoading, PublicProfileCard, PublicReveal, PublicSectionHeading } from "./PublicComponents";
+import { PublicCategoryIcon, PublicCourseArtwork, PublicCourseCard, PublicEmpty, PublicError, PublicLoading, PublicProfileCard, PublicReveal, PublicSectionHeading } from "./PublicComponents";
+import { formatPersianDate, formatPersianNumber, formatTehranTime } from "./publicFormatting";
+import { authHrefWithReturn, createPublicCourseReturn, validatePublicCourseReturn } from "../authV2/internalReturnDestination";
 import "./publicExperience.css";
-import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
+import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
 
 const AUTH_ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
   ? "/__integration/g08-admin"
@@ -196,63 +202,204 @@ export function PublicCourseCatalogPage() {
 }
 
 export function PublicCourseDetailPage() {
-  const { courseId } = useParams(); const [retry, setRetry] = useRetryKey();
+  const { courseId } = useParams();
+  const [searchParams] = useSearchParams();
+  const [retry, setRetry] = useRetryKey();
   const resource = usePublicResource(`/courses/${encodeURIComponent(courseId)}?retry=${retry}`);
   const [student, setStudent] = useState(false);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authState, setAuthState] = useState("checking");
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestsReady, setRequestsReady] = useState(false);
+  const [requestsError, setRequestsError] = useState(false);
   const [requestState, setRequestState] = useState({});
   const [requestBusy, setRequestBusy] = useState({});
-  const [requestError, setRequestError] = useState("");
+  const [classIssues, setClassIssues] = useState({});
+  const selectedClassId = searchParams.get("class");
+  const selectedReturn = resource.data && validatePublicCourseReturn(`/courses/${resource.data.id}?class=${encodeURIComponent(selectedClassId || "")}`);
+  const selectedClass = selectedReturn ? resource.data.classes.find((item) => item.id === selectedClassId) : null;
+
+  async function loadMyRequests() {
+    setRequestsLoading(true);
+    setRequestsError(false);
+    try {
+      const result = await authApi.studentEnrollmentRequests();
+      setRequestState(Object.fromEntries(result.items.map((row) => [row.class_id, row.status])));
+      setRequestsReady(true);
+      return result.items;
+    } catch {
+      setRequestsReady(false);
+      setRequestsError(true);
+      return null;
+    } finally {
+      setRequestsLoading(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
+    setAuthState("checking");
+    setRequestsReady(false);
     authApi.profile().then(async (profile) => {
       const isStudent = profile?.primary_role === "student" && profile?.approval_state === "not_required";
       if (!active) return;
       setStudent(isStudent);
-      if (isStudent) {
-        try {
-          const result = await authApi.studentEnrollmentRequests();
-          if (active) setRequestState(Object.fromEntries(result.items.map((row) => [row.class_id, row.status])));
-        } catch { /* Public page remains usable; a protected request will return the authoritative error. */ }
+      if (!isStudent) {
+        setAuthState("other");
+        return;
       }
-    }).catch(() => { if (active) setStudent(false); }).finally(() => { if (active) setAuthChecked(true); });
+      setAuthState("student");
+      setRequestsLoading(true);
+      try {
+        const result = await authApi.studentEnrollmentRequests();
+        if (active) {
+          setRequestState(Object.fromEntries(result.items.map((row) => [row.class_id, row.status])));
+          setRequestsReady(true);
+          setRequestsError(false);
+        }
+      } catch {
+        if (active) { setRequestsReady(false); setRequestsError(true); }
+      } finally { if (active) setRequestsLoading(false); }
+    }).catch((error) => {
+      if (active) {
+        setStudent(false);
+        setAuthState(error?.status === 401 ? "guest" : "error");
+      }
+    }).then(() => {
+      if (active) setAuthState((current) => current === "checking" ? "error" : current);
+    });
     return () => { active = false; };
   }, [courseId]);
+
   async function requestSeat(classId) {
-    setRequestError("");
+    if (!student || !requestsReady || requestBusy[classId] || requestState[classId]) return;
+    setClassIssues((current) => ({ ...current, [classId]: null }));
     setRequestBusy((current) => ({ ...current, [classId]: true }));
     try {
       const result = await authApi.requestClassEnrollment(classId);
       setRequestState((current) => ({ ...current, [classId]: result.status || "pending" }));
+      setClassIssues((current) => ({ ...current, [classId]: null }));
     } catch (error) {
-      setRequestError(error?.status === 409 ? "ظرفیت این کلاس تکمیل شده یا درخواست تکراری است." : greenfield07ErrorMessage(error));
+      if (error?.code === "class_full") {
+        setClassIssues((current) => ({ ...current, [classId]: "full" }));
+      } else if (error?.status === 409) {
+        try {
+          const requests = await authApi.studentEnrollmentRequests();
+          const existing = requests.items.find((row) => row.class_id === classId);
+          if (existing) {
+            setRequestState((current) => ({ ...current, [classId]: existing.status }));
+            setClassIssues((current) => ({ ...current, [classId]: null }));
+          } else {
+            setClassIssues((current) => ({ ...current, [classId]: "conflict" }));
+          }
+        } catch {
+          setClassIssues((current) => ({ ...current, [classId]: "conflict" }));
+        }
+      } else if (error?.status === 404 || error?.code === "not_found") {
+        setClassIssues((current) => ({ ...current, [classId]: "unavailable" }));
+      } else if (error?.code === "enrollment_outcome_unknown") {
+        setClassIssues((current) => ({ ...current, [classId]: "unknown" }));
+      } else {
+        setClassIssues((current) => ({ ...current, [classId]: "error" }));
+      }
     } finally {
       setRequestBusy((current) => ({ ...current, [classId]: false }));
     }
   }
-  return <PublicLayout><div className="public-container public-page-space">
+
+  async function reconcileEnrollment(classId) {
+    const items = await loadMyRequests();
+    if (!items) return;
+    const existing = items.find((row) => row.class_id === classId);
+    if (existing) {
+      setRequestState((current) => ({ ...current, [classId]: existing.status }));
+      setClassIssues((current) => ({ ...current, [classId]: null }));
+    } else {
+      setClassIssues((current) => ({ ...current, [classId]: "confirmed-not-found" }));
+    }
+  }
+
+  function enrollmentAction(item) {
+    const returnTo = createPublicCourseReturn(resource.data.id, item.id);
+    if (requestState[item.id]) {
+      const labels = { pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" };
+      const StatusIcon = { pending: ScheduleRounded, approved: CheckCircleRounded, rejected: HighlightOffRounded }[requestState[item.id]] || CheckCircleRounded;
+      return <span className={`public-enrollment-status status-${requestState[item.id]}`} role="status">
+        <StatusIcon />{labels[requestState[item.id]] || "درخواست ثبت‌شده"}
+      </span>;
+    }
+    if (classIssues[item.id] === "full") return <span className="public-enrollment-status status-full" role="status">ظرفیت این کلاس تکمیل شده است</span>;
+    if (classIssues[item.id] === "unavailable") return <span className="public-enrollment-status status-unavailable" role="status">این کلاس دیگر در دسترس نیست</span>;
+    if (classIssues[item.id] === "unknown") return <div className="public-enrollment-recovery" role="alert"><span>نتیجهٔ درخواست مشخص نیست؛ برای جلوگیری از ثبت تکراری، ابتدا وضعیت را از سرور بررسی کنید.</span><button type="button" className="public-enrollment-reconcile" disabled={requestsLoading} onClick={() => reconcileEnrollment(item.id)}>بررسی وضعیت ثبت</button></div>;
+    if (classIssues[item.id] === "conflict") return <div className="public-enrollment-recovery" role="alert"><span>ثبت درخواست تأیید نشد. ابتدا وضعیت درخواست را دوباره بررسی کنید.</span><button type="button" className="public-enrollment-reconcile" disabled={requestsLoading} onClick={() => reconcileEnrollment(item.id)}>بررسی وضعیت</button></div>;
+    if (classIssues[item.id] === "confirmed-not-found") return <div className="public-enrollment-recovery" role="status"><span>درخواست قبلی در فهرست ثبت‌شده نیست؛ در صورت تمایل می‌توانید درخواست تازه‌ای ثبت کنید.</span><button type="button" className="public-button public-button-course" disabled={Boolean(requestBusy[item.id])} onClick={() => requestSeat(item.id)}>ثبت درخواست تازه <ArrowBackRounded /></button></div>;
+    if (classIssues[item.id] === "error") return <span className="public-enrollment-feedback" role="alert">درخواست ثبت نشد. اتصال را بررسی کنید و وضعیت درخواست‌ها را دوباره بخوانید.</span>;
+    if (student) {
+      if (requestsError) return <button className="public-button public-button-outline" type="button" disabled={requestsLoading} onClick={loadMyRequests}>{requestsLoading ? "در حال بررسی…" : "بررسی دوبارهٔ درخواست‌ها"}</button>;
+      return <button className="public-button public-button-course" type="button" disabled={!requestsReady || Boolean(requestBusy[item.id]) || requestsLoading} onClick={() => requestSeat(item.id)}>
+        {requestBusy[item.id] ? "در حال ثبت…" : "درخواست ثبت‌نام"}<ArrowBackRounded />
+      </button>;
+    }
+    if (authState === "checking") return <span className="public-enrollment-wait" role="status">در حال بررسی وضعیت ورود…</span>;
+    if (authState === "other") return <span className="public-enrollment-feedback" role="status">ثبت درخواست برای حساب قرآن‌آموز فعال است.</span>;
+    if (authState === "error") return <span className="public-enrollment-feedback" role="alert">وضعیت ورود بررسی نشد؛ برای ادامه، پس از برقراری اتصال صفحه را تازه‌سازی کنید.</span>;
+    return <div className="public-enrollment-guest-actions">
+      <Link className="public-button public-button-course" to={authHrefWithReturn(AUTH_ROOT, "login", returnTo)}>ورود و ادامه <ArrowBackRounded /></Link>
+      <Link className="public-enrollment-signup" to={authHrefWithReturn(AUTH_ROOT, "signup", returnTo)}>ساخت حساب قرآن‌آموز</Link>
+    </div>;
+  }
+
+  return <PublicLayout><div className="public-container public-page-space public-course-detail-page">
     {resource.loading ? <PublicLoading rows={1} /> : resource.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to="/courses"><ArrowBackRounded /> بازگشت به دوره‌ها</Link>
-      <article className="public-course-detail"><div className="public-detail-art"><span>{resource.data.category}</span><AutoStoriesRounded /></div>
-        <div className="public-detail-copy"><span className="public-eyebrow">دورهٔ عمومی تأییدشده</span><h1>{resource.data.title}</h1><p>{resource.data.summary}</p>
+      <article className="public-course-detail">
+        <PublicCourseArtwork course={resource.data} />
+        <div className="public-detail-copy">
+          <span className="public-eyebrow">دورهٔ عمومی تأییدشده</span>
+          <span className="public-detail-category">{resource.data.category}</span>
+          <h1>{resource.data.title}</h1>
+          <p>{resource.data.summary}</p>
           <Link className="public-owner-link" to={resource.data.owner_type === "teacher" ? `/teachers/${resource.data.owner_slug}` : `/institutions/${resource.data.owner_slug}`}>
-            {resource.data.owner_type === "teacher" ? <SchoolRounded /> : <LocationCityRounded />}{resource.data.owner_name}<ArrowBackRounded />
+            {resource.data.owner_type === "teacher" ? <SchoolRounded /> : <LocationCityRounded />}
+            <span><small>{resource.data.owner_type === "teacher" ? "ارائه‌شده توسط مربی" : "ارائه‌شده توسط مؤسسه"}</small><b>{resource.data.owner_name}</b></span>
+            <ArrowBackRounded />
           </Link>
-        </div></article>
-      <section className="public-available-classes"><div className="public-section-heading"><div><span className="public-eyebrow">زمان‌های پیش رو</span><h2>کلاس‌های در دسترس</h2></div></div>
-        {requestError && <p className="public-state" role="alert">{requestError}</p>}
-        {resource.data.classes.length ? <div className="public-classes-list">{resource.data.classes.map((item) => <article className="public-class-card" key={item.id}><CalendarMonthRounded /><div><b>{item.title}</b><span>{item.start_date} تا {item.end_date}</span><small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]}، ${slot.starts_at}`).join(" · ")}</small></div><span>{item.capacity} نفر ظرفیت</span>
-          {requestState[item.id] ? <span className="enrollment-state">{{ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" }[requestState[item.id]] || "درخواست ثبت‌شده"}</span>
-            : student ? <button className="public-button public-button-outline" type="button" disabled={Boolean(requestBusy[item.id])} onClick={() => requestSeat(item.id)}>{requestBusy[item.id] ? "در حال ثبت…" : "درخواست ثبت‌نام"}</button>
-              : authChecked ? <Link className="public-button public-button-outline" to={`${AUTH_ROOT}/login`}>ورود قرآن‌آموز</Link>
-                : <span className="enrollment-state">برای درخواست ثبت‌نام وارد شوید</span>}
-        </article>)}</div> : <PublicEmpty title="کلاس زمان‌بندی‌شده‌ای برای این دوره در دسترس نیست." />}
+          <div className="public-course-facts" aria-label="اطلاعات دوره">
+            <div><GroupsRounded /><span><b>{formatPersianNumber(resource.data.available_class_count)}</b><small>کلاس زمان‌بندی‌شده</small></span></div>
+            <div><ScheduleRounded /><span><b>{resource.data.classes.length ? "برنامهٔ کلاس موجود است" : "بدون کلاس زمان‌بندی‌شده"}</b><small>بر پایهٔ برنامهٔ ثبت‌شده</small></span></div>
+          </div>
+        </div>
+      </article>
+      <section className="public-available-classes">
+        <PublicSectionHeading eyebrow="برنامه و ثبت‌نام" title="کلاس‌های زمان‌بندی‌شده" />
+        {selectedClass && <p className="public-selected-class-note" role="status">کلاس انتخابی شما: {selectedClass.title}. پس از ورود، می‌توانید درخواست همین کلاس را ثبت کنید.</p>}
+        {requestsError && student && <p className="public-request-read-error" role="alert">وضعیت درخواست‌های قبلی دریافت نشد؛ برای جلوگیری از ثبت درخواست تکراری، ابتدا دوباره آن‌ها را بررسی کنید.</p>}
+        {resource.data.classes.length ? <div className="public-classes-list">{resource.data.classes.map((item) => {
+          const isSelected = selectedClass?.id === item.id;
+          return <article className={`public-class-card${isSelected ? " is-selected" : ""}`} key={item.id} id={`public-class-${item.id}`}>
+            <span className="public-class-icon" aria-hidden="true"><CalendarMonthRounded /></span>
+            <div className="public-class-main">
+              <div className="public-class-title-row"><h3>{item.title}</h3>{isSelected && <span className="public-class-selected-badge">انتخاب شما</span>}</div>
+              <div className="public-class-dates"><span>{formatPersianDate(item.start_date)}</span><i>تا</i><span>{formatPersianDate(item.end_date)}</span></div>
+              <div className="public-class-schedule">
+                {item.weekly_schedule.map((slot, index) => <span className="public-schedule-chip" key={`${slot.day_of_week}-${slot.starts_at}-${index}`}>
+                  <ScheduleRounded />{WEEK_DAYS[slot.day_of_week]} · {formatTehranTime(slot.starts_at)} تا {formatTehranTime(slot.ends_at)} <small>به‌وقت تهران</small>
+                </span>)}
+                {!item.weekly_schedule.length && <span className="public-class-no-schedule">جزئیات زمان هفتگی ثبت نشده است.</span>}
+              </div>
+            </div>
+            <div className="public-class-action-area">
+              <span className="public-class-capacity"><GroupsRounded />ظرفیت کلاس: {formatPersianNumber(item.capacity)} نفر</span>
+              {enrollmentAction(item)}
+            </div>
+          </article>;
+        })}</div> : <PublicEmpty title="کلاس زمان‌بندی‌شده‌ای برای این دوره در دسترس نیست." icon={<ScheduleRounded />}>
+          زمان‌بندی تازه‌ای برای ثبت‌نام عمومی وجود ندارد.
+        </PublicEmpty>}
       </section>
-      <p className="public-no-enrollment">درخواست ثبت‌نام پس از تأیید مالک کلاس نهایی می‌شود. پرداخت و محتوای آموزشی در این نسخه ارائه نمی‌شود.</p>
+      <p className="public-no-enrollment"><LockOutlined /> درخواست فقط پس از بررسی ظرفیت و تأیید مالک کلاس نهایی می‌شود. تعداد ظرفیت نمایش‌داده‌شده، ظرفیت کل کلاس است.</p>
     </>}
   </div></PublicLayout>;
 }
-
 function PublicProfilePage({ kind }) {
   const { slug } = useParams(); const [retry, setRetry] = useRetryKey();
   const profile = usePublicResource(`/${kind}s/${encodeURIComponent(slug)}?retry=${retry}`);

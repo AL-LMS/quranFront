@@ -1,12 +1,33 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicHomePage, PublicCourseCatalogPage } from "./PublicExperience";
+import { PublicHomePage, PublicCourseCatalogPage, PublicCourseDetailPage } from "./PublicExperience";
 import { PublicCourseCard } from "./PublicComponents";
 import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
 
+const enrollmentApi = vi.hoisted(() => ({
+  profile: vi.fn(), studentEnrollmentRequests: vi.fn(), requestClassEnrollment: vi.fn(),
+}));
+
 vi.mock("./publicApi", () => ({ publicRequest: vi.fn() }));
+vi.mock("../authV2/greenfield07HttpApi", () => ({
+  createGreenfield07HttpApi: () => enrollmentApi,
+  greenfield07ErrorMessage: () => "خطای سرویس",
+}));
+
+const COURSE_ID = "6b3e7242-5589-4dec-8816-2113993092d4";
+const CLASS_ID = "c680a3d8-6e91-4df2-9127-4a7604c362ef";
+
+function detailPayload() {
+  return {
+    id: COURSE_ID, title: "دورهٔ روخوانی", category: "روخوانی قرآن", featured: false,
+    owner_type: "institution", owner_slug: "darolquran", owner_name: "مؤسسهٔ دارالقرآن",
+    summary: "آشنایی با شیوهٔ صحیح روخوانی قرآن.", available_class_count: 1,
+    classes: [{ id: CLASS_ID, title: "کلاس نوبت عصر", capacity: 12, start_date: "2027-03-21", end_date: "2027-05-01",
+      weekly_schedule: [{ day_of_week: 0, starts_at: "16:30", ends_at: "17:15" }] }],
+  };
+}
 
 function renderPage(element) {
   return render(<MemoryRouter>{element}</MemoryRouter>);
@@ -16,6 +37,9 @@ describe("public experience uses the real public HTTP contract", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    enrollmentApi.profile.mockRejectedValue({ status: 401, code: "unauthenticated" });
+    enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [] });
+    enrollmentApi.requestClassEnrollment.mockResolvedValue({ status: "pending" });
   });
 
   it("renders real approved catalog projections and public profiles", async () => {
@@ -118,6 +142,121 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(screen.getByText("کلاس زمان‌بندی‌شده‌ای موجود نیست")).toBeInTheDocument();
     rerender(<MemoryRouter><PublicCourseCard course={base} /></MemoryRouter>);
     expect(screen.getByText("وضعیت کلاس‌ها اعلام نشده")).toBeInTheDocument();
+  });
+
+  it("renders real class metadata, Persian dates, Tehran schedule time, and selected-class auth return links", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    render(<MemoryRouter initialEntries={[`/courses/${COURSE_ID}`]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+
+    expect(await screen.findByRole("heading", { name: "دورهٔ روخوانی" })).toBeInTheDocument();
+    expect(screen.getByText("مؤسسهٔ دارالقرآن")).toBeInTheDocument();
+    expect(screen.getByText("۱ فروردین ۱۴۰۶")).toBeInTheDocument();
+    expect(screen.getByText(/۱۶:۳۰ تا ۱۷:۱۵/)).toBeInTheDocument();
+    expect(screen.getByText("ظرفیت کلاس: ۱۲ نفر")).toBeInTheDocument();
+    const login = await screen.findByRole("link", { name: /ورود و ادامه/ });
+    expect(login.getAttribute("href")).toContain("/login?");
+    const loginQuery = new URLSearchParams(login.getAttribute("href").split("?")[1]);
+    expect(loginQuery.get("return_to")).toBe(`/courses/${COURSE_ID}?class=${CLASS_ID}`);
+  });
+
+  it.each([["pending", "در انتظار بررسی"], ["approved", "پذیرفته‌شده"], ["rejected", "ردشده"]])(
+    "shows the %s state from the student's authoritative request list", async (status, label) => {
+      publicRequest.mockResolvedValue(detailPayload());
+      enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+      enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [{ class_id: CLASS_ID, status }] });
+      render(<MemoryRouter initialEntries={["/courses/" + COURSE_ID]}>
+        <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+      </MemoryRouter>);
+
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(enrollmentApi.requestClassEnrollment).not.toHaveBeenCalled();
+    }
+  );
+
+  it("turns an enrollment conflict without an existing request into the authoritative full state", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [] });
+    enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 409, code: "class_full" });
+    renderPage(<PublicCourseDetailPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByText("ظرفیت این کلاس تکمیل شده است")).toBeInTheDocument();
+    expect(enrollmentApi.studentEnrollmentRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconciles an existing request after a duplicate conflict instead of showing the class as full", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [{ class_id: CLASS_ID, status: "pending" }] });
+    enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 409, code: "conflict" });
+    renderPage(<PublicCourseDetailPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByText("در انتظار بررسی")).toBeInTheDocument();
+    expect(screen.queryByText("ظرفیت این کلاس تکمیل شده است")).not.toBeInTheDocument();
+  });
+
+  it("marks a class unavailable when the server no longer accepts requests", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [] });
+    enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 404, code: "not_found" });
+    renderPage(<PublicCourseDetailPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByText("این کلاس دیگر در دسترس نیست")).toBeInTheDocument();
+  });
+
+  it("does not mislabel an unclassified conflict as a full class", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [] });
+    enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 409, code: "conflict" });
+    render(<MemoryRouter initialEntries={["/courses/" + COURSE_ID]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByText("ثبت درخواست تأیید نشد. ابتدا وضعیت درخواست را دوباره بررسی کنید.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "بررسی وضعیت" })).toBeInTheDocument();
+    expect(screen.queryByText("ظرفیت این کلاس تکمیل شده است")).not.toBeInTheDocument();
+  });
+
+  it("reconciles an unknown outcome with a read and never retries the enrollment mutation automatically", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [{ class_id: CLASS_ID, status: "pending" }] });
+    enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 503, code: "enrollment_outcome_unknown" });
+    render(<MemoryRouter initialEntries={["/courses/" + COURSE_ID]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByText(/نتیجهٔ درخواست مشخص نیست/)).toBeInTheDocument();
+    expect(enrollmentApi.requestClassEnrollment).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "بررسی وضعیت ثبت" }));
+    expect(await screen.findByText("در انتظار بررسی")).toBeInTheDocument();
+    expect(enrollmentApi.requestClassEnrollment).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer an enrollment sign-in loop to a non-student account", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "teacher", approval_state: "approved" });
+    render(<MemoryRouter initialEntries={["/courses/" + COURSE_ID]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+
+    expect(await screen.findByText("ثبت درخواست برای حساب قرآن‌آموز فعال است.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ورود و ادامه/ })).not.toBeInTheDocument();
   });
 });
 
