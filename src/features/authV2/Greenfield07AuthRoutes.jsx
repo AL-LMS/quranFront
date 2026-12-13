@@ -85,6 +85,7 @@ function recoverUnknownSession(error, navigate, location) {
   return API.session().then(async (session) => {
     if (!session?.authenticated) throw error;
     const profile = await API.profile();
+    if (!profile?.account_id || profile.account_id !== session.account_id) throw error;
     const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null;
     navigate(returnTo || landingFor(profile), { replace: true });
   }).catch((readFailure) => {

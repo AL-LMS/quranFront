@@ -174,6 +174,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(api.verifyPhone).toHaveBeenCalledWith("reg-1", "123456");
     expect(api.signinPassword).not.toHaveBeenCalled();
     expect(api.signup).toHaveBeenCalledWith({ phone: "09120000001", password: "synthetic-password-12", requestedRole: "student" });
+    const stored = JSON.stringify({ ...window.localStorage, ...window.sessionStorage });
+    expect(stored).not.toContain("synthetic-password-12");
+    expect(stored).not.toContain("123456");
   });
 
   it("shows pending approval after teacher phone verification without activating login", async () => {
