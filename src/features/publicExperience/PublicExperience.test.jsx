@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicHomePage, PublicCourseCatalogPage, PublicCourseDetailPage, PublicTeacherDirectoryPage, PublicInstitutionDirectoryPage, PublicTeacherProfilePage, PublicInstitutionProfilePage } from "./PublicExperience";
-import { PublicCourseCard } from "./PublicComponents";
+import { PublicCourseCard, PublicReveal } from "./PublicComponents";
 import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
 
@@ -40,6 +40,25 @@ describe("public experience uses the real public HTTP contract", () => {
     enrollmentApi.profile.mockRejectedValue({ status: 401, code: "unauthenticated" });
     enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [] });
     enrollmentApi.requestClassEnrollment.mockResolvedValue({ status: "pending" });
+  });
+
+  it.each(["constructor", "observe"])("keeps reveal content visible when IntersectionObserver.%s fails", (failurePoint) => {
+    const OriginalObserver = window.IntersectionObserver;
+    window.IntersectionObserver = class BrokenObserver {
+      constructor() { if (failurePoint === "constructor") throw new Error("observer unavailable"); }
+      observe() { if (failurePoint === "observe") throw new Error("observe unavailable"); }
+      disconnect() {}
+    };
+    try {
+      const { container } = render(<PublicReveal><p>محتوای عمومی</p></PublicReveal>);
+      // Verify the wrapper's fail-open state; this is the visibility contract under test.
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+      expect(container.querySelector(".public-reveal")).toHaveAttribute("data-visible", "true");
+      expect(screen.getByText("محتوای عمومی")).toBeVisible();
+    } finally {
+      if (OriginalObserver) window.IntersectionObserver = OriginalObserver;
+      else delete window.IntersectionObserver;
+    }
   });
 
   it("renders real approved catalog projections and public profiles", async () => {
