@@ -110,6 +110,18 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(publicRequest).toHaveBeenCalledWith(expect.stringMatching(/^\/institutions\?/), expect.any(Object));
   });
 
+  it("lets a visitor recover from an out-of-range directory page", async () => {
+    publicRequest.mockResolvedValue({ items: [], total: 4, limit: 12, offset: 120, categories: [] });
+    function UrlProbe() { return <output data-testid="directory-url">{useLocation().search}</output>; }
+    render(<MemoryRouter initialEntries={["/institutions?offset=120"]}>
+      <Routes><Route path="/institutions" element={<><PublicInstitutionDirectoryPage /><UrlProbe /></>} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByText("مؤسسه‌های فعال عمومی برای نمایش وجود ندارد.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "بازگشت به صفحهٔ نخست" }));
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("offset=0"), expect.any(Object)));
+    await waitFor(() => expect(new URLSearchParams(screen.getByTestId("directory-url").textContent).has("offset")).toBe(false));
+  });
+
   it("renders real profile courses, scheduled classes, and approved affiliated teachers", async () => {
     const profile = {
       slug: "darolquran", display_name: "مؤسسهٔ دارالقرآن", summary: "معرفی عمومی تأییدشده", category: "قرآن",

@@ -466,6 +466,7 @@ function PublicDirectoryPage({ kind }) {
     input.trim() ? next.set("search", input.trim()) : next.delete("search"); next.delete("offset"); setParams(next);
   }
   function reset() { setInput(""); setParams({}); }
+  function firstPage() { const next = new URLSearchParams(params); next.delete("offset"); setParams(next); }
   function page(nextOffset) { const next = new URLSearchParams(params); next.set("offset", String(Math.max(0, nextOffset))); setParams(next); }
   const start = total === 0 ? 0 : offset + 1;
   const end = Math.min(offset + limit, total);
@@ -485,7 +486,9 @@ function PublicDirectoryPage({ kind }) {
         <button type="button" className="public-button public-button-outline" disabled={offset === 0} onClick={() => page(offset - limit)}>قبلی</button>
         <button type="button" className="public-button public-button-outline" disabled={offset + limit >= total} onClick={() => page(offset + limit)}>بعدی</button>
       </div></div>
-    </> : <PublicEmpty title={hasFilters ? "نتیجه‌ای با این جست‌وجو پیدا نشد." : `${title} عمومی برای نمایش وجود ندارد.`} action={hasFilters ? <button className="public-button public-button-outline" type="button" onClick={reset}>پاک‌کردن فیلترها</button> : null} />}
+    </> : <PublicEmpty title={hasFilters ? "نتیجه‌ای با این جست‌وجو پیدا نشد." : `${title} عمومی برای نمایش وجود ندارد.`} action={offset > 0
+      ? <button className="public-button public-button-outline" type="button" onClick={firstPage}>بازگشت به صفحهٔ نخست</button>
+      : hasFilters ? <button className="public-button public-button-outline" type="button" onClick={reset}>پاک‌کردن فیلترها</button> : null} />}
   </div></PublicLayout>;
 }
 
