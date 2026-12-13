@@ -71,13 +71,27 @@ export function PublicCourseCard({ course }) {
   </article>;
 }
 
+export function PublicProfileCourseCard({ course }) {
+  const OwnerIcon = course.owner_type === "institution" ? LocationCityRounded : SchoolRounded;
+  const detailHref = `/courses/${encodeURIComponent(course.id)}`;
+  return <article className="public-profile-course-card">
+    <PublicCourseArtwork course={course} />
+    <div className="public-profile-course-copy">
+      <span className="public-profile-course-category"><AutoAwesomeRounded />{course.category}</span>
+      <h3><Link to={detailHref}>{course.title}</Link></h3>
+      <p><OwnerIcon fontSize="small" />{course.owner_name}</p>
+      <Link className="public-profile-course-link" to={detailHref}>جزئیات و برنامهٔ کامل دوره <ArrowBackRounded /></Link>
+    </div>
+  </article>;
+}
+
 export function PublicProfileCard({ profile, kind, showSummary = false }) {
   const isTeacher = kind === "teacher";
   const Icon = isTeacher ? SchoolRounded : LocationCityRounded;
   const path = isTeacher ? `/teachers/${profile.slug}` : `/institutions/${profile.slug}`;
-  return <Link className="public-profile-card" to={path}>
+  return <Link className={`public-profile-card ${isTeacher ? "profile-kind-teacher" : "profile-kind-institution"}`} to={path}>
     <span className={`public-profile-avatar ${isTeacher ? "is-teacher" : "is-institution"}`} aria-hidden="true"><i>{profile.display_name?.trim().slice(0, 1) || <Icon />}</i><Icon className="public-profile-type" /></span>
-    <span className="public-profile-copy"><b>{profile.display_name}</b>{profile.tagline && <small>{profile.tagline}</small>}{showSummary && profile.summary && <span className="public-profile-card-summary">{profile.summary}</span>}{profile.category && <em>{profile.category}</em>}</span>
+    <span className="public-profile-copy"><b>{profile.display_name}</b>{profile.tagline && <small>{profile.tagline}</small>}{showSummary && profile.summary && <span className="public-profile-card-summary">{profile.summary}</span>}{profile.category && <em><Icon />{profile.category}</em>}</span>
     <ArrowBackRounded className="public-profile-arrow" />
   </Link>;
 }

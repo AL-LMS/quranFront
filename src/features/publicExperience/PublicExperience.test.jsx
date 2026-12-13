@@ -107,6 +107,7 @@ describe("public experience uses the real public HTTP contract", () => {
     </MemoryRouter>);
     expect(await screen.findByRole("heading", { name: "مؤسسه‌های آموزشی را بشناسید" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /مؤسسه الف/ })).toHaveAttribute("href", "/institutions/institution-a");
+    expect(screen.queryByRole("navigation", { name: "صفحه‌بندی مؤسسه‌ها" })).not.toBeInTheDocument();
     expect(publicRequest).toHaveBeenCalledWith(expect.stringMatching(/^\/institutions\?/), expect.any(Object));
   });
 
@@ -126,8 +127,12 @@ describe("public experience uses the real public HTTP contract", () => {
     const profile = {
       slug: "darolquran", display_name: "مؤسسهٔ دارالقرآن", summary: "معرفی عمومی تأییدشده", category: "قرآن",
       affiliated_teachers: [{ slug: "teacher-a", display_name: "مربی الف", category: "قرآن" }],
-      courses: [{ id: COURSE_ID, title: "دورهٔ روخوانی", category: "قرآن", owner_type: "institution", owner_slug: "darolquran", owner_name: "مؤسسهٔ دارالقرآن", available_class_count: 1,
-        classes: [{ id: CLASS_ID, title: "کلاس عصر", capacity: 12, start_date: "2027-03-21", end_date: "2027-05-01" }] }],
+      courses: [{ id: COURSE_ID, title: "دورهٔ روخوانی", category: "قرآن", owner_type: "institution", owner_slug: "darolquran", owner_name: "مؤسسهٔ دارالقرآن", available_class_count: 3,
+        classes: [
+          { id: CLASS_ID, title: "کلاس عصر", capacity: 12, start_date: "2027-03-21", end_date: "2027-05-01" },
+          { id: "class-2", title: "کلاس صبح", capacity: 10, start_date: "2027-03-22", end_date: "2027-05-02" },
+          { id: "class-3", title: "کلاس آخر هفته", capacity: 8, start_date: "2027-03-23", end_date: "2027-05-03" },
+        ] }],
     };
     publicRequest.mockResolvedValue(profile);
     render(<MemoryRouter initialEntries={["/institutions/darolquran"]}>
@@ -137,6 +142,12 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(screen.getByRole("heading", { name: "مربیان تأییدشدهٔ این مؤسسه" })).toBeInTheDocument();
     expect(screen.getByText("دورهٔ روخوانی")).toBeInTheDocument();
     expect(screen.getByText("کلاس عصر")).toBeInTheDocument();
+    expect(screen.getByText("کلاس صبح")).toBeInTheDocument();
+    expect(screen.queryByText("کلاس آخر هفته")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "جزئیات کامل دوره" })).toHaveAttribute("href", `/courses/${COURSE_ID}`);
+    fireEvent.click(screen.getByRole("button", { name: "نمایش همهٔ ۳ کلاس" }));
+    expect(screen.getByText("کلاس آخر هفته")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "نمایش کمتر" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("مربی الف")).toBeInTheDocument();
   });
 

@@ -18,7 +18,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import OndemandVideoRounded from "@mui/icons-material/OndemandVideoRounded";
 import { publicRequest } from "./publicApi";
 import { PublicLayout } from "./PublicLayout";
-import { PublicCategoryIcon, PublicCourseArtwork, PublicCourseCard, PublicEmpty, PublicError, PublicLoading, PublicProfileCard, PublicReveal, PublicSectionHeading } from "./PublicComponents";
+import { PublicCategoryIcon, PublicCourseArtwork, PublicCourseCard, PublicEmpty, PublicError, PublicLoading, PublicProfileCard, PublicProfileCourseCard, PublicReveal, PublicSectionHeading } from "./PublicComponents";
 import { formatPersianDate, formatPersianNumber, formatTehranTime } from "./publicFormatting";
 import { authHrefWithReturn, createPublicCourseReturn, validatePublicCourseReturn } from "../authV2/internalReturnDestination";
 import "./publicExperience.css";
@@ -428,17 +428,31 @@ function PublicProfilePage({ kind }) {
         {profile.data.affiliated_teachers?.length ? <div className="public-profile-grid">{profile.data.affiliated_teachers.map((item) => <PublicProfileCard key={item.slug} profile={item} kind="teacher" />)}</div> : <PublicEmpty title="مربی عمومی تأییدشده‌ای برای نمایش وجود ندارد." />}
       </section>}
       <section><PublicSectionHeading eyebrow="محتوای عمومی" title="دوره‌های تأییدشده" />
-        {profile.data.courses?.length ? <div className="public-profile-course-list">{profile.data.courses.map((course) => <article className="public-profile-course" key={course.id}>
-          <PublicCourseCard course={course} />
-          {course.classes?.length > 0 && <div className="public-profile-course-classes"><h3>کلاس‌های زمان‌بندی‌شده</h3><div>{course.classes.map((item) => <div className="public-profile-class" key={item.id}>
-            <b>{item.title}</b><span>{formatPersianDate(item.start_date)} تا {formatPersianDate(item.end_date)}</span>
-            {item.weekly_schedule?.length > 0 && <small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]} ${formatTehranTime(slot.starts_at)} تا ${formatTehranTime(slot.ends_at)}`).join(" · ")}</small>}
-            <small>ظرفیت کل: {formatPersianNumber(item.capacity)} نفر</small>
-          </div>)}</div></div>}
-        </article>)}</div> : <PublicEmpty title="دورهٔ عمومی فعالی برای نمایش وجود ندارد." />}
+        {profile.data.courses?.length ? <div className="public-profile-course-list">{profile.data.courses.map((course) => <PublicProfileCourse key={course.id} course={course} />)}</div> : <PublicEmpty title="دورهٔ عمومی فعالی برای نمایش وجود ندارد." />}
       </section>
     </>}
   </div></PublicLayout>;
+}
+
+function PublicProfileCourse({ course }) {
+  const [expanded, setExpanded] = useState(false);
+  const classes = course.classes || [];
+  const previewLimit = 2;
+  const visibleClasses = expanded ? classes : classes.slice(0, previewLimit);
+  return <article className="public-profile-course">
+    <PublicProfileCourseCard course={course} />
+    {classes.length > 0 && <section className="public-profile-course-classes" aria-label={`کلاس‌های زمان‌بندی‌شدهٔ ${course.title}`}>
+      <div className="public-profile-classes-heading"><h3>کلاس‌های زمان‌بندی‌شده</h3><Link to={`/courses/${encodeURIComponent(course.id)}`}>جزئیات کامل دوره <ArrowBackRounded /></Link></div>
+      <div>{visibleClasses.map((item) => <div className="public-profile-class" key={item.id}>
+        <b>{item.title}</b><span>{formatPersianDate(item.start_date)} تا {formatPersianDate(item.end_date)}</span>
+        {item.weekly_schedule?.length > 0 && <small>{item.weekly_schedule.map((slot) => `${WEEK_DAYS[slot.day_of_week]} ${formatTehranTime(slot.starts_at)} تا ${formatTehranTime(slot.ends_at)}`).join(" · ")}</small>}
+        <small>ظرفیت کل: {formatPersianNumber(item.capacity)} نفر</small>
+      </div>)}</div>
+      {classes.length > previewLimit && <button className="public-profile-classes-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+        {expanded ? "نمایش کمتر" : `نمایش همهٔ ${formatPersianNumber(classes.length)} کلاس`}<span aria-hidden="true">{expanded ? "−" : "+"}</span>
+      </button>}
+    </section>}
+  </article>;
 }
 
 function PublicDirectoryPage({ kind }) {
@@ -482,10 +496,10 @@ function PublicDirectoryPage({ kind }) {
     </section>
     {resource.loading ? <PublicLoading rows={3} /> : resource.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : resource.data.items.length ? <>
       <div className="public-profile-grid public-directory-grid">{resource.data.items.map((profile) => <PublicProfileCard key={profile.slug} profile={profile} kind={kind} showSummary />)}</div>
-      <div className="public-directory-pagination"><span>{formatPersianNumber(start)}–{formatPersianNumber(end)} از {formatPersianNumber(total)}</span><div>
+      {total > limit && <nav className="public-directory-pagination" aria-label={`صفحه‌بندی ${teacher ? "مربیان" : "مؤسسه‌ها"}`}><span>{formatPersianNumber(start)}–{formatPersianNumber(end)} از {formatPersianNumber(total)}</span><div>
         <button type="button" className="public-button public-button-outline" disabled={offset === 0} onClick={() => page(offset - limit)}>قبلی</button>
         <button type="button" className="public-button public-button-outline" disabled={offset + limit >= total} onClick={() => page(offset + limit)}>بعدی</button>
-      </div></div>
+      </div></nav>}
     </> : <PublicEmpty title={hasFilters ? "نتیجه‌ای با این جست‌وجو پیدا نشد." : `${title} عمومی برای نمایش وجود ندارد.`} action={offset > 0
       ? <button className="public-button public-button-outline" type="button" onClick={firstPage}>بازگشت به صفحهٔ نخست</button>
       : hasFilters ? <button className="public-button public-button-outline" type="button" onClick={reset}>پاک‌کردن فیلترها</button> : null} />}
