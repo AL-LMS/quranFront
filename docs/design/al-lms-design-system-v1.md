@@ -60,6 +60,21 @@ motion are tokenized in the same stylesheet.
   `.al-badge`, `.al-alert`, `.al-nav`, `.al-dialog`, `.al-table-wrap`,
   `.al-loading`, and `.al-empty-state`.
 
+## Public experience components
+
+Public routes use the shared `PublicLayout` with a sticky public Navbar, a
+responsive accessible navigation drawer, and a multi-column Footer. Public
+content reuses `PublicSectionHeading`, `PublicCourseCard`,
+`PublicProfileCard`, `PublicLoading`, `PublicError`, and `PublicEmpty` from
+`src/features/publicExperience/PublicComponents.jsx`.
+
+`publicExperience.css` maps semantic `--public-*` tokens to the shared
+`--al-*` theme tokens, so public surfaces follow the explicit Light/Dark
+preference. Brand, category, spacing, focus and card tokens are scoped to the
+public experience; do not introduce module-specific color systems. Preserve
+the existing public content and server-backed API behavior when polishing the
+shell.
+
 ## Product terminology and theme control
 
 - User-facing Persian copy calls teachers «مربی», students «قرآن‌آموز», and

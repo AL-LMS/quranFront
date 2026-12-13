@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicHomePage, PublicCourseCatalogPage } from "./PublicExperience";
+import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
 
 vi.mock("./publicApi", () => ({ publicRequest: vi.fn() }));
@@ -52,5 +53,42 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("فهرست عمومی در دسترس نیست");
     await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=unknown"), expect.any(Object)));
     expect(screen.queryByText("دورهٔ نمونه")).not.toBeInTheDocument();
+  });
+});
+
+describe("public navigation accessibility", () => {
+  beforeEach(() => localStorage.clear());
+
+  function renderShell(initialEntry = "/") {
+    return render(<MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route path="*" element={<PublicLayout><h1>صفحهٔ عمومی</h1></PublicLayout>} />
+      </Routes>
+    </MemoryRouter>);
+  }
+
+  it("provides mobile login and closes the menu with Escape, restoring focus", () => {
+    renderShell();
+    const menuButton = screen.getByRole("button", { name: "نمایش فهرست" });
+    fireEvent.click(menuButton);
+
+    expect(screen.getByRole("link", { name: "ورود به حساب" })).toHaveAttribute("href", "/login");
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(menuButton).toHaveFocus();
+  });
+
+  it("dismisses the mobile menu after outside interaction and route navigation", () => {
+    renderShell();
+    const menuButton = screen.getByRole("button", { name: "نمایش فهرست" });
+    fireEvent.click(menuButton);
+    fireEvent.pointerDown(document.body);
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(menuButton);
+    fireEvent.click(screen.getAllByRole("link", { name: "دوره‌ها" })[0]);
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 });
