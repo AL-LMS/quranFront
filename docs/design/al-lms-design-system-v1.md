@@ -75,6 +75,12 @@ public experience; do not introduce module-specific color systems. Preserve
 the existing public content and server-backed API behavior when polishing the
 shell.
 
+The public homepage uses the shared Quran-inspired Hero artwork, catalog
+search, data-backed category/course/profile cards, a three-step discovery
+section and a capability Bento Grid. Artwork is decorative; catalog content
+and counts must come from the public API. Scroll reveals and floating artwork
+honor `prefers-reduced-motion`.
+
 ## Product terminology and theme control
 
 - User-facing Persian copy calls teachers «مربی», students «قرآن‌آموز», and

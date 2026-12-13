@@ -34,7 +34,7 @@ describe("public experience uses the real public HTTP contract", () => {
     });
     renderPage(<PublicHomePage />);
 
-    expect(await screen.findByRole("heading", { name: /دانش را با آرامش.*معنا/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /راهی روشن برای.*یادگیریِ قرآن/ })).toBeInTheDocument();
     expect(await screen.findByText("آشنایی با تجوید")).toBeInTheDocument();
     expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
     expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
@@ -53,6 +53,26 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("فهرست عمومی در دسترس نیست");
     await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=unknown"), expect.any(Object)));
     expect(screen.queryByText("دورهٔ نمونه")).not.toBeInTheDocument();
+  });
+
+  it("routes homepage course searches into the existing API-backed catalog", async () => {
+    publicRequest.mockImplementation((path) => {
+      if (path.startsWith("/categories")) return Promise.resolve({ items: ["تجوید"] });
+      if (path.startsWith("/teachers") || path.startsWith("/institutions")) return Promise.resolve({ items: [] });
+      return Promise.resolve({ items: [], total: 0, limit: 24, offset: 0 });
+    });
+    render(<MemoryRouter initialEntries={["/"]}>
+      <Routes>
+        <Route path="/" element={<PublicHomePage />} />
+        <Route path="/courses" element={<PublicCourseCatalogPage />} />
+      </Routes>
+    </MemoryRouter>);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "جست‌وجوی دوره در صفحهٔ نخست" }), { target: { value: "روخوانی قرآن" } });
+    fireEvent.click(screen.getByRole("button", { name: "جست‌وجوی دوره‌ها" }));
+
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=%D8%B1%D9%88%D8%AE%D9%88%D8%A7%D9%86%DB%8C+%D9%82%D8%B1%D8%A2%D9%86"), expect.any(Object)));
+    expect(await screen.findByRole("heading", { name: "دوره‌ای برای مسیر شما" })).toBeInTheDocument();
   });
 });
 

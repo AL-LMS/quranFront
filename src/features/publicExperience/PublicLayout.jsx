@@ -66,7 +66,7 @@ export function PublicNavbar() {
         <span className="public-brand-mark"><AutoStoriesRounded /></span>
         <span><b>دارالقرآن</b><small>یادگیری، با ریشه‌ای روشن</small></span>
       </Link>
-      <div className="public-desktop-links"><RouteLinks /></div>
+      <div className="public-desktop-links"><div className="public-nav-links"><RouteLinks /></div></div>
       <div className="public-nav-actions">
         <ThemeSwitcher compact />
         <Link className="public-login-link" to={`${AUTH_ROOT}/login`}>ورود</Link>
@@ -80,7 +80,7 @@ export function PublicNavbar() {
     </nav>
     <div id="public-mobile-menu" ref={mobileMenuRef}
       className={`public-mobile-panel${menuOpen ? " is-open" : ""}`}
-      aria-hidden={!menuOpen} inert={!menuOpen}>
+      aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
       <nav className="public-mobile-links" aria-label="فهرست موبایل">
         <RouteLinks onNavigate={closeMenu} />
         <Link className="public-mobile-login" to={`${AUTH_ROOT}/login`} onClick={closeMenu}>ورود به حساب</Link>
