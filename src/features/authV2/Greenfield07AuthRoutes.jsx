@@ -6,6 +6,8 @@ import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
+import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
+import SchoolRounded from "@mui/icons-material/SchoolRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
@@ -60,19 +62,65 @@ function Phone({ value, onChange, error }) {
 function Password({ value, onChange, error, newPassword = false }) {
   return <PasswordField label="رمز عبور" value={value} onChange={onChange} error={error}
     autoComplete={newPassword ? "new-password" : "current-password"}
-    hint={newPassword ? "برای این حساب یک رمز آزمایشی قوی انتخاب کنید." : undefined} />;
+    hint={newPassword ? "حداقل ۱۲ نویسه انتخاب کنید." : undefined} />;
 }
 function Submit({ busy, children }) { return <PrimaryButton busy={busy}>{children}</PrimaryButton>; }
+
+const SIGNUP_ROLES = [
+  { value: "student", label: "قرآن‌آموز", icon: <MenuBookRounded aria-hidden="true" />, description: "پس از تأیید شماره، مسیر یادگیری شما آغاز می‌شود." },
+  { value: "teacher", label: "مربی", icon: <SchoolRounded aria-hidden="true" />, description: "درخواست همکاری پس از بررسی مدیر سامانه فعال می‌شود." },
+  { value: "institution", label: "مؤسسه", icon: <AccountBalanceOutlined aria-hidden="true" />, description: "درخواست مؤسسه پس از بررسی مدیر سامانه فعال می‌شود." },
+];
+
+function SignupRoleCards({ value, onChange }) {
+  function handleKeyDown(event) {
+    const currentIndex = SIGNUP_ROLES.findIndex((role) => role.value === value);
+    let nextIndex = null;
+    if (["ArrowLeft", "ArrowDown"].includes(event.key)) nextIndex = (currentIndex + 1) % SIGNUP_ROLES.length;
+    if (["ArrowRight", "ArrowUp"].includes(event.key)) nextIndex = (currentIndex - 1 + SIGNUP_ROLES.length) % SIGNUP_ROLES.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = SIGNUP_ROLES.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      onChange(SIGNUP_ROLES[nextIndex].value);
+      event.currentTarget.parentElement?.querySelector(`[data-role-index="${nextIndex}"]`)?.focus();
+    }
+  }
+  const selected = SIGNUP_ROLES.find((role) => role.value === value) || SIGNUP_ROLES[0];
+  return <fieldset className="g07-role-fieldset">
+    <legend>برای کدام مسیر ثبت‌نام می‌کنید؟</legend>
+    <div className="g07-role-cards" role="radiogroup" aria-label="انتخاب نوع حساب">
+      {SIGNUP_ROLES.map((role, index) => <button
+        key={role.value}
+        className={`g07-role-card ${value === role.value ? "is-selected" : ""}`}
+        type="button"
+        role="radio"
+        aria-checked={value === role.value}
+        tabIndex={value === role.value ? 0 : -1}
+        data-role-index={index}
+        onClick={() => onChange(role.value)}
+        onKeyDown={handleKeyDown}
+      >
+        <span className="g07-role-icon">{role.icon}</span><span className="g07-role-label">{role.label}</span>
+        <span className="g07-role-check" aria-hidden="true"><CheckCircleRounded /></span>
+      </button>)}
+    </div>
+    <small className="g07-role-description" aria-live="polite">{selected.description}</small>
+  </fieldset>;
+}
 
 function Login() {
   const navigate = useNavigate(); const location = useLocation();
   const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [validation, setValidation] = useState({});
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    setError(null);
-    if (!v2DomesticPhonePattern.test(phone) || !password) { setError({ status: 400, code: "invalid_request" }); return; }
+    setError(null); setValidation({});
+    const nextValidation = {};
+    if (!v2DomesticPhonePattern.test(phone)) nextValidation.phone = "شمارهٔ همراه را به‌درستی وارد کنید.";
+    if (!password) nextValidation.password = "رمز عبور را وارد کنید.";
+    if (Object.keys(nextValidation).length) { setValidation(nextValidation); return; }
     setBusy(true);
     try { await API.signinPassword(phone, password); const profile = await API.profile(); const returnTo = profile?.primary_role === "student" && profile?.approval_state === "not_required" ? readPublicCourseReturn(location.search) : null; navigate(returnTo || landingFor(profile)); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
@@ -81,9 +129,9 @@ function Login() {
     description="برای ادامه مسیر یادگیری، وارد حساب کاربری خود شوید."
     footer={<>هنوز حساب ندارید؟ <Link to={authHrefWithReturn(ROOT, "signup", readPublicCourseReturn(location.search))}>ایجاد حساب کاربری <ChevronLeftRounded fontSize="small" /></Link></>}>
     <form className="m3-form" onSubmit={submit} noValidate>
-      <Phone value={phone} onChange={setPhone} />
-      <Password value={password} onChange={(event) => setPassword(event.target.value)} />
-      <div className="m3-form-between"><span className="m3-form-secure"><LockOutlined fontSize="small" /> احراز هویت امن</span>
+      <Phone value={phone} onChange={(value) => { setPhone(value); setValidation((current) => ({ ...current, phone: "" })); }} error={validation.phone} />
+      <Password value={password} onChange={(event) => { setPassword(event.target.value); setValidation((current) => ({ ...current, password: "" })); }} error={validation.password} />
+      <div className="m3-form-between"><span className="m3-form-secure"><LockOutlined fontSize="small" /> ورود ایمن</span>
         <span className="m3-form-help-unavailable">بازیابی حساب از این درگاه ارائه نمی‌شود</span></div>
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>ورود به حساب</Submit>
@@ -103,12 +151,15 @@ function Signup() {
   const navigate = useNavigate(); const location = useLocation(); const { setChallenge } = useChallenge();
   const [phone, setPhone] = useState(""); const [password, setPassword] = useState("");
   const [requestedRole, setRequestedRole] = useState("student");
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [validation, setValidation] = useState({});
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    setError(null);
-    if (!v2DomesticPhonePattern.test(phone) || password.length < 12) { setError({ status: 400, code: "invalid_request" }); return; }
+    setError(null); setValidation({});
+    const nextValidation = {};
+    if (!v2DomesticPhonePattern.test(phone)) nextValidation.phone = "شمارهٔ همراه را به‌درستی وارد کنید.";
+    if (password.length < 12) nextValidation.password = "رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.";
+    if (Object.keys(nextValidation).length) { setValidation(nextValidation); return; }
     setBusy(true);
     try { const challenge = await API.signup({ phone, password, requestedRole }); setChallenge({ ...challenge, phone, requestedRole, purpose: "registration" }); navigate(authHrefWithReturn(ROOT, "verify-registration", readPublicCourseReturn(location.search))); }
     catch (failure) { setError(failure); } finally { setBusy(false); }
@@ -117,18 +168,13 @@ function Signup() {
     description="با شمارهٔ همراه و رمز عبور، حساب یادگیری خود را ایجاد کنید."
     footer={<>از قبل حساب دارید؟ <Link to={authHrefWithReturn(ROOT, "login", readPublicCourseReturn(location.search))}>ورود به حساب <ChevronLeftRounded fontSize="small" /></Link></>}>
     <form className="m3-form" onSubmit={submit} noValidate>
-      <Phone value={phone} onChange={setPhone} />
-      <label className="g07-role-select">نوع حساب
-        <select aria-label="نوع حساب" value={requestedRole} onChange={(event) => setRequestedRole(event.target.value)}>
-          <option value="student">قرآن‌آموز</option><option value="teacher">مربی</option><option value="institution">مؤسسه</option>
-        </select>
-        <small>حساب قرآن‌آموز پس از تأیید شماره فعال می‌شود. حساب مربی و مؤسسه نیازمند تأیید مدیر سامانه است.</small>
-      </label>
-      <Password newPassword value={password} onChange={(event) => setPassword(event.target.value)} />
+      <Phone value={phone} onChange={(value) => { setPhone(value); setValidation((current) => ({ ...current, phone: "" })); }} error={validation.phone} />
+      <SignupRoleCards value={requestedRole} onChange={setRequestedRole} />
+      <Password newPassword value={password} onChange={(event) => { setPassword(event.target.value); setValidation((current) => ({ ...current, password: "" })); }} error={validation.password} />
       <Feedback error={error ? greenfield07ErrorMessage(error) : ""} />
       <Submit busy={busy}>دریافت کد تأیید</Submit>
     </form>
-    <div className="m3-subtle-notice"><LockOutlined fontSize="small" /> اطلاعات نام و نام خانوادگی در API فعلی دریافت یا ذخیره نمی‌شود؛ ایجاد حساب به‌تنهایی دسترسی مدیریتی نمی‌دهد.</div>
+    <div className="m3-subtle-notice"><LockOutlined fontSize="small" /> نام نمایشی را پس از ساخت حساب می‌توانید تکمیل کنید. ثبت‌نام به‌تنهایی دسترسی مدیریتی ایجاد نمی‌کند.</div>
   </PremiumShell>;
 }
 
@@ -327,7 +373,7 @@ function Dashboard() {
       {gradeSummary.data && (gradeSummary.data.classes.length ? <div className="g08-institution-attendance-list">{gradeSummary.data.classes.map((item)=><article key={item.class_id}><div><strong>{item.class_title}</strong><span>{item.graded_count} قرآن‌آموز دارای نمره از {item.student_count}</span></div><span>{item.mean_score_20 == null ? "نمرهٔ کامل در دسترس نیست" : `میانگین ${Number(item.mean_score_20).toLocaleString("fa-IR",{maximumFractionDigits:2})} از ۲۰`}</span></article>)}</div> : <p>هنوز کلاسی برای گزارش پیشرفت وجود ندارد.</p>)}
       <small>آمار حضور و غیاب در بخش جداگانه نمایش داده می‌شود.</small>
     </section>
-    <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> اطلاعات این نما از API احراز هویت و مرجع جاری مؤسسه دریافت می‌شود.</div>
+    <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> این اطلاعات بر پایهٔ وضعیت جاری مؤسسه و حساب شما نمایش داده می‌شود.</div>
   </main>;
 }
 

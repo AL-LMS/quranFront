@@ -55,6 +55,29 @@
 .g07-premium-dashboard .g07-mobile-nav { display: none; }
 .g07-premium-dashboard .m3-header-logout { min-width: 42px; min-height: 42px; }
 .m3-preview .m3-visibility { width: 44px; height: 44px; }
+.m3-auth-screen .m3-auth-content { min-width: 0; }
+.m3-auth-screen .m3-auth-panel { width: min(100%, 456px); }
+.m3-auth-screen .m3-field > label { color: #30345f; }
+.m3-auth-screen .m3-input-wrap input { min-height: 54px; border-radius: 14px; }
+.m3-auth-screen .m3-input-wrap input:focus-visible { outline: 3px solid #8c82e8; outline-offset: 2px; }
+.m3-auth-screen .m3-visibility { color: #625a9e; }
+.m3-auth-screen .m3-visibility:hover { color: #332b89; background: #efedff; }
+.m3-auth-screen .m3-field-message { font-size: 13px; line-height: 1.8; }
+.m3-auth-screen .m3-primary-button { min-height: 56px; }
+.g07-role-fieldset { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.g07-role-fieldset legend { margin-bottom: 8px; padding: 0; color: #30345f; font-size: 13px; font-weight: 750; }
+.g07-role-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.g07-role-card { position: relative; display: flex; min-width: 0; min-height: 91px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 11px 6px 9px; border: 1px solid #e1dfef; border-radius: 14px; background: #fff; color: #44496c; font: inherit; transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.g07-role-card:hover { border-color: #9c93df; background: #faf9ff; transform: translateY(-1px); }
+.g07-role-card.is-selected { border-color: #5146c5; background: #f3f1ff; color: #332b89; box-shadow: inset 0 0 0 1px #5146c5, 0 5px 16px #5146c514; }
+.g07-role-card:focus-visible { z-index: 1; outline: 3px solid #8c82e8; outline-offset: 3px; }
+.g07-role-icon { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; background: #efedff; color: #5146c5; }
+.g07-role-icon svg { font-size: 19px; }
+.g07-role-label { overflow-wrap: anywhere; font-size: 12px; font-weight: 800; line-height: 1.35; text-align: center; }
+.g07-role-check { position: absolute; top: 5px; left: 5px; display: none; color: #5146c5; }
+.g07-role-check svg { font-size: 15px; }
+.g07-role-card.is-selected .g07-role-check { display: block; }
+.g07-role-description { display: block; min-height: 24px; color: #59617b; font-size: 12px; line-height: 1.8; }
 .g07-premium-dashboard .m3-header-logout:disabled,
 .g07-premium-dashboard .m3-logout-side:disabled { opacity: .58; }
 .g07-premium-dashboard .m3-dashboard-error { color: #842D3B; background: #FFF0F2; }
@@ -72,6 +95,14 @@
   .g07-summary-id { max-width: 45%; }
 }
 @media (max-width: 660px) {
+  .m3-auth-screen .m3-auth-content { padding: 32px 19px 24px; }
+  .m3-auth-screen .m3-auth-panel h1 { font-size: 27px; }
+  .m3-auth-screen .m3-auth-lead { margin-bottom: 20px; font-size: 14px; }
+  .m3-auth-screen .m3-form { gap: 15px; }
+  .g07-role-cards { gap: 7px; }
+  .g07-role-card { min-height: 84px; padding-inline: 4px; }
+  .g07-role-label { font-size: 11px; }
+  .g07-role-description { min-height: 38px; }
   .m3-form-help-unavailable { max-width: 58%; line-height: 1.7; }
   .g07-premium-dashboard .m3-dashboard-sidebar { padding: 8px 14px 10px; }
   .g07-premium-dashboard .m3-dashboard-sidebar .m3-brand { margin: 0; }
@@ -98,8 +129,18 @@
   .g07-authority-list > div { grid-template-columns: 1fr; gap: 4px; }
   .g07-module-empty .m3-empty-course { padding-inline: 16px; }
 }
-.g07-role-select { display: grid; gap: 8px; color: #20264d; font-weight: 600; }
-.g07-role-select select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #d9d7ec; border-radius: 12px; background: #fff; color: #20264d; font: inherit; }
-.g07-role-select select:focus-visible { outline: 3px solid #aaa5ed; outline-offset: 2px; }
-.g07-role-select small { color: #626986; font-weight: 400; line-height: 1.7; }
+:root[data-al-theme="dark"] .m3-auth-screen { --m3-field-bg: #19182B; --m3-field-text: #F1F0FC; --m3-field-border: #514D70; --m3-field-placeholder: #AAA6C0; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-content { background-image: radial-gradient(circle at 12% 96%, rgb(91 80 165 / 22%), transparent 44%); background-color: var(--al-color-canvas); }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-panel h1,
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-fieldset legend { color: var(--al-color-text); }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-field > label,
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-description { color: var(--al-color-muted); }
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-card { border-color: #514D70; background: #211F37; color: #E4E2F4; }
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-card:hover { border-color: #9B92EF; background: #2A2748; }
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-card.is-selected { border-color: #B5AEFF; background: #302D50; color: #F1F0FC; box-shadow: inset 0 0 0 1px #8E85E6, 0 5px 16px #00000028; }
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-icon { color: #D1CCFF; background: #403B68; }
+:root[data-al-theme="dark"] .m3-auth-screen .g07-role-check { color: #D1CCFF; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-visibility { color: #BEB8EE; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-visibility:hover { color: #FFFFFF; background: #403B68; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-field-message { color: #FFADB7; }
 .g08-institution-attendance{margin-top:22px}.g08-institution-attendance-list{display:grid;gap:8px}.g08-institution-attendance-list article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface)}.g08-institution-attendance-list article>div{display:grid;gap:4px}.g08-institution-attendance-list article span{color:var(--al-color-muted);font-size:12px}@media(max-width:700px){.g08-institution-attendance-list article{align-items:flex-start;flex-direction:column}}

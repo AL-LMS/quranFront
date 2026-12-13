@@ -113,7 +113,7 @@
 :root[data-al-theme="dark"] .g08-layout-gate,
 :root[data-al-theme="dark"] .g08-members-page,
 :root[data-al-theme="dark"] .platform-admin-page { background-color: var(--al-color-canvas); color: var(--al-color-text); }
-:root[data-al-theme="dark"] .m3-preview { --m3-ink: #F1F0FC; --m3-muted: #B8B5D0; --m3-line: #403D5C; background: var(--al-color-canvas); color: var(--al-color-text); }
+:root[data-al-theme="dark"] .m3-preview { --m3-ink: #F1F0FC; --m3-muted: #B8B5D0; --m3-line: #403D5C; --m3-field-bg: #19182B; --m3-field-text: #F1F0FC; --m3-field-border: #514D70; --m3-field-placeholder: #AAA6C0; --m3-field-scheme: dark; background: var(--al-color-canvas); color: var(--al-color-text); }
 :root[data-al-theme="dark"] .m3-dashboard-body,
 :root[data-al-theme="dark"] .g08-layout-content,
 :root[data-al-theme="dark"] .platform-admin-page { color: var(--al-color-text); }

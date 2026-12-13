@@ -23,6 +23,11 @@
   --m3-brand: #5146c5;
   --m3-brand-dark: #332b89;
   --m3-line: #e7e9f3;
+  --m3-field-bg: #fff;
+  --m3-field-text: #272c52;
+  --m3-field-border: #e2e5f2;
+  --m3-field-placeholder: #858eaa;
+  --m3-field-scheme: light;
   --m3-green: #218c78;
   min-height: 100dvh;
   color: var(--m3-ink);
@@ -69,13 +74,17 @@
 .m3-field { min-width: 0; }
 .m3-field > label { display: block; color: #42466d; font-size: 13px; font-weight: 750; margin-bottom: 8px; }
 .m3-input-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
-.m3-input-wrap input { height: 53px; width: 100%; min-width: 0; border: 1px solid #e2e5f2; background: #fff; border-radius: 13px; color: #272c52; padding: 0 17px; font-size: 15px; font-weight: 550; transition: border-color .2s, box-shadow .2s, background .2s; direction: rtl; }
+.m3-input-wrap input { height: 53px; width: 100%; min-width: 0; border: 1px solid var(--m3-field-border); background: var(--m3-field-bg); border-radius: 13px; color: var(--m3-field-text); padding: 0 17px; font-size: 15px; font-weight: 550; transition: border-color .2s, box-shadow .2s, background .2s; direction: rtl; color-scheme: var(--m3-field-scheme); }
 .m3-input-wrap input[dir="ltr"] { direction: ltr; text-align: right; }
-.m3-input-wrap input::placeholder { color: #858eaa; opacity: 1; }
-.m3-input-wrap input:focus { border-color: #8c82e8; box-shadow: 0 0 0 4px #6658d511; background: #fff; outline: 0; }
+.m3-input-wrap input::placeholder { color: var(--m3-field-placeholder); opacity: 1; }
+.m3-input-wrap input:focus { border-color: #8c82e8; box-shadow: 0 0 0 4px #6658d522; background: var(--m3-field-bg); outline: 0; }
 .m3-input-wrap input[type="password"] { padding-left: 48px; }
 .m3-input-wrap input[type="password"], .m3-input-wrap input[name="repassword"] { letter-spacing: 1px; }
-.m3-input-wrap input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px white inset; }
+.m3-input-wrap input:-webkit-autofill,
+.m3-input-wrap input:-webkit-autofill:hover,
+.m3-input-wrap input:-webkit-autofill:focus,
+.m3-input-wrap input:-webkit-autofill:active,
+.m3-input-wrap input:autofill { -webkit-text-fill-color: var(--m3-field-text) !important; caret-color: var(--m3-field-text); -webkit-box-shadow: 0 0 0 100px var(--m3-field-bg) inset !important; box-shadow: 0 0 0 100px var(--m3-field-bg) inset; transition: background-color 9999s ease-out 0s; }
 .m3-field-error input { border-color: #e39a9e; }
 .m3-field-message { display: block; color: #ad4051; margin-top: 5px; font-size: 12px; }
 .m3-field-hint { display: block; color: #707a98; font-size: 12px; line-height: 1.7; margin-top: 5px; }

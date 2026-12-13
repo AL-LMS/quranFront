@@ -171,7 +171,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("shows pending approval after teacher phone verification without activating login", async () => {
     api.verifyPhone.mockResolvedValue({ accountId: "acct", primaryRole: "teacher", approvalState: "pending" });
     renderAt("/__integration/g07-auth/signup");
-    fireEvent.change(screen.getByLabelText("نوع حساب"), { target: { value: "teacher" } });
+    fireEvent.click(screen.getByRole("radio", { name: /مربی/ }));
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password-12" } });
     fireEvent.click(screen.getByRole("button", { name: "دریافت کد تأیید" }));
@@ -210,16 +210,47 @@ describe("GREENFIELD-07 integrated browser flow", () => {
 
   it("does not claim registration activation when confirmation context is absent", async () => {
     renderAt("/__integration/g07-auth/registration-complete");
-    await screen.findByLabelText("نوع حساب");
+    await screen.findByRole("radiogroup", { name: "انتخاب نوع حساب" });
     expect(screen.queryByText(/حساب قرآن‌آموزی شما فعال است/)).not.toBeInTheDocument();
   });
 
-  it("keeps registration aligned with the API fields and states that names are not persisted", () => {
+  it("offers exactly three accessible primary-role cards and keeps the signup fields unchanged", () => {
     renderAt("/__integration/g07-auth/signup");
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByLabelText("رمز عبور")).toBeInTheDocument();
-    expect(screen.getByLabelText("نوع حساب")).toBeInTheDocument();
-    expect(screen.getByText(/تأیید مدیر سامانه/)).toBeInTheDocument();
+    const roles = within(screen.getByRole("radiogroup", { name: "انتخاب نوع حساب" })).getAllByRole("radio");
+    expect(roles).toHaveLength(3);
+    expect(roles.map((role) => role.textContent)).toEqual(expect.arrayContaining(["قرآن‌آموز", "مربی", "مؤسسه"]));
+    expect(roles.map((role) => role.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(screen.queryByRole("radio", { name: /مدیر سامانه|platform_admin/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /مربی/ }));
+    expect(screen.getByText(/مدیر سامانه/)).toBeInTheDocument();
+    expect(screen.getByText(/نام نمایشی را پس از ساخت حساب/)).toBeInTheDocument();
+  });
+
+  it("supports keyboard role selection and sends only the selected requested role", async () => {
+    renderAt("/__integration/g07-auth/signup");
+    const student = screen.getByRole("radio", { name: /قرآن‌آموز/ });
+    fireEvent.keyDown(student, { key: "ArrowLeft" });
+    const teacher = screen.getByRole("radio", { name: /مربی/ });
+    expect(teacher).toHaveAttribute("aria-checked", "true");
+    fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "دریافت کد تأیید" }));
+    await waitFor(() => expect(api.signup).toHaveBeenCalledWith({ phone: "09120000001", password: "synthetic-password-12", requestedRole: "teacher" }));
+  });
+
+  it("shows field-level Persian validation and preserves password visibility controls", () => {
+    renderAt("/__integration/g07-auth/signup");
+    fireEvent.click(screen.getByRole("button", { name: "دریافت کد تأیید" }));
+    expect(screen.getByText("شمارهٔ همراه را به‌درستی وارد کنید.")).toBeInTheDocument();
+    expect(screen.getByText("رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.")).toBeInTheDocument();
+    expect(api.signup).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "long-enough-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "نمایش رمز عبور" }));
+    expect(screen.getByLabelText("رمز عبور")).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getByRole("button", { name: "مخفی کردن رمز عبور" }));
+    expect(screen.getByLabelText("رمز عبور")).toHaveAttribute("type", "password");
   });
 
   it("supports OTP request and verification without sending continuity claims from the browser", async () => {
