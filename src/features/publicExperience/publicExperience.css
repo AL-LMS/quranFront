@@ -806,7 +806,7 @@
   .public-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .public-class-card { grid-template-columns: 42px minmax(0, 1fr); }
   .public-class-card > .public-class-icon { margin: 0; }
-  .public-class-card > .public-class-action-area { grid-column: 2; align-items: flex-start; }
+  .public-class-card > .public-class-action-area { grid-column: 1 / -1; align-items: center; justify-content: space-between; flex-direction: row; }
   .public-class-action-area .public-enrollment-guest-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(100%, 460px); }
 }
 @media (max-width: 640px) {
