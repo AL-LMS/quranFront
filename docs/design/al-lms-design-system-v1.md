@@ -120,3 +120,16 @@ The committed screenshots below are synthetic preview captures with no real-user
 The full desktop/tablet/mobile flow captures remain in the local acceptance evidence directory.
 
 The course-catalog screenshots in the reference folder are visual-only M3 fixtures. They are not enabled in the GREENFIELD-07 HTTP integration.
+
+## Public catalog component guidance
+
+The public experience uses the shared `PublicLayout`, `PublicNavbar`, and
+`PublicFooter`. Public course lists on the homepage, catalog, and approved
+profiles reuse `PublicCourseCard` and `PublicCourseArtwork`. Artwork variants
+are selected from the API-provided category label; they are decorative SVG
+geometry and do not imply a course image or rating. Cards show only API-backed
+course and owner fields. Scheduled-class availability is rendered only when
+the public API supplies an integer `available_class_count`; an absent count is
+shown as unknown rather than being presented as zero. Catalog search and
+category filters are committed to URL parameters, and result counts come from
+the API response. Never replace unavailable public API data with preview data.

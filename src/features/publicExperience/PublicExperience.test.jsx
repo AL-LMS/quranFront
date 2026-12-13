@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicHomePage, PublicCourseCatalogPage } from "./PublicExperience";
+import { PublicCourseCard } from "./PublicComponents";
 import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
 
@@ -35,6 +36,7 @@ describe("public experience uses the real public HTTP contract", () => {
     renderPage(<PublicHomePage />);
 
     expect(await screen.findByRole("heading", { name: /راهی روشن برای.*یادگیریِ قرآن/ })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "جست‌وجوی دوره در صفحهٔ نخست" })).toHaveAttribute("placeholder", "جست‌وجو در دوره‌های عمومی");
     expect(await screen.findByText("آشنایی با تجوید")).toBeInTheDocument();
     expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
     expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
@@ -73,6 +75,49 @@ describe("public experience uses the real public HTTP contract", () => {
 
     await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=%D8%B1%D9%88%D8%AE%D9%88%D8%A7%D9%86%DB%8C+%D9%82%D8%B1%D8%A2%D9%86"), expect.any(Object)));
     expect(await screen.findByRole("heading", { name: "دوره‌ای برای مسیر شما" })).toBeInTheDocument();
+  });
+
+  it("keeps catalog filters in the URL and sends only committed search values to the API", async () => {
+    publicRequest.mockImplementation((path) => {
+      if (path.startsWith("/categories")) return Promise.resolve({ items: ["علوم قرآنی", "روخوانی"] });
+      return Promise.resolve({ items: [], total: 0, limit: 24, offset: 0 });
+    });
+    function UrlProbe() { return <output data-testid="catalog-url">{useLocation().search}</output>; }
+    render(<MemoryRouter initialEntries={["/courses?search=تجوید&category=علوم+قرآنی"]}>
+      <Routes>
+        <Route path="/courses" element={<><PublicCourseCatalogPage /><UrlProbe /></>} />
+      </Routes>
+    </MemoryRouter>);
+
+    expect(await screen.findByRole("combobox", { name: "دسته‌بندی" })).toHaveValue("علوم قرآنی");
+    expect(screen.getByRole("textbox", { name: "جست‌وجوی دوره" })).toHaveValue("تجوید");
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=%D8%AA%D8%AC%D9%88%DB%8C%D8%AF"), expect.any(Object)));
+
+    fireEvent.change(screen.getByRole("combobox", { name: "دسته‌بندی" }), { target: { value: "روخوانی" } });
+    await waitFor(() => expect(new URLSearchParams(screen.getByTestId("catalog-url").textContent).get("category")).toBe("روخوانی"));
+    expect(new URLSearchParams(screen.getByTestId("catalog-url").textContent).has("offset")).toBe(false);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "جست‌وجوی دوره" }), { target: { value: "حفظ" } });
+    expect(publicRequest).not.toHaveBeenCalledWith(expect.stringContaining("search=%D8%AD%D9%81%D8%B8"), expect.any(Object));
+    fireEvent.click(screen.getByRole("button", { name: "جست‌وجو" }));
+    await waitFor(() => expect(new URLSearchParams(screen.getByTestId("catalog-url").textContent).get("search")).toBe("حفظ"));
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=%D8%AD%D9%81%D8%B8"), expect.any(Object)));
+    fireEvent.click(screen.getAllByRole("button", { name: "پاک‌کردن فیلترها" })[0]);
+    await waitFor(() => expect(screen.getByTestId("catalog-url")).toHaveTextContent(""));
+    expect(screen.getByRole("textbox", { name: "جست‌وجوی دوره" })).toHaveValue("");
+  });
+
+  it("uses authoritative availability states and category-derived course artwork", () => {
+    const base = { id: "course-1", title: "تجوید", category: "علوم قرآنی", owner_name: "مربی", owner_type: "teacher" };
+    const { rerender } = render(<MemoryRouter><PublicCourseCard course={{ ...base, available_class_count: 2 }} /></MemoryRouter>);
+    expect(screen.getByText("۲ کلاس زمان‌بندی‌شده")).toBeInTheDocument();
+    expect(screen.getByTestId("public-course-art")).toHaveAttribute("data-art", "sciences");
+    expect(screen.getByRole("link", { name: /مشاهدهٔ جزئیات/ })).toHaveAttribute("href", "/courses/course-1");
+
+    rerender(<MemoryRouter><PublicCourseCard course={{ ...base, available_class_count: 0 }} /></MemoryRouter>);
+    expect(screen.getByText("کلاس زمان‌بندی‌شده‌ای موجود نیست")).toBeInTheDocument();
+    rerender(<MemoryRouter><PublicCourseCard course={base} /></MemoryRouter>);
+    expect(screen.getByText("وضعیت کلاس‌ها اعلام نشده")).toBeInTheDocument();
   });
 });
 

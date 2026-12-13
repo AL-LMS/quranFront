@@ -61,7 +61,7 @@ export function PublicHomePage() {
         <p>دوره‌های تأییدشده را پیدا کنید، برنامهٔ کلاس‌ها را ببینید و مسیر یادگیری را با همراهی مربیان و مؤسسه‌ها آغاز کنید.</p>
         <form className="public-hero-search" onSubmit={searchCourses} role="search">
           <SearchRounded aria-hidden="true" />
-          <input aria-label="جست‌وجوی دوره در صفحهٔ نخست" value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="مثلاً روخوانی، تجوید یا حفظ قرآن" />
+          <input aria-label="جست‌وجوی دوره در صفحهٔ نخست" value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="جست‌وجو در دوره‌های عمومی" />
           <button type="submit" aria-label="جست‌وجوی دوره‌ها"><span>جست‌وجو</span><ArrowBackRounded /></button>
         </form>
         <div className="public-hero-actions"><Link className="public-button" to="/courses">مشاهدهٔ دوره‌ها <ArrowBackRounded /></Link><Link className="public-button public-button-glass" to={`${AUTH_ROOT}/signup`}>ساخت حساب</Link></div>
@@ -137,12 +137,13 @@ export function PublicCourseCatalogPage() {
   const [input, setInput] = useState(params.get("search") || "");
   const [retry, setRetry] = useRetryKey();
   useEffect(() => setInput(params.get("search") || ""), [params]);
+  const searchTerm = params.get("search")?.trim() || "";
   const category = params.get("category") || "";
   const requestedOffset = Number(params.get("offset") || 0);
   const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
   const pageSize = 24;
   const query = new URLSearchParams();
-  if (input.trim()) query.set("search", input.trim());
+  if (searchTerm) query.set("search", searchTerm);
   if (category) query.set("category", category);
   query.set("limit", String(pageSize));
   query.set("offset", String(offset));
@@ -150,14 +151,47 @@ export function PublicCourseCatalogPage() {
   const resource = usePublicResource(`/courses?${query}`);
   const cats = usePublicResource(`/categories?retry=${retry}`);
   function search(event) { event.preventDefault(); const next = new URLSearchParams(params); input.trim() ? next.set("search", input.trim()) : next.delete("search"); next.delete("offset"); setParams(next); }
+  const hasActiveFilters = Boolean(searchTerm || category);
+  function resetFilters() { setInput(""); setParams({}); }
+  function changePage(nextOffset) {
+    const next = new URLSearchParams(params);
+    next.set("offset", String(Math.max(0, nextOffset)));
+    setParams(next);
+  }
+  const resetAction = (hasActiveFilters || input.trim())
+    ? <button className="public-button public-button-outline" type="button" onClick={resetFilters}>پاک‌کردن فیلترها</button>
+    : null;
   return <PublicLayout><div className="public-container public-page-space">
-    <div className="public-page-intro"><span className="public-eyebrow">کاتالوگ عمومی</span><h1>دوره‌ای برای مسیر شما</h1><p>دوره‌هایی را می‌بینید که انتشار عمومی آن‌ها تأیید شده است.</p></div>
-    <form className="public-search-bar" onSubmit={search}><SearchRounded /><input aria-label="جست‌وجوی دوره" value={input} onChange={(event) => setInput(event.target.value)} placeholder="عنوان یا موضوع دوره را جست‌وجو کنید" /><button className="public-button" type="submit">جست‌وجو</button></form>
-    <div className="public-filter-row"><label>دسته‌بندی <select aria-label="دسته‌بندی" value={category} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("category", event.target.value) : next.delete("category"); next.delete("offset"); setParams(next); }}><option value="">همهٔ دسته‌ها</option>{!cats.loading && !cats.error && cats.data.items.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><span>{resource.data ? `${resource.data.total} دوره` : ""}</span></div>
-    {resource.loading ? <PublicLoading /> : resource.error ? <PublicError onRetry={() => setRetry(retry + 1)} /> : resource.data.items.length ? <><div className="public-card-grid">{resource.data.items.map((course) => <PublicCourseCard key={course.id} course={course} />)}</div>{resource.data.total > pageSize && <nav className="public-pagination" aria-label="صفحه‌بندی کاتالوگ"><button type="button" className="public-button public-button-outline" disabled={offset === 0} onClick={() => { const next = new URLSearchParams(params); next.set("offset", String(Math.max(0, offset - pageSize))); setParams(next); }}>صفحهٔ قبل</button><span>{offset + 1}–{Math.min(offset + pageSize, resource.data.total)} از {resource.data.total}</span><button type="button" className="public-button public-button-outline" disabled={offset + pageSize >= resource.data.total} onClick={() => { const next = new URLSearchParams(params); next.set("offset", String(offset + pageSize)); setParams(next); }}>صفحهٔ بعد</button></nav>}</> : <PublicEmpty title="دوره‌ای پیدا نشد" icon={<AutoStoriesRounded />}
-      action={<button className="public-button public-button-outline" type="button" onClick={() => { setInput(""); setParams({}); }}>پاک‌کردن فیلترها</button>}>
-      عبارت جست‌وجو یا دسته‌بندی را تغییر دهید.
-    </PublicEmpty>}
+    <div className="public-page-intro public-catalog-header"><span className="public-eyebrow">کاتالوگ عمومی</span><h1>دوره‌ای برای مسیر شما</h1><p>دوره‌هایی را می‌بینید که انتشار عمومی آن‌ها تأیید شده است.</p></div>
+    <div className="public-catalog-controls">
+      <form className="public-search-bar public-catalog-search" onSubmit={search} role="search"><SearchRounded aria-hidden="true" /><input aria-label="جست‌وجوی دوره" value={input} onChange={(event) => setInput(event.target.value)} placeholder="عنوان یا موضوع دوره را جست‌وجو کنید" /><button className="public-button" type="submit">جست‌وجو</button></form>
+      <div className="public-catalog-filter-row">
+        <label className="public-catalog-filter">دسته‌بندی <select aria-label="دسته‌بندی" value={category} disabled={cats.loading || cats.error} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("category", event.target.value) : next.delete("category"); next.delete("offset"); setParams(next); }}><option value="">همهٔ دسته‌ها</option>{!cats.loading && !cats.error && cats.data.items.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        {resource.data && <span className="public-catalog-count" role="status">{new Intl.NumberFormat("fa-IR").format(resource.data.total)} دوره</span>}
+        {(hasActiveFilters || input.trim()) && <button className="public-catalog-reset" type="button" onClick={resetFilters}>پاک‌کردن فیلترها</button>}
+      </div>
+      {cats.error && <p className="public-catalog-filter-error" role="status">دسته‌بندی‌ها دریافت نشدند؛ می‌توانید با جست‌وجو ادامه دهید.</p>}
+    </div>
+    {resource.loading ? (
+      <PublicLoading />
+    ) : resource.error ? (
+      <PublicError onRetry={() => setRetry(retry + 1)} />
+    ) : resource.data.items.length ? (
+      <>
+        <div className="public-card-grid">
+          {resource.data.items.map((course) => <PublicCourseCard key={course.id} course={course} />)}
+        </div>
+        {resource.data.total > pageSize && <nav className="public-pagination" aria-label="صفحه‌بندی کاتالوگ">
+          <button type="button" className="public-button public-button-outline" disabled={offset === 0} onClick={() => changePage(offset - pageSize)}>صفحهٔ قبل</button>
+          <span>{new Intl.NumberFormat("fa-IR").format(offset + 1)}–{new Intl.NumberFormat("fa-IR").format(Math.min(offset + pageSize, resource.data.total))} از {new Intl.NumberFormat("fa-IR").format(resource.data.total)}</span>
+          <button type="button" className="public-button public-button-outline" disabled={offset + pageSize >= resource.data.total} onClick={() => changePage(offset + pageSize)}>صفحهٔ بعد</button>
+        </nav>}
+      </>
+    ) : (
+      <PublicEmpty title="دوره‌ای پیدا نشد" icon={<AutoStoriesRounded />} action={resetAction}>
+        عبارت جست‌وجو یا دسته‌بندی را تغییر دهید.
+      </PublicEmpty>
+    )}
   </div></PublicLayout>;
 }
 

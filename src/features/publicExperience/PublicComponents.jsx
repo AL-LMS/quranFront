@@ -6,6 +6,7 @@ import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import RecordVoiceOverRounded from "@mui/icons-material/RecordVoiceOverRounded";
 import HeadphonesRounded from "@mui/icons-material/HeadphonesRounded";
 import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
+import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -15,18 +16,59 @@ export function PublicSectionHeading({ eyebrow, title, action, id }) {
   </div>;
 }
 
+const COURSE_ART_RULES = [
+  { words: ["علوم", "مبانی", "اندیشه"], kind: "sciences", Icon: AutoAwesomeRounded },
+  { words: ["تجوید", "روخوانی", "حفظ", "قرآن"], kind: "quran", Icon: MenuBookRounded },
+  { words: ["قرائت", "تلاوت", "آوا", "صوت"], kind: "recitation", Icon: RecordVoiceOverRounded },
+  { words: ["شنید", "گوش"], kind: "listening", Icon: HeadphonesRounded },
+  { words: ["موسیقی", "آهنگ"], kind: "audio", Icon: GraphicEqRounded },
+];
+
+function courseArtFor(category) {
+  const label = String(category || "");
+  return COURSE_ART_RULES.find(({ words }) => words.some((word) => label.includes(word))) || { kind: "general", Icon: AutoStoriesRounded };
+}
+
+export function PublicCourseArtwork({ course }) {
+  const { kind, Icon } = courseArtFor(course.category);
+  return <div className={`public-course-art art-${kind}`} data-testid="public-course-art" data-art={kind} aria-hidden="true">
+    <span>{course.category}</span>
+    <svg className="public-course-art-geometry" viewBox="0 0 240 180" focusable="false">
+      <circle cx="120" cy="90" r="68" />
+      <circle cx="120" cy="90" r="51" />
+      <path d="m120 14 12 27 28 12-28 12-12 27-12-27-28-12 28-12Z" />
+      <path d="m120 86 8 4 4 8-4 8-8 4-8-4-4-8 4-8Z" />
+    </svg>
+    <Icon className="public-course-art-icon" />
+    <i aria-hidden="true" />
+  </div>;
+}
+
+function courseAvailability(course) {
+  const count = course.available_class_count;
+  if (!Number.isSafeInteger(count) || count < 0) return { text: "وضعیت کلاس‌ها اعلام نشده", state: "unknown" };
+  if (count === 0) return { text: "کلاس زمان‌بندی‌شده‌ای موجود نیست", state: "unavailable" };
+  return { text: `${new Intl.NumberFormat("fa-IR").format(count)} کلاس زمان‌بندی‌شده`, state: "available" };
+}
+
 export function PublicCourseCard({ course }) {
-  const scheduledCount = Number.isFinite(Number(course.available_class_count)) ? Number(course.available_class_count) : 0;
-  const OwnerIcon = course.owner_type === "institution" ? LocationCityRounded : course.owner_type === "teacher" ? SchoolRounded : AutoStoriesRounded;
-  return <Link className="public-course-card" to={`/courses/${course.id}`}>
-    <div className="public-course-art"><span>{course.category}</span><AutoStoriesRounded /><i aria-hidden="true" /></div>
+  const { Icon: OwnerIcon } = course.owner_type === "institution"
+    ? { Icon: LocationCityRounded }
+    : course.owner_type === "teacher" ? { Icon: SchoolRounded } : { Icon: AutoStoriesRounded };
+  const availability = courseAvailability(course);
+  const detailHref = `/courses/${encodeURIComponent(course.id)}`;
+  return <article className="public-course-card">
+    <PublicCourseArtwork course={course} />
     <div className="public-course-body">
       <div className="public-card-meta"><span>{course.category}</span>{course.featured && <b>پیشنهاد دارالقرآن</b>}</div>
-      <h3>{course.title}</h3>
+      <h3><Link to={detailHref}>{course.title}</Link></h3>
       <p className="public-course-owner"><OwnerIcon fontSize="small" />{course.owner_name}</p>
-      <div className="public-card-bottom"><span>{scheduledCount ? `${new Intl.NumberFormat("fa-IR").format(scheduledCount)} کلاس زمان‌بندی‌شده` : "هنوز کلاسی زمان‌بندی نشده"}</span><ArrowBackRounded /></div>
+      <div className="public-card-bottom">
+        <span className={`public-course-availability is-${availability.state}`}><i aria-hidden="true" />{availability.text}</span>
+        <Link className="public-course-detail-action" to={detailHref}>مشاهدهٔ جزئیات <ArrowBackRounded /></Link>
+      </div>
     </div>
-  </Link>;
+  </article>;
 }
 
 export function PublicProfileCard({ profile, kind }) {
@@ -40,16 +82,9 @@ export function PublicProfileCard({ profile, kind }) {
   </Link>;
 }
 
-const CATEGORY_ICON_RULES = [
-  { words: ["علوم", "مبانی", "اندیشه"], Icon: AutoAwesomeRounded },
-  { words: ["تجوید", "روخوانی", "قرائت", "حفظ", "قرآن"], Icon: MenuBookRounded },
-  { words: ["صوت", "تلاوت", "آوا", "خواندن"], Icon: RecordVoiceOverRounded },
-  { words: ["شنید", "گوش"], Icon: HeadphonesRounded },
-];
-
 export function PublicCategoryIcon({ category }) {
   const label = String(category || "");
-  const rule = CATEGORY_ICON_RULES.find(({ words }) => words.some((word) => label.includes(word)));
+  const rule = COURSE_ART_RULES.find(({ words }) => words.some((word) => label.includes(word)));
   const Icon = rule?.Icon || AutoAwesomeRounded;
   return <Icon aria-hidden="true" />;
 }
