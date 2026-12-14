@@ -237,13 +237,14 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     await api.myApplication();
     await api.updateMyApplication({ display_name: "متقاضی", summary: "معرفی نمونه" });
     await api.platformApplications("pending");
+    await api.platformApplications({ state: "all", role: "teacher", search: "مربی", page: 2, page_size: 10, sort: "display_name", direction: "asc" });
     await api.platformApplication("applicant/one");
     await api.approvePlatformApplication("applicant");
     await api.rejectPlatformApplication("applicant", "نیازمند اصلاح");
     const mutations = fetcher.mock.calls.filter(([, options]) => options.method && options.method !== "GET");
     expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
       "/api/v2/applications/me", "/api/v2/auth/csrf", "/api/v2/applications/me",
-      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications/applicant%2Fone",
+      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications?state=all&role=teacher&search=%D9%85%D8%B1%D8%A8%DB%8C&page=2&page_size=10&sort=display_name&direction=asc", "/api/v2/platform/applications/applicant%2Fone",
       "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/approve",
       "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/reject",
     ]);

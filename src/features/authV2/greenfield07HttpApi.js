@@ -263,7 +263,12 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     },
     async myApplication() { return request("/applications/me", { basePath: "/api/v2" }); },
     async updateMyApplication(fields) { return request("/applications/me", { method: "PUT", basePath: "/api/v2", body: fields }); },
-    async platformApplications(state = "pending") { return request(`/platform/applications?state=${encodeURIComponent(state)}`, { basePath: "/api/v2" }); },
+    async platformApplications(filters = {}) {
+      const query = new URLSearchParams();
+      const values = typeof filters === "string" ? { state: filters } : filters;
+      for (const [key, value] of Object.entries(values || {})) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/applications${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
     async platformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
     async platformAccounts(filters = {}) {
       const query = new URLSearchParams();

@@ -25,3 +25,13 @@ export function formatIsoDatePersian(value, options = { year: "numeric", month: 
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { ...options, timeZone: "UTC" }).format(date);
 }
+
+export function formatIsoDateTimePersian(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    timeZone: "Asia/Tehran",
+  }).format(date);
+}

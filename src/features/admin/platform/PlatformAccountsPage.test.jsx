@@ -17,14 +17,15 @@ describe("platform account directory", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.platformAccounts.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1,
-      summary: { total_accounts: 10, active_accounts: 7, pending_verification_accounts: 1, pending_applications: 2 } });
+      summary: { total_accounts: 10, active_accounts: 7, pending_verification_accounts: 3, pending_phone_verification_accounts: 1, pending_applications: 2 } });
     api.platformAccount.mockResolvedValue(row);
   });
 
   it("loads real account rows with distinct activation, phone and application states", async () => {
     render(<MemoryRouter><PlatformAccountsPage /></MemoryRouter>);
     expect((await screen.findAllByText("مربی نمونه")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("در انتظار تأیید تلفن").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("در انتظار بررسی درخواست").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("تلفن‌های در انتظار تأیید").length).toBeGreaterThan(0);
     expect(screen.getAllByText("تأییدشده").length).toBeGreaterThan(0);
     expect(screen.getAllByText("در انتظار بررسی").length).toBeGreaterThan(0);
     expect(screen.getAllByText("۱۰").length).toBeGreaterThan(0);
@@ -35,7 +36,7 @@ describe("platform account directory", () => {
     const buttons = await screen.findAllByRole("button", { name: /مربی نمونه/ });
     fireEvent.click(buttons[0]);
     expect(await screen.findByRole("dialog", { name: "جزئیات حساب" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "رفتن به بررسی درخواست‌ها" })).toHaveAttribute("href", "/__integration/g07-auth/platform?state=pending");
+    expect(await screen.findByRole("link", { name: "بازکردن همین درخواست" })).toHaveAttribute("href", "/__integration/g07-auth/platform?state=pending&application=account-one");
     expect(screen.getAllByText("account-one").length).toBeGreaterThan(0);
   });
 
@@ -45,6 +46,16 @@ describe("platform account directory", () => {
     expect(api.platformAccounts).toHaveBeenCalledWith(expect.objectContaining({ role: "teacher", page: "2", page_size: "10" }));
     fireEvent.change(screen.getByLabelText("وضعیت حساب"), { target: { value: "active" } });
     await waitFor(() => expect(api.platformAccounts).toHaveBeenLastCalledWith(expect.objectContaining({ role: "teacher", status: "active", page: "1" })));
+  });
+
+  it("keeps search visible and collapses advanced filters for mobile layouts", async () => {
+    render(<MemoryRouter><PlatformAccountsPage /></MemoryRouter>);
+    await screen.findAllByText("مربی نمونه");
+    expect(screen.getByLabelText("جست‌وجو")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "نمایش فیلترها" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "بستن فیلترها" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("recovers an out-of-range URL page to the last available result page", async () => {
