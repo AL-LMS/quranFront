@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./platformAdminPages.css";
-import AnalyticsPanel from "../../analytics/AnalyticsPanel";
+import { FilterBar, PageHeader, StatusBadge } from "../../../design-system/adminComponents";
 
 const api = createGreenfield07HttpApi();
 const roleNames = { teacher: "مربی", institution: "مؤسسه" };
@@ -27,7 +28,9 @@ export function applicationApprovalEligibility(application) {
 
 export default function PlatformAdminPages() {
   const [items, setItems] = useState([]); const [selected, setSelected] = useState(null);
-  const [state, setState] = useState("pending"); const [reason, setReason] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedState = ["pending", "rejected", "approved", "all"].includes(searchParams.get("state")) ? searchParams.get("state") : "pending";
+  const [state, setState] = useState(requestedState); const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
   const load = useCallback(async (nextState = state) => {
     setLoading(true); setError("");
@@ -35,6 +38,7 @@ export default function PlatformAdminPages() {
     catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setLoading(false); }
   }, [state]);
+  useEffect(() => { if (state !== requestedState) setState(requestedState); }, [requestedState, state]);
   useEffect(() => { load(state); }, [load, state]);
   async function open(item) {
     setError("");
@@ -53,14 +57,19 @@ export default function PlatformAdminPages() {
     finally { setBusy(false); }
   }
   const eligibility = applicationApprovalEligibility(selected);
+  function changeState(nextState) {
+    setState(nextState);
+    setSearchParams(nextState === "pending" ? {} : { state: nextState }, { replace: true });
+  }
   return <main className="platform-admin-page" dir="rtl" lang="fa">
-    <AnalyticsPanel role="platform_admin" />
-    <header className="platform-admin-heading"><div><span className="m3-card-kicker">درخواست‌های ثبت‌نام</span><h1>مدیریت متقاضیان</h1><p>تأیید آموزشی فقط از سوی مدیر سامانه انجام می‌شود.</p></div>
-      <label>وضعیت <select aria-label="وضعیت درخواست" value={state} onChange={(event) => setState(event.target.value)}><option value="pending">در انتظار بررسی</option><option value="rejected">ردشده</option><option value="approved">تأییدشده</option><option value="all">همه</option></select></label>
-    </header>
+    <PageHeader eyebrow="مدیریت درخواست‌ها" title="مدیریت متقاضیان" description="تأیید آموزشی فقط از سوی مدیر سامانه انجام می‌شود." />
+    <FilterBar className="platform-admin-filter-bar" onSubmit={(event) => event.preventDefault()}>
+      <label>وضعیت درخواست<select aria-label="وضعیت درخواست" value={state} onChange={(event) => changeState(event.target.value)}><option value="pending">در انتظار بررسی</option><option value="rejected">ردشده</option><option value="approved">تأییدشده</option><option value="all">همه</option></select></label>
+      <span className="platform-admin-result-count">{loading ? "در حال دریافت…" : `${items.length.toLocaleString("fa-IR")} درخواست در این فهرست`}</span>
+    </FilterBar>
     {error && <div className="platform-admin-alert" role="alert">{error}</div>}{notice && <div className="platform-admin-notice" role="status">{notice}</div>}
     <div className="platform-admin-grid"><section className="platform-admin-list m3-content-card" aria-label="فهرست درخواست‌ها">
-      {loading ? <p role="status">در حال دریافت درخواست‌ها…</p> : items.length ? items.map((item) => <button key={item.account_id} type="button" className={`platform-applicant-row${selected?.account_id === item.account_id ? " is-selected" : ""}`} onClick={() => open(item)}><span><strong>{item.display_name?.trim() || "پروفایل تکمیل‌نشده"}</strong><small>{roleNames[item.primary_role]} · {stateNames[item.approval_state]}</small></span><bdi>{item.primary_role === "institution" ? item.organization_name : item.requested_at?.slice(0, 10)}</bdi></button>) : <div className="platform-admin-empty"><h2>درخواستی وجود ندارد</h2><p>برای این فیلتر موردی ثبت نشده است.</p></div>}
+      {loading ? <p role="status">در حال دریافت درخواست‌ها…</p> : items.length ? items.map((item) => <button key={item.account_id} type="button" className={`platform-applicant-row${selected?.account_id === item.account_id ? " is-selected" : ""}`} onClick={() => open(item)}><span><strong>{item.display_name?.trim() || "پروفایل تکمیل‌نشده"}</strong><small>{roleNames[item.primary_role]} · <StatusBadge tone={item.approval_state === "approved" ? "positive" : item.approval_state === "rejected" ? "danger" : "warning"}>{stateNames[item.approval_state]}</StatusBadge></small></span><bdi>{item.primary_role === "institution" ? item.organization_name : item.requested_at?.slice(0, 10)}</bdi></button>) : <div className="platform-admin-empty"><h2>درخواستی وجود ندارد</h2><p>برای این فیلتر موردی ثبت نشده است.</p></div>}
     </section>
     <section className="platform-admin-detail m3-content-card" aria-label="جزئیات درخواست">
       {!selected ? <div className="platform-admin-empty"><h2>یک درخواست را انتخاب کنید</h2><p>جزئیات و عملیات مجاز در این بخش نمایش داده می‌شود.</p></div> : <>

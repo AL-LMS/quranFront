@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import PlatformAdminPages, { applicationApprovalEligibility } from "./PlatformAdminPages";
 
 const api = vi.hoisted(() => ({
@@ -32,7 +33,7 @@ describe("platform application eligibility and role-specific details", () => {
   });
 
   it("does not render institution-only fields for a teacher applicant", async () => {
-    render(<PlatformAdminPages />);
+    render(<MemoryRouter><PlatformAdminPages /></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: /مربی نمونه/ }));
     expect(await screen.findByRole("heading", { name: "مربی نمونه" })).toBeInTheDocument();
     expect(screen.queryByText("نام مؤسسه")).not.toBeInTheDocument();
@@ -45,7 +46,7 @@ describe("platform application eligibility and role-specific details", () => {
     const incomplete = { ...teacher, display_name: "  ", summary: "" };
     api.platformApplications.mockResolvedValue({ items: [incomplete] });
     api.platformApplication.mockResolvedValue(incomplete);
-    render(<PlatformAdminPages />);
+    render(<MemoryRouter><PlatformAdminPages /></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: /پروفایل تکمیل‌نشده/ }));
     expect(await screen.findByRole("status")).toHaveTextContent("نام نمایشی، معرفی کوتاه");
     expect(screen.getByRole("button", { name: "تأیید مربی" })).toBeDisabled();

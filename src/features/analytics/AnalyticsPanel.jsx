@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
+import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
+import { ChartCard, EmptyState, ErrorState, FilterBar, Skeleton, StatCard, StatusBadge } from "../../design-system/adminComponents";
+import { formatIsoDatePersian, isoDateToJalaliDay, jalaliDayToIsoDate } from "./jalaliDateRange";
 import "./analytics.css";
 
 const api = createGreenfield07HttpApi();
@@ -13,23 +18,39 @@ const earlier = (date, days) => {
 const valueText = (value, suffix = "") => value === null || value === undefined ? "—" : `${numberFa.format(Number(value))}${suffix}`;
 
 function MetricCard({ label, value, note }) {
-  return <article className="analytics-kpi"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
+  return <StatCard label={label} value={value} note={note} />;
 }
 
 function TrendChart({ rows, title, onSelect }) {
   const max = Math.max(1, ...rows.map((row) => Number(row.value || 0)));
-  return <section className="analytics-card analytics-chart" aria-label={title}>
-    <h3>{title}</h3>
+  return <ChartCard title={title} className="analytics-chart">
     {rows.length ? <div className="analytics-bars">{rows.map((row) => <button key={`${row.date}-${row.class_id || ""}`} type="button" title={`${row.label || row.date}: ${numberFa.format(Number(row.value || 0))}`} onClick={() => onSelect?.(row.class_id)}>
-      <span className="analytics-bar-track"><i style={{ height: `${Math.max(4, Number(row.value || 0) / max * 100)}%` }} /></span>
-      <small>{row.label || row.date?.slice(5)}</small><b>{numberFa.format(Number(row.value || 0))}</b>
-    </button>)}</div> : <p className="analytics-empty">برای این بازه داده‌ای ثبت نشده است.</p>}
-  </section>;
+      <span className="analytics-bar-track"><i style={{ height: `${Number(row.value || 0) > 0 ? Math.max(4, Number(row.value || 0) / max * 100) : 0}%` }} /></span>
+      <small>{row.label || formatIsoDatePersian(row.date, { month: "numeric", day: "numeric" })}</small><b>{numberFa.format(Number(row.value || 0))}</b>
+    </button>)}</div> : <EmptyState title="داده‌ای برای این بازه نیست" description="با انتخاب بازهٔ دیگری می‌توانید داده‌های ثبت‌شده را بررسی کنید." />}
+  </ChartCard>;
 }
+
+function DistributionCard({ title, rows, descriptions, totalLabel }) {
+  const total = rows.reduce((sum, row) => sum + Number(row.value || 0), 0);
+  return <ChartCard title={title} description={totalLabel} className="analytics-distribution-card">
+    {rows.length ? <ul className="analytics-distribution-list">{rows.map((row) => {
+      const value = Number(row.value || 0);
+      const percent = total > 0 ? Math.round((value / total) * 100) : 0;
+      return <li key={row.label}>
+        <div className="analytics-distribution-head"><span>{descriptions[row.label] || row.label}</span><b>{valueText(value)} <small>{total > 0 ? `${numberFa.format(percent)}٪` : "—"}</small></b></div>
+        <div className="analytics-distribution-track" role="progressbar" aria-label={`${descriptions[row.label] || row.label} از مجموع ${numberFa.format(total)}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}><i style={{ width: `${percent}%` }} /></div>
+      </li>;
+    })}</ul> : <EmptyState title="داده‌ای ثبت نشده است" />}
+  </ChartCard>;
+}
+
+const PLATFORM_ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 
 export default function AnalyticsPanel({ role, institutionId }) {
   const [end, setEnd] = useState(today());
   const [start, setStart] = useState(() => earlier(today(), 29));
+  const [draftRange, setDraftRange] = useState(() => ({ from: isoDateToJalaliDay(earlier(today(), 29)), to: isoDateToJalaliDay(today()) }));
   const [courseId, setCourseId] = useState("");
   const [classId, setClassId] = useState("");
   const [options, setOptions] = useState([]);
@@ -62,8 +83,12 @@ export default function AnalyticsPanel({ role, institutionId }) {
 
   async function submit(event) {
     event.preventDefault();
+    const nextStart = jalaliDayToIsoDate(draftRange.from);
+    const nextEnd = jalaliDayToIsoDate(draftRange.to);
+    if (!nextStart || !nextEnd || nextStart > nextEnd) return;
+    setStart(nextStart);
+    setEnd(nextEnd);
     setClassId("");
-    await load({ dateFrom: start, dateTo: end, courseId: courseId || undefined });
   }
   function chooseClass(id) {
     if (!id) return;
@@ -72,30 +97,36 @@ export default function AnalyticsPanel({ role, institutionId }) {
   }
 
   return <section className="analytics-panel" dir="rtl" lang="fa" aria-labelledby={`analytics-title-${role}`}>
-    <header className="analytics-heading"><div><span className="g08-kicker">گزارش‌های زنده</span><h2 id={`analytics-title-${role}`}>تحلیل و گزارش</h2><p>شاخص‌ها از اطلاعات ثبت‌شده و دسترسی جاری دریافت می‌شوند.</p></div>
+    <header className="analytics-heading"><div><span className="g08-kicker">{role === "platform_admin" ? "گزارش‌های سامانه" : "گزارش‌های زنده"}</span><h2 id={`analytics-title-${role}`}>{role === "platform_admin" ? "شاخص‌های سامانه" : "تحلیل و گزارش"}</h2><p>{role === "platform_admin" ? "جمع کل‌ها، بازهٔ انتخابی و وضعیت درخواست‌ها جداگانه نمایش داده می‌شوند." : "شاخص‌ها از اطلاعات ثبت‌شده و دسترسی جاری دریافت می‌شوند."}</p></div>
       {exportUrl && <a className="analytics-export" href={exportUrl} download>دریافت CSV</a>}
     </header>
-    <form className="analytics-filters" onSubmit={submit}>
-      <label>از تاریخ<input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} /></label>
-      <label>تا تاریخ<input type="date" value={end} min={start} max={today()} onChange={(event) => setEnd(event.target.value)} /></label>
-      {role !== "platform_admin" && <><label>دوره<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setClassId(""); }}><option value="">همهٔ دوره‌ها</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-        <label>کلاس<select value={classId} onChange={(event) => { const id = event.target.value; setClassId(id); if (id) load({ ...filters, classId: id }); else load({ ...filters, classId: undefined }); }}><option value="">همهٔ کلاس‌ها</option>{classes.map((row) => <option key={row.class_id} value={row.class_id}>{row.class_title}</option>)}</select></label></>}
-      <button type="submit" disabled={loading}>اعمال فیلتر</button>
-    </form>
-    {loading && <p className="analytics-state" role="status">در حال دریافت گزارش…</p>}
-    {error && <p className="analytics-state analytics-error" role="alert">گزارش اکنون در دسترس نیست. {error}</p>}
+    <FilterBar className="analytics-filters" onSubmit={submit}>
+      <label className="analytics-date-range-label">بازهٔ زمانی شمسی<DatePicker value={draftRange} onChange={setDraftRange} locale="fa" calendarPopperPosition="bottom" inputPlaceholder="انتخاب از تاریخ تا تاریخ" inputClassName="analytics-persian-date-input" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" maximumDate={isoDateToJalaliDay(today())} /></label>
+      {role === "platform_admin" && data?.period && <span className="analytics-period-note">بازهٔ گزارش: {formatIsoDatePersian(data.period.from)} تا {formatIsoDatePersian(data.period.to)}</span>}
+      {role !== "platform_admin" && <><label>دوره<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setClassId(""); }}><option key="all-courses" value="">همهٔ دوره‌ها</option>{courses.map((course) => <option key={course.id || course.title} value={course.id}>{course.title}</option>)}</select></label>
+        <label>کلاس<select value={classId} onChange={(event) => { const id = event.target.value; setClassId(id); if (id) load({ ...filters, classId: id }); else load({ ...filters, classId: undefined }); }}><option key="all-classes" value="">همهٔ کلاس‌ها</option>{classes.map((row) => <option key={row.class_id || row.class_title} value={row.class_id}>{row.class_title}</option>)}</select></label></>}
+      <button type="submit" disabled={loading || !jalaliDayToIsoDate(draftRange.from) || !jalaliDayToIsoDate(draftRange.to) || jalaliDayToIsoDate(draftRange.from) > jalaliDayToIsoDate(draftRange.to)}>اعمال فیلتر</button>
+    </FilterBar>
+    {loading && <Skeleton className="analytics-dashboard-skeleton" lines={5} label="در حال دریافت گزارش سامانه" />}
+    {error && <ErrorState title="گزارش اکنون در دسترس نیست" description={error} onRetry={() => load()} retrying={loading} />}
     {data && !loading && <>
       {role === "platform_admin" && <>
         <div className="analytics-kpi-grid">
-          <MetricCard label="حساب‌ها" value={valueText(metrics.accounts)} note={`در بازه: ${valueText(metrics.accounts_in_period)}`} />
+          <MetricCard label="همهٔ حساب‌ها" value={valueText(metrics.accounts)} note={`افزوده‌شده در بازه: ${valueText(metrics.accounts_in_period)}`} />
           <MetricCard label="مؤسسه‌های فعال" value={valueText(metrics.institutions)} note={`ایجادشده در بازه: ${valueText(metrics.institutions_in_period)}`} />
-          <MetricCard label="مربیان تأییدشده" value={valueText(metrics.teachers)} />
-          <MetricCard label="دوره‌ها" value={valueText(metrics.courses)} />
-          <MetricCard label="کلاس‌ها" value={valueText(metrics.classes)} />
-          <MetricCard label="ثبت‌نام‌ها" value={valueText(metrics.enrollments)} note={`در بازه: ${valueText(metrics.enrollments_in_period)}`} />
+          <MetricCard label="مربیان فعال و تأییدشده" value={valueText(metrics.teachers)} note="جمع فعلی سامانه" />
+          <MetricCard label="دوره‌ها" value={valueText(metrics.courses)} note={`ایجادشده در بازه: ${valueText(metrics.courses_in_period)}`} />
+          <MetricCard label="کلاس‌ها" value={valueText(metrics.classes)} note={`ایجادشده در بازه: ${valueText(metrics.classes_in_period)}`} />
+          <MetricCard label="همهٔ ثبت‌نام‌ها" value={valueText(metrics.enrollments)} note={`ثبت‌شده در بازه: ${valueText(metrics.enrollments_in_period)}`} />
         </div>
-        <div className="analytics-two-column"><TrendChart rows={data.account_growth || []} title="رشد حساب‌ها در بازه" />
-          <section className="analytics-card"><h3>توزیع نقش اصلی</h3><div className="analytics-chip-list">{(data.role_distribution || []).map((row) => <span key={row.label}>{({ platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" })[row.label] || row.label}<b>{valueText(row.value)}</b></span>)}</div><h3>وضعیت درخواست‌ها</h3><div className="analytics-chip-list">{(data.application_status || []).map((row) => <span key={row.label}>{({ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده" })[row.label] || row.label}<b>{valueText(row.value)}</b></span>)}</div></section>
+        <section className="platform-pending-summary" aria-label="درخواست‌های در انتظار بررسی">
+          <div><span className="platform-pending-mark" aria-hidden="true">✦</span><div><h3>درخواست‌های نیازمند بررسی</h3><p>وضعیت درخواست‌ها جمع فعلی را نشان می‌دهد و به بازهٔ نمودار محدود نیست.</p></div></div>
+          <StatusBadge tone="warning">{valueText((data.application_status || []).find((row) => row.label === "pending")?.value)} در انتظار</StatusBadge>
+          <Link className="analytics-export" to={`${PLATFORM_ROOT}/platform?state=pending`}>رفتن به بررسی درخواست‌ها</Link>
+        </section>
+        <div className="analytics-platform-charts"><TrendChart rows={data.account_growth || []} title="حساب‌های ایجادشده در بازهٔ شمسی" />
+          <DistributionCard title="توزیع نقش اصلی" rows={data.role_distribution || []} totalLabel={`از مجموع ${valueText((data.role_distribution || []).reduce((total, row) => total + Number(row.value || 0), 0))} نقش ثبت‌شده`} descriptions={{ platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" }} />
+          <DistributionCard title="وضعیت درخواست‌های مربی و مؤسسه" rows={data.application_status || []} totalLabel={`جمع کل وضعیت‌ها: ${valueText((data.application_status || []).reduce((total, row) => total + Number(row.value || 0), 0))}`} descriptions={{ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده" }} />
         </div>
       </>}
       {role === "institution" && <>
