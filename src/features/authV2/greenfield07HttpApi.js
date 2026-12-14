@@ -276,6 +276,48 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       return request(`/platform/accounts${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
     },
     async platformAccount(id) { return request(`/platform/accounts/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformInstitutions(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitution(id) { return request(`/platform/institutions/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformInstitutionTeachers(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/teachers${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitutionCourses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitutionClasses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeachers(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacher(id) { return request(`/platform/teachers/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformTeacherInstitutions(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/institutions${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacherCourses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacherClasses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
     async approvePlatformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}/approve`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async rejectPlatformApplication(id, reason) { return request(`/platform/applications/${encodeURIComponent(id)}/reject`, { method: "POST", basePath: "/api/v2", body: { reason } }); },
     async institutionAuthority() { return request("/institution-authority"); },

@@ -15,6 +15,25 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     ]);
     expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include" && options.method === "GET")).toBe(true);
   });
+  it("requests platform institution and teacher projections with same-origin GETs", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0, page: 1, page_size: 20, pages: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformInstitutions({ search: "نور", status: "active", sort: "name", direction: "asc", page: 2, page_size: 10 });
+    await api.platformInstitution("institution / one");
+    await api.platformInstitutionTeachers("institution-a", { page: 1, page_size: 50 });
+    await api.platformTeachers({ search: "مربی", approval_state: "approved", page: 3 });
+    await api.platformTeacher("teacher-a");
+    await api.platformTeacherCourses("teacher-a", { page: 1, page_size: 50 });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/institutions?search=%D9%86%D9%88%D8%B1&status=active&sort=name&direction=asc&page=2&page_size=10",
+      "/api/v2/platform/institutions/institution%20%2F%20one",
+      "/api/v2/platform/institutions/institution-a/teachers?page=1&page_size=50",
+      "/api/v2/platform/teachers?search=%D9%85%D8%B1%D8%A8%DB%8C&approval_state=approved&page=3",
+      "/api/v2/platform/teachers/teacher-a",
+      "/api/v2/platform/teachers/teacher-a/courses?page=1&page_size=50",
+    ]);
+    expect(fetcher.mock.calls.every(([, options]) => options.method === "GET" && options.credentials === "include")).toBe(true);
+  });
   it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })
       : path.endsWith("/enrollment/requests") ? json({ id: "request", status: "pending" }, 201)

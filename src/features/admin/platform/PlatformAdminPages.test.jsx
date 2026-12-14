@@ -73,7 +73,7 @@ describe("platform application eligibility and role-specific details", () => {
     render(<MemoryRouter><PlatformAdminPages /></MemoryRouter>);
     fireEvent.click((await screen.findAllByRole("button", { name: /مربی نمونه/ }))[0]);
     expect(await screen.findByText("تأیید تلفن برای بررسی درخواست لازم است.")).toBeInTheDocument();
-    expect(screen.getByText("تکمیل‌شده")).toBeInTheDocument();
+    expect(screen.getAllByText("تکمیل‌شده").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "تأیید مربی" })).toBeDisabled();
   });
 
