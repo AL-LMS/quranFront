@@ -92,6 +92,22 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       if (!["student", "teacher", "institution"].includes(requestedRole)) throw new Greenfield07ApiError(400, "invalid_request");
       return challenge(await request("/signup", { method: "POST", body: { phone, password, requested_role: requestedRole } }));
     },
+    async requestRegistrationOtp(phone) {
+      return challenge(await request("/registration/otp/request", { method: "POST", body: { phone } }));
+    },
+    async requestPasswordRecovery(phone) {
+      return challenge(await request("/password/recovery/request", { method: "POST", body: { phone } }));
+    },
+    async resetPassword({ challengeId, code, password, passwordConfirmation }) {
+      const payload = await request("/password/recovery/reset", {
+        method: "POST", body: {
+          challenge_id: challengeId, code, password,
+          password_confirmation: passwordConfirmation,
+        },
+      });
+      if (payload?.password_reset !== true) throw new Greenfield07ApiError(502, "invalid_response");
+      return { passwordReset: true };
+    },
     async verifyPhone(challengeId, code) {
       const payload = await request("/phone/verify", { method: "POST", body: { challenge_id: challengeId, code } });
       if (payload?.phone_verified !== true || typeof payload.account_id !== "string" ||

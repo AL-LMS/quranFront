@@ -31,14 +31,16 @@ describe("AL-LMS theme preference", () => {
 
   it("toggles Light and Dark accessibly and persists each explicit selection", () => {
     renderSwitcher();
-    const selector = screen.getByRole("switch", { name: "پوستهٔ تیره" });
+    const selector = screen.getByRole("button", { name: "تغییر پوسته به تیره" });
     expect(THEME_MODES).toEqual(["light", "dark"]);
-    expect(selector).toHaveAttribute("aria-checked", "false");
+    expect(selector).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("DarkModeOutlinedIcon")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     fireEvent.click(selector);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    expect(selector).toHaveAttribute("aria-checked", "true");
+    expect(selector).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("LightModeOutlinedIcon")).toBeInTheDocument();
     fireEvent.click(selector);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "light");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
@@ -53,7 +55,7 @@ describe("AL-LMS theme preference", () => {
     expect(media.matches).toBe(true);
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "تغییر پوسته به روشن" })).toHaveAttribute("aria-pressed", "true");
     expect(window.matchMedia).toHaveBeenCalledTimes(1);
   });
 
@@ -62,17 +64,17 @@ describe("AL-LMS theme preference", () => {
     renderSwitcher();
     expect(document.documentElement).toHaveAttribute("data-al-theme", "light");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
-    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: "تغییر پوسته به تیره" })).toHaveAttribute("aria-pressed", "false");
     expect(media.addEventListener).not.toHaveBeenCalled();
   });
 
   it("restores the explicit choice after remount without consulting the operating system", () => {
     const view = renderSwitcher();
-    fireEvent.click(screen.getByRole("switch", { name: "پوستهٔ تیره" }));
+    fireEvent.click(screen.getByRole("button", { name: "تغییر پوسته به تیره" }));
     view.unmount();
     media.matches = false;
     renderSwitcher();
-    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "تغییر پوسته به روشن" })).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
     expect(window.matchMedia).not.toHaveBeenCalled();
   });
@@ -82,9 +84,9 @@ describe("AL-LMS theme preference", () => {
       <Route path="/login" element={<><ThemeSwitcher /><Link to="/dashboard">داشبورد</Link></>} />
       <Route path="/dashboard" element={<><ThemeSwitcher /><Link to="/login">ورود</Link></>} />
     </Routes></ThemeProvider></MemoryRouter>);
-    fireEvent.click(screen.getByRole("switch", { name: "پوستهٔ تیره" }));
+    fireEvent.click(screen.getByRole("button", { name: "تغییر پوسته به تیره" }));
     fireEvent.click(screen.getByRole("link", { name: "داشبورد" }));
-    expect(screen.getByRole("switch", { name: "پوستهٔ تیره" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "تغییر پوسته به روشن" })).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement).toHaveAttribute("data-al-theme", "dark");
   });
 

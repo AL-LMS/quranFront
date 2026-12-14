@@ -9,14 +9,13 @@ export default function ThemeSwitcher({ compact = false }) {
     <button
       type="button"
       className="al-theme-toggle"
-      role="switch"
-      aria-label="پوستهٔ تیره"
-      aria-checked={dark}
-      title={dark ? "فعال‌کردن پوستهٔ روشن" : "فعال‌کردن پوستهٔ تیره"}
+      aria-pressed={dark}
+      aria-label={dark ? "تغییر پوسته به روشن" : "تغییر پوسته به تیره"}
+      title={dark ? "تغییر پوسته به روشن" : "تغییر پوسته به تیره"}
       onClick={() => setMode(dark ? "light" : "dark")}
     >
       {dark ? <LightModeOutlined aria-hidden="true" fontSize="small" /> : <DarkModeOutlined aria-hidden="true" fontSize="small" />}
-      <span className="al-theme-switcher-visually-hidden">{dark ? "روشن" : "تیره"}</span>
+      <span className="al-theme-switcher-visually-hidden">{dark ? "پوستهٔ تیره" : "پوستهٔ روشن"}</span>
     </button>
   </span>;
 }
