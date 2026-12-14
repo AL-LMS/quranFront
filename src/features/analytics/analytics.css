@@ -45,3 +45,11 @@
 :root[data-al-theme="dark"] .DatePicker__calendarContainer .Calendar__day.-today:not(.-selectedStart):not(.-selectedEnd):not(.-selectedBetween){color:var(--al-color-text)!important}
 :root[data-al-theme="dark"] .DatePicker__calendarContainer .Calendar__day.-today:not(.-selectedStart):not(.-selectedEnd):not(.-selectedBetween)::after{background:var(--al-color-primary)}
 :root[data-al-theme="dark"] .DatePicker__calendarArrow{border-bottom-color:var(--al-color-surface)}
+
+/* Keep the Jalali picker readable in the approved Light theme too. */
+:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar{--cl-color-black:#20264D;--cl-color-disabled:#777B91;--cl-color-primary:#5146C5;--cl-color-primary-light:#EFEDFF;color:#20264D;background:#fff;border:1px solid #E1E2EE;box-shadow:0 14px 32px rgb(34 31 79 / 16%)}
+:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__header,:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__monthYear,:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__monthYear>*,:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__weekDays,:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__weekDay,:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__day{color:#20264D}
+:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__weekDays{border-bottom:1px solid #E5E3F0;background:#F7F6FC}
+:root:not([data-al-theme="dark"]) .DatePicker__calendarContainer .Calendar__weekDay{font-weight:800}
+
+@media(max-width:700px){.analytics-apex-donut .apexcharts-legend{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch!important;gap:4px 10px;max-width:100%;padding-inline:4px}.analytics-apex-donut .apexcharts-legend-series{display:flex!important;align-items:center;gap:6px;margin:3px 2px!important;min-width:0;max-width:100%}.analytics-apex-donut .apexcharts-legend-text{font-family:var(--al-font-body)!important;font-size:14px!important;font-weight:750;white-space:normal!important;line-height:1.6}.analytics-apex-donut .apexcharts-legend-marker{flex:0 0 auto}}

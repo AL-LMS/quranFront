@@ -9,7 +9,7 @@ vi.mock("../../features/communication/CommunicationCenter", () => ({ Communicati
 function renderShell(role = "platform_admin", roleLabel = "مدیر سامانه") {
   return render(<MemoryRouter initialEntries={["/platform/overview"]}><Routes><Route path="*" element={<AuthenticatedAppShell
     root="/integration" homePath="/platform/overview" role={role} roleLabel={roleLabel} accountLabel={roleLabel}
-    navItems={[{ to: "/platform/overview", label: "نمای کلی", icon: <span aria-hidden="true">◈</span>, end: true }, { to: "/platform/applications", label: "درخواست‌ها", icon: <span aria-hidden="true">✓</span>, end: true }]}
+    navItems={[{ to: "/platform/overview", label: "نمای کلی", icon: <span aria-hidden="true">◈</span>, end: true }, { to: "/platform/applications", label: "درخواست‌ها", icon: <span aria-hidden="true">✓</span>, end: true }, { to: "/platform/accounts", label: "مدیریت کاربران", icon: <span aria-hidden="true">♙</span>, end: false }]}
     onLogout={() => {}}><h1>محتوای فعلی</h1></AuthenticatedAppShell>} /></Routes></MemoryRouter>);
 }
 
@@ -18,6 +18,7 @@ describe("shared authenticated AppShell", () => {
     renderShell("institution", "مؤسسه");
     expect(screen.getByRole("heading", { name: "محتوای فعلی" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "نمای کلی" })).toHaveClass("is-active");
+    expect(screen.getByRole("link", { name: "مدیریت کاربران" })).toHaveAttribute("href", "/platform/accounts");
     const collapse = screen.getByRole("button", { name: "جمع کردن نوار کناری" });
     fireEvent.click(collapse);
     expect(screen.getByRole("button", { name: "باز کردن نوار کناری" })).toHaveAttribute("aria-expanded", "false");

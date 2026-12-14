@@ -10,10 +10,12 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
+import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
 import SchoolRounded from "@mui/icons-material/SchoolRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
+import PlatformAccountsPage from "../admin/platform/PlatformAccountsPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
@@ -579,7 +581,7 @@ function PlatformAdminLayout() {
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
   const overviewPath = `${ROOT}/platform/overview`;
   return <AuthenticatedAppShell root={ROOT} homePath={overviewPath} role="platform_admin" roleLabel="مدیر سامانه" accountLabel="مدیر سامانه" error={error} logoutBusy={busy} onLogout={logout}
-    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }]}>
+    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }]}>
     <Outlet />
   </AuthenticatedAppShell>;
 }
@@ -682,7 +684,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
     <Route path="application" element={<ApplicantLayout />}><Route index element={<ApplicantApplicationPage />} /></Route>
-    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /></Route>
+    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="accounts" element={<PlatformAccountsPage />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

@@ -265,6 +265,12 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async updateMyApplication(fields) { return request("/applications/me", { method: "PUT", basePath: "/api/v2", body: fields }); },
     async platformApplications(state = "pending") { return request(`/platform/applications?state=${encodeURIComponent(state)}`, { basePath: "/api/v2" }); },
     async platformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformAccounts(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/accounts${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformAccount(id) { return request(`/platform/accounts/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
     async approvePlatformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}/approve`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async rejectPlatformApplication(id, reason) { return request(`/platform/applications/${encodeURIComponent(id)}/reject`, { method: "POST", basePath: "/api/v2", body: { reason } }); },
     async institutionAuthority() { return request("/institution-authority"); },

@@ -4,6 +4,17 @@ import { createGreenfield07HttpApi, Greenfield07ApiError, selectGreenfield07Tran
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 describe("GREENFIELD-07 HTTP authentication transport", () => {
+  it("requests bounded platform account filters and account details over same-origin cookies", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0, page: 1, page_size: 20, pages: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformAccounts({ search: "مربی", role: "teacher", status: "active", phone_state: "verified", approval_state: "approved", sort: "display_name", direction: "asc", page: 2, page_size: 10 });
+    await api.platformAccount("id / one");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/accounts?search=%D9%85%D8%B1%D8%A8%DB%8C&role=teacher&status=active&phone_state=verified&approval_state=approved&sort=display_name&direction=asc&page=2&page_size=10",
+      "/api/v2/platform/accounts/id%20%2F%20one",
+    ]);
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include" && options.method === "GET")).toBe(true);
+  });
   it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })
       : path.endsWith("/enrollment/requests") ? json({ id: "request", status: "pending" }, 201)
