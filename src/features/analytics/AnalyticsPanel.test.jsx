@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import AnalyticsPanel from "./AnalyticsPanel";
+import { ThemeProvider } from "../../design-system/ThemeProvider";
 
 const api = vi.hoisted(() => ({
   platformAnalytics: vi.fn(), platformAnalyticsCsvUrl: vi.fn(),
@@ -12,12 +13,18 @@ vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
   greenfield07ErrorMessage: () => "داده در دسترس نیست",
 }));
+vi.mock("react-apexcharts", () => ({ default: ({ options, series }) => <div data-testid="apex-chart" data-chart-type={options.chart.type} data-series={JSON.stringify(series)} data-labels={JSON.stringify(options.labels || [])} data-colors={JSON.stringify(options.colors || [])} data-legend={String(options.legend?.show ?? false)} /> }));
+
+function renderAnalytics(role, props = {}) {
+  return render(<ThemeProvider><MemoryRouter><AnalyticsPanel role={role} {...props} /></MemoryRouter></ThemeProvider>);
+}
 
 describe("role-scoped analytics dashboards", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.platformAnalyticsCsvUrl.mockReturnValue("/api/v2/platform/analytics/export.csv");
-    api.platformAnalytics.mockResolvedValue({ scope: "platform", period: { from: "2026-11-15", to: "2026-12-14" }, metrics: { accounts: 12, accounts_in_period: 2, institutions: 0, institutions_in_period: 0, teachers: 1, courses: 2, courses_in_period: 0, classes: 3, classes_in_period: 1, enrollments: 4, enrollments_in_period: 1 }, role_distribution: [{ label: "student", value: 7 }, { label: "platform_admin", value: 1 }], application_status: [{ label: "pending", value: 2 }, { label: "approved", value: 3 }], account_growth: [{ date: "2026-12-10", value: 2 }] });
+    window.localStorage.setItem("al-lms-theme-mode", "light");
+    api.platformAnalyticsCsvUrl.mockImplementation(({ dateFrom, dateTo }) => `/api/v2/platform/analytics/export.csv?date_from=${dateFrom}&date_to=${dateTo}`);
+    api.platformAnalytics.mockResolvedValue({ scope: "platform", period: { from: "2026-11-15", to: "2026-12-14" }, metrics: { accounts: 12, accounts_in_period: 2, institutions: 0, institutions_in_period: 0, teachers: 1, courses: 2, courses_in_period: 0, classes: 3, classes_in_period: 1, enrollments: 4, enrollments_in_period: 1 }, role_distribution: [{ label: "student", value: 7 }, { label: "platform_admin", value: 1 }], application_status: [{ label: "pending", value: 2 }, { label: "approved", value: 3 }, { label: "rejected", value: 1 }], account_growth: [{ date: "2026-12-10", value: 2 }] });
     api.adminInstitutionAnalytics.mockResolvedValue({ scope: "institution", metrics: { class_count: 0, capacity_percent: null, attendance: {}, assignment_completion: {} }, classes: [], enrollment_trend: [] });
     api.teacherAnalytics.mockResolvedValue({ scope: "teacher", metrics: { class_count: 1, enrolled: 0, attendance: {}, assignment_completion: {}, educational_performance: { assignments: { mean_score_20: "0.00", graded_outcomes: 1 }, exams: { mean_score_20: null, graded_outcomes: 0 } } }, classes: [{ class_id: "class-a", course_id: "course-a", course_title: "قرائت", class_title: "کلاس یک", enrolled: 0, capacity: 10, assignment_completion: {}, educational_performance: {} }], students: [{ class_id: "class-a", class_title: "کلاس یک", display_name: "قرآن‌آموز نمونه", attendance_rate_percent: 100, assignment_completion_percent: 0, assignment_score_20: "0.00", exam_score_20: null }] });
     api.teacherAnalyticsCsvUrl.mockReturnValue("/api/v2/teacher/analytics/export.csv");
@@ -25,7 +32,7 @@ describe("role-scoped analytics dashboards", () => {
   });
 
   it("renders real platform overview totals including genuine zero values", async () => {
-    render(<MemoryRouter><AnalyticsPanel role="platform_admin" /></MemoryRouter>);
+    renderAnalytics("platform_admin");
     await waitFor(() => expect(api.platformAnalytics).toHaveBeenCalled());
     expect(await screen.findByText("همهٔ حساب‌ها")).toBeTruthy();
     expect(screen.getByText("مؤسسه‌های فعال")).toBeTruthy();
@@ -33,11 +40,43 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getByText("درخواست‌های نیازمند بررسی")).toBeTruthy();
     expect(screen.getByRole("link", { name: "رفتن به بررسی درخواست‌ها" }).getAttribute("href")).toBe("/__integration/g07-auth/platform?state=pending");
     expect(screen.getByText("بازهٔ گزارش: ۲۴ آبان ۱۴۰۵ تا ۲۳ آذر ۱۴۰۵")).toBeTruthy();
-    expect(screen.getByText("از مجموع ۸ نقش ثبت‌شده")).toBeTruthy();
+    expect(screen.getByText("جمع کل: ۸ حساب")).toBeTruthy();
+    const charts = screen.getAllByTestId("apex-chart");
+    expect(charts.map((chart) => chart.dataset.chartType)).toEqual(["area", "donut", "donut"]);
+    expect(JSON.parse(charts[0].dataset.series)[0].data).toEqual([2]);
+    expect(JSON.parse(charts[1].dataset.series)).toEqual([7, 1]);
+    expect(charts[0].dataset.legend).toBe("true");
+    expect(JSON.parse(charts[2].dataset.colors)).toEqual(["#9B641E", "#218C78", "#A83345"]);
+    expect(screen.getByText("جمع کل: ۶ درخواست")).toBeTruthy();
+    expect(screen.getByText("جمع کل · افزوده در این بازه: ۲")).toBeTruthy();
+  });
+
+  it("applies a real seven-day range and uses it for the CSV link", async () => {
+    renderAnalytics("platform_admin");
+    await screen.findByText("شاخص‌های سامانه");
+    const rangeButton = screen.getByRole("button", { name: "۷ روز" });
+    await waitFor(() => expect(rangeButton).not.toBeDisabled());
+    fireEvent.click(rangeButton);
+    await waitFor(() => expect(api.platformAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ dateFrom: expect.any(String), dateTo: expect.any(String) })));
+    const [filters] = api.platformAnalytics.mock.calls.at(-1);
+    expect((Date.parse(`${filters.dateTo}T00:00:00Z`) - Date.parse(`${filters.dateFrom}T00:00:00Z`)) / 86400000).toBe(6);
+    expect(screen.getByRole("link", { name: "دریافت CSV" }).getAttribute("href")).toBe(`/api/v2/platform/analytics/export.csv?date_from=${filters.dateFrom}&date_to=${filters.dateTo}`);
+  });
+
+  it.each([7, 30, 90])("keeps the %i-day quick range and CSV dates in sync", async (days) => {
+    renderAnalytics("platform_admin");
+    const rangeButton = screen.getByRole("button", { name: `${numberFaForTest(days)} روز` });
+    await waitFor(() => expect(rangeButton).not.toBeDisabled());
+    fireEvent.click(rangeButton);
+    await waitFor(() => expect(rangeButton).toHaveAttribute("aria-pressed", "true"));
+    const url = new URL(screen.getByRole("link", { name: "دریافت CSV" }).getAttribute("href"), "https://local.test");
+    const from = url.searchParams.get("date_from");
+    const to = url.searchParams.get("date_to");
+    expect((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000).toBe(days - 1);
   });
 
   it("applies teacher class filters and exposes a scoped CSV export", async () => {
-    render(<AnalyticsPanel role="teacher" />);
+    renderAnalytics("teacher");
     await screen.findByText("شاخص‌های کلاس");
     expect(screen.getByText("میانگین تکلیف‌های نمره‌دار")).toBeTruthy();
     expect(screen.getByText("میانگین نتایج آزمون")).toBeTruthy();
@@ -49,7 +88,7 @@ describe("role-scoped analytics dashboards", () => {
   });
 
   it("keeps missing student grades distinct from zero and omits management CSV", async () => {
-    render(<AnalyticsPanel role="student" />);
+    renderAnalytics("student");
     await screen.findByText("هنوز نمره‌ای منتشر نشده است.");
     expect(screen.getByRole("region", { name: "روند نمره‌های منتشرشده به تفکیک کلاس" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "دریافت CSV" })).toBeNull();
@@ -57,7 +96,9 @@ describe("role-scoped analytics dashboards", () => {
   });
 
   it("loads institution reports only with the server-resolved institution scope", async () => {
-    render(<AnalyticsPanel role="institution" institutionId="institution-a" />);
+    renderAnalytics("institution", { institutionId: "institution-a" });
     await waitFor(() => expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", expect.any(Object)));
   });
 });
+
+function numberFaForTest(value) { return new Intl.NumberFormat("fa-IR").format(value); }

@@ -20,6 +20,9 @@
 :root {
   --al-color-primary: #5146C5;
   --al-color-primary-dark: #332B89;
+  --al-color-action: #5146C5;
+  --al-color-action-hover: #4035AD;
+  --al-color-action-foreground: #FFFFFF;
   --al-color-text: #20264D;
   --al-color-muted: #59617D;
   --al-color-accent: #EFEDFF;
@@ -60,6 +63,10 @@
   color-scheme: dark;
   --al-color-primary: #9187F4;
   --al-color-primary-dark: #B5AEFF;
+  /* Keep high-contrast white text on a deep purple action surface in Dark mode. */
+  --al-color-action: #5146C5;
+  --al-color-action-hover: #6258D3;
+  --al-color-action-foreground: #FFFFFF;
   --al-color-text: #F1F0FC;
   --al-color-muted: #B8B5D0;
   --al-color-accent: #302D50;
@@ -91,8 +98,8 @@
 .al-type-title { font-size: clamp(22px, 2.2vw, 30px); font-weight: 850; line-height: 1.5; }
 .al-type-body { font-size: 15px; line-height: 1.9; }
 .al-type-caption { color: var(--al-color-muted); font-size: 13px; line-height: 1.8; }
-.al-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: var(--al-space-2); padding: 10px 18px; border: 0; border-radius: var(--al-radius-sm); color: #fff; background: var(--al-color-primary); font: inherit; font-weight: 800; cursor: pointer; transition: background-color .18s, box-shadow .18s, transform .18s; }
-.al-button:hover:not(:disabled) { background: var(--al-color-primary-dark); transform: translateY(-1px); }
+.al-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: var(--al-space-2); padding: 10px 18px; border: 0; border-radius: var(--al-radius-sm); color: var(--al-color-action-foreground); background: var(--al-color-action); font: inherit; font-weight: 800; cursor: pointer; transition: background-color .18s, box-shadow .18s, transform .18s; }
+.al-button:hover:not(:disabled) { background: var(--al-color-action-hover); transform: translateY(-1px); }
 .al-button:focus-visible, .al-input:focus-visible, .al-nav-link:focus-visible { outline: none; box-shadow: var(--al-focus-ring); }
 .al-button:disabled { cursor: not-allowed; opacity: .58; }
 .al-button-secondary { border: 1px solid var(--al-color-border); color: var(--al-color-primary-dark); background: var(--al-color-surface); }

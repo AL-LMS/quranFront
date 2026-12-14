@@ -28,6 +28,16 @@ them. Pending applications and application-status distribution are current
 totals, not date-filtered counts. Use the existing analytics API and authorized
 CSV endpoint; do not infer or fabricate trend values.
 
+The overview uses ApexCharts, already installed in the frontend, for the
+API-backed account-creation series and role/application distributions. Charts
+show observed counts only; semantic purple/blue/gold identify roles while
+success/warning/rejection colors identify application states. Dashboard actions
+use the high-contrast action token in both themes. Jalali quick ranges (7, 30,
+90 days) stay within the API's supported range and are applied to both the
+report request and CSV export. At tablet widths the shared authenticated shell
+keeps its persistent Sidebar as an icon rail with accessible names and titles;
+mobile continues to use the keyboard-accessible drawer.
+
 ## Approved visual source
 
 The product visual baseline is the M3 premium authentication experience from

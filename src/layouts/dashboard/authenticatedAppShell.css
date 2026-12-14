@@ -2,3 +2,32 @@
 @media(max-width:1200px){.al-app-shell{--al-shell-sidebar-width:236px}.al-app-shell .al-shell-collapse-button span{display:none}}
 @media(max-width:650px){.al-app-shell .g08-persistent-sidebar{display:none}.al-app-shell.is-collapsed .g08-persistent-sidebar{display:none}.al-app-shell .al-shell-content{padding:17px 13px 28px}.al-app-shell .al-shell-header{padding:9px 12px;min-height:60px}.al-app-shell .al-shell-menu-button{display:inline-flex}.al-app-shell .al-shell-collapse-button{display:none}.al-app-shell .al-shell-breadcrumb>a,.al-app-shell .al-shell-breadcrumb>svg{display:none}.al-app-shell .al-shell-breadcrumb{font-size:13px}.al-app-shell .al-shell-profile summary>span{display:none}.al-app-shell .al-shell-actions{gap:7px}.al-app-shell .al-shell-header-context{display:none}.al-app-shell .al-shell-scrim{display:block;position:fixed;inset:0;z-index:99;background:rgb(17 15 45 / 54%)}.al-app-shell .al-shell-mobile-drawer{display:flex;flex-direction:column;position:fixed;inset-block:0;inset-inline-start:0;z-index:100;width:min(86vw,325px);box-sizing:border-box;padding:23px;background:var(--al-color-surface);color:var(--al-color-text);border-inline-end:1px solid var(--al-color-border);box-shadow:12px 0 40px rgb(22 18 61 / 20%)}.al-app-shell .al-shell-mobile-drawer .al-shell-brand{margin-bottom:20px}.al-shell-mobile-nav{display:grid;gap:7px;margin-top:15px}.al-shell-mobile-nav .al-shell-link{width:100%;box-sizing:border-box}.al-app-shell .al-shell-mobile-drawer .al-shell-logout{margin-top:auto;min-height:48px}.al-app-shell .al-shell-sidebar .m3-sidebar-divider{margin-block:20px}.al-app-shell .m3-dashboard-header-actions .al-theme-switcher{margin:0}}
 @media(prefers-reduced-motion:reduce){.al-app-shell *{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Tablet keeps the shared shell visible as a compact, labeled-by-tooltip rail. */
+@media(min-width:651px) and (max-width:1000px){
+  .al-app-shell{--al-shell-sidebar-width:78px}
+  .al-app-shell .g08-persistent-sidebar{width:78px;flex:0 0 78px;padding:20px 9px}
+  .al-app-shell .al-shell-brand{display:flex;justify-content:center}
+  .al-app-shell .al-shell-brand .m3-brand{justify-content:center;margin-inline:0}
+  .al-app-shell .al-shell-brand .m3-brand>div,.al-app-shell .m3-sidebar-heading{display:none}
+  .al-app-shell .al-shell-nav{gap:7px;margin-top:18px}
+  .al-app-shell .al-shell-link{justify-content:center;gap:0;min-height:48px;padding-inline:7px}
+  .al-app-shell .al-shell-link>span,.al-app-shell .al-shell-context>span,.al-app-shell .al-shell-logout>span{display:none}
+  .al-app-shell .al-shell-context{justify-content:center;min-height:42px;padding-inline:0}
+  .al-app-shell .al-shell-logout{justify-content:center;min-height:44px;padding-inline:5px}
+  .al-app-shell .al-shell-collapse-button{display:none}
+  .al-app-shell .al-shell-header{gap:12px;padding-inline:18px}
+  .al-app-shell .al-shell-header-start,.al-app-shell .al-shell-actions{flex-wrap:nowrap;min-width:0}
+  .al-app-shell .al-shell-header-context{display:none}
+  .al-app-shell .al-shell-breadcrumb{display:flex;align-items:center;gap:5px;max-width:clamp(110px,22vw,220px);overflow:hidden;white-space:nowrap}
+  .al-app-shell .al-shell-breadcrumb>a{flex:0 0 auto;white-space:nowrap}
+  .al-app-shell .al-shell-breadcrumb>strong{min-width:0;white-space:nowrap}
+  .al-app-shell .al-shell-profile summary{display:grid;place-items:center;width:39px;height:39px;box-sizing:border-box;padding:0;white-space:nowrap}
+  .al-app-shell .al-shell-profile summary>span{display:none}
+  .al-app-shell .al-shell-actions{gap:7px;white-space:nowrap}
+}
+@media(max-width:650px){
+  /* Keep the drawer above the date picker's high-z-index input as well as the page. */
+  .al-app-shell .al-shell-scrim{z-index:109}
+  .al-app-shell .al-shell-mobile-drawer{z-index:110}
+}

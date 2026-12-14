@@ -68,8 +68,8 @@ export default function AuthenticatedAppShell({
       <div className="m3-sidebar-divider" />
       <div className="m3-sidebar-heading">{roleLabel}</div>
       {navigation()}
-      <div className="al-shell-context">{context || <><AccountCircleOutlined aria-hidden="true" /><span>{accountLabel}</span></>}</div>
-      <div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side al-shell-logout" type="button" disabled={logoutBusy} onClick={onLogout}>
+      <div className="al-shell-context" role="group" aria-label={`${roleLabel} · ${accountLabel}`} title={`${roleLabel} · ${accountLabel}`}>{context || <><AccountCircleOutlined aria-hidden="true" /><span>{accountLabel}</span></>}</div>
+      <div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side al-shell-logout" type="button" aria-label={logoutBusy ? "در حال خروج از حساب" : "خروج از حساب"} title="خروج از حساب" disabled={logoutBusy} onClick={onLogout}>
         <LogoutRounded aria-hidden="true" /><span>{logoutBusy ? "در حال خروج…" : "خروج از حساب"}</span>
       </button></div>
     </aside>

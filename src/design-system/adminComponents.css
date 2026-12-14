@@ -12,3 +12,12 @@
 .al-admin-empty,.al-admin-error{display:grid;justify-items:center;gap:8px;padding:26px;text-align:center;border:1px dashed var(--al-color-border);border-radius:var(--al-radius-md);background:var(--al-color-surface-subtle);color:var(--al-color-text)}.al-admin-empty h2,.al-admin-error h2{margin:0;font-size:17px}.al-admin-empty p,.al-admin-error p{margin:0;color:var(--al-color-muted)}.al-admin-error{border-style:solid;border-color:var(--al-color-danger-border);background:var(--al-color-danger-soft)}
 @media(max-width:700px){.al-page-header{align-items:stretch;flex-direction:column;gap:12px;margin-bottom:18px}.al-page-actions>*{flex:1}.al-stat-card{min-height:108px;padding:13px}.al-chart-card{padding:15px}.al-detail-drawer{width:100%}.al-confirm-dialog{padding:21px}.al-confirm-dialog footer{flex-direction:column-reverse}.al-confirm-dialog footer button{width:100%}}
 @media(prefers-reduced-motion:reduce){.al-skeleton i{animation:none}}
+
+/* Platform overview refinements: strong metric hierarchy with semantic icon tones. */
+.al-stat-card{min-height:144px;padding:20px;gap:8px}
+.al-stat-card strong{font-size:clamp(30px,3vw,40px);font-weight:900;letter-spacing:-.025em}
+.al-stat-label{font-size:14px}
+.al-stat-card small{font-size:12px}
+.al-stat-gold .al-stat-icon{color:var(--al-color-gold);background:var(--al-color-gold-soft)}
+.al-stat-success .al-stat-icon{color:var(--al-color-success);background:var(--al-color-success-soft)}
+@media(max-width:700px){.al-stat-card{min-height:122px;padding:14px}.al-stat-card strong{font-size:clamp(27px,7vw,34px)}.al-stat-label{font-size:12px}}

@@ -2,9 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
+import ReactApexChart from "react-apexcharts";
+import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
+import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
+import VerifiedUserOutlined from "@mui/icons-material/VerifiedUserOutlined";
+import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import ClassOutlined from "@mui/icons-material/ClassOutlined";
+import HowToRegOutlined from "@mui/icons-material/HowToRegOutlined";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import { ChartCard, EmptyState, ErrorState, FilterBar, Skeleton, StatCard, StatusBadge } from "../../design-system/adminComponents";
 import { formatIsoDatePersian, isoDateToJalaliDay, jalaliDayToIsoDate } from "./jalaliDateRange";
+import { useTheme } from "../../design-system/ThemeProvider";
 import "./analytics.css";
 
 const api = createGreenfield07HttpApi();
@@ -17,8 +25,8 @@ const earlier = (date, days) => {
 };
 const valueText = (value, suffix = "") => value === null || value === undefined ? "—" : `${numberFa.format(Number(value))}${suffix}`;
 
-function MetricCard({ label, value, note }) {
-  return <StatCard label={label} value={value} note={note} />;
+function MetricCard({ label, value, note, icon, tone = "purple" }) {
+  return <StatCard label={label} value={value} note={note} icon={icon} tone={tone} />;
 }
 
 function TrendChart({ rows, title, onSelect }) {
@@ -31,23 +39,56 @@ function TrendChart({ rows, title, onSelect }) {
   </ChartCard>;
 }
 
-function DistributionCard({ title, rows, descriptions, totalLabel }) {
-  const total = rows.reduce((sum, row) => sum + Number(row.value || 0), 0);
-  return <ChartCard title={title} description={totalLabel} className="analytics-distribution-card">
-    {rows.length ? <ul className="analytics-distribution-list">{rows.map((row) => {
-      const value = Number(row.value || 0);
-      const percent = total > 0 ? Math.round((value / total) * 100) : 0;
-      return <li key={row.label}>
-        <div className="analytics-distribution-head"><span>{descriptions[row.label] || row.label}</span><b>{valueText(value)} <small>{total > 0 ? `${numberFa.format(percent)}٪` : "—"}</small></b></div>
-        <div className="analytics-distribution-track" role="progressbar" aria-label={`${descriptions[row.label] || row.label} از مجموع ${numberFa.format(total)}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}><i style={{ width: `${percent}%` }} /></div>
-      </li>;
-    })}</ul> : <EmptyState title="داده‌ای ثبت نشده است" />}
+const chartFont = '"AL LMS Yekan Bakh", sans-serif';
+const chartPalettes = {
+  light: { purple: "#5146C5", gold: "#967328", success: "#218C78", warning: "#9B641E", danger: "#A83345", blue: "#5672B8", grid: "#E2E5F2", muted: "#59617D", surface: "#FFFFFF" },
+  dark: { purple: "#A79FFF", gold: "#E8C77F", success: "#69C9AC", warning: "#E8B96E", danger: "#F18C9A", blue: "#8FB0FF", grid: "#403D5C", muted: "#B8B5D0", surface: "#222137" },
+};
+
+function AccountGrowthChart({ rows, palette }) {
+  if (!rows.length) return <ChartCard title="حساب‌های ایجادشده"><EmptyState title="داده‌ای برای این بازه نیست" description="با انتخاب بازهٔ دیگری می‌توانید داده‌های ثبت‌شده را بررسی کنید." /></ChartCard>;
+  const categories = rows.map((row) => formatIsoDatePersian(row.date, { month: "numeric", day: "numeric" }));
+  const series = [{ name: "حساب جدید", data: rows.map((row) => Number(row.value || 0)) }];
+  const options = {
+    chart: { type: "area", fontFamily: chartFont, foreColor: palette.muted, toolbar: { show: false }, zoom: { enabled: false }, parentHeightOffset: 0, animations: { enabled: true, speed: 220 } },
+    colors: [palette.purple], dataLabels: { enabled: false }, stroke: { curve: "smooth", width: 3 },
+    fill: { type: "gradient", gradient: { opacityFrom: 0.28, opacityTo: 0.02, stops: [0, 100] } },
+    grid: { borderColor: palette.grid, strokeDashArray: 4, padding: { left: 3, right: 8 } },
+    xaxis: { categories, tickAmount: Math.min(7, categories.length), labels: { rotate: -25, hideOverlappingLabels: true, style: { fontFamily: chartFont, fontSize: "11px", colors: palette.muted } }, axisBorder: { color: palette.grid }, axisTicks: { color: palette.grid }, tooltip: { enabled: false } },
+    yaxis: { min: 0, forceNiceScale: true, decimalsInFloat: 0, labels: { formatter: (value) => numberFa.format(Math.round(value)), style: { fontFamily: chartFont, fontSize: "11px", colors: [palette.muted] } } },
+    legend: { show: true, position: "top", horizontalAlign: "right", fontFamily: chartFont, fontSize: "12px", labels: { colors: palette.muted }, markers: { width: 9, height: 9, radius: 9 } },
+    tooltip: { shared: false, x: { formatter: (_value, context) => formatIsoDatePersian(rows[context.dataPointIndex]?.date) }, y: { formatter: (value) => `${numberFa.format(value)} حساب` } },
+    markers: { size: rows.length < 16 ? 3 : 0, hover: { size: 5 } },
+  };
+  return <ChartCard title="حساب‌های ایجادشده در بازه" description="تعداد روزانه بر اساس داده‌های ثبت‌شده؛ بدون درصد رشد برآوردی." className="analytics-chart analytics-apex-growth">
+    <ReactApexChart type="area" height={245} options={options} series={series} />
+  </ChartCard>;
+}
+
+function DonutChartCard({ title, rows, descriptions, palette, totalLabel }) {
+  if (!rows.length) return <ChartCard title={title}><EmptyState title="داده‌ای ثبت نشده است" /></ChartCard>;
+  const labels = rows.map((row) => descriptions[row.label] || row.label);
+  const values = rows.map((row) => Number(row.value || 0));
+  const series = values.some((value) => value > 0) ? values : [];
+  const options = {
+    chart: { type: "donut", fontFamily: chartFont, foreColor: palette.muted, toolbar: { show: false }, animations: { enabled: true, speed: 220 } },
+    labels, colors: rows.map((row) => palette[row.label] || palette.purple), dataLabels: { enabled: false },
+    stroke: { width: 2, colors: [palette.surface] },
+    legend: { show: series.length > 0, position: "bottom", fontFamily: chartFont, fontSize: "12px", markers: { width: 9, height: 9, radius: 9 }, itemMargin: { horizontal: 7, vertical: 4 }, formatter: (label, context) => `${label} · ${numberFa.format(values[context.seriesIndex])}` },
+    tooltip: { y: { formatter: (value) => `${numberFa.format(value)} مورد` } },
+    plotOptions: { pie: { donut: { size: "66%", labels: { show: true, name: { show: false }, value: { show: true, fontFamily: chartFont, fontSize: "25px", formatter: (value) => numberFa.format(value) }, total: { show: true, label: "جمع", fontFamily: chartFont, formatter: () => numberFa.format(values.reduce((sum, value) => sum + value, 0)) } } } } },
+    responsive: [{ breakpoint: 650, options: { chart: { height: 260 }, legend: { fontSize: "11px", itemMargin: { horizontal: 5, vertical: 3 } } } }],
+  };
+  return <ChartCard title={title} description={totalLabel} className="analytics-chart analytics-apex-donut">
+    {series.length ? <ReactApexChart type="donut" height={260} options={options} series={series} /> : <EmptyState title="دادهٔ ثبت‌شده‌ای برای این نمودار نیست" />}
   </ChartCard>;
 }
 
 const PLATFORM_ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 
 export default function AnalyticsPanel({ role, institutionId }) {
+  const { mode } = useTheme();
+  const palette = chartPalettes[mode] || chartPalettes.light;
   const [end, setEnd] = useState(today());
   const [start, setStart] = useState(() => earlier(today(), 29));
   const [draftRange, setDraftRange] = useState(() => ({ from: isoDateToJalaliDay(earlier(today(), 29)), to: isoDateToJalaliDay(today()) }));
@@ -58,6 +99,7 @@ export default function AnalyticsPanel({ role, institutionId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const filters = useMemo(() => ({ dateFrom: start, dateTo: end, courseId: courseId || undefined, classId: classId || undefined }), [start, end, courseId, classId]);
+  const activeQuickRange = [7, 30, 90].find((days) => start === earlier(end, days - 1)) || null;
 
   const load = useCallback(async (nextFilters = filters) => {
     setLoading(true); setError("");
@@ -90,6 +132,14 @@ export default function AnalyticsPanel({ role, institutionId }) {
     setEnd(nextEnd);
     setClassId("");
   }
+  function applyQuickRange(days) {
+    const nextEnd = today();
+    const nextStart = earlier(nextEnd, days - 1);
+    setDraftRange({ from: isoDateToJalaliDay(nextStart), to: isoDateToJalaliDay(nextEnd) });
+    setStart(nextStart);
+    setEnd(nextEnd);
+    setClassId("");
+  }
   function chooseClass(id) {
     if (!id) return;
     setClassId(id);
@@ -97,7 +147,7 @@ export default function AnalyticsPanel({ role, institutionId }) {
   }
 
   return <section className="analytics-panel" dir="rtl" lang="fa" aria-labelledby={`analytics-title-${role}`}>
-    <header className="analytics-heading"><div><span className="g08-kicker">{role === "platform_admin" ? "گزارش‌های سامانه" : "گزارش‌های زنده"}</span><h2 id={`analytics-title-${role}`}>{role === "platform_admin" ? "شاخص‌های سامانه" : "تحلیل و گزارش"}</h2><p>{role === "platform_admin" ? "جمع کل‌ها، بازهٔ انتخابی و وضعیت درخواست‌ها جداگانه نمایش داده می‌شوند." : "شاخص‌ها از اطلاعات ثبت‌شده و دسترسی جاری دریافت می‌شوند."}</p></div>
+    <header className="analytics-heading"><div><h2 id={`analytics-title-${role}`}>{role === "platform_admin" ? "شاخص‌های سامانه" : "تحلیل و گزارش"}</h2></div>
       {exportUrl && <a className="analytics-export" href={exportUrl} download>دریافت CSV</a>}
     </header>
     <FilterBar className="analytics-filters" onSubmit={submit}>
@@ -105,6 +155,9 @@ export default function AnalyticsPanel({ role, institutionId }) {
       {role === "platform_admin" && data?.period && <span className="analytics-period-note">بازهٔ گزارش: {formatIsoDatePersian(data.period.from)} تا {formatIsoDatePersian(data.period.to)}</span>}
       {role !== "platform_admin" && <><label>دوره<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setClassId(""); }}><option key="all-courses" value="">همهٔ دوره‌ها</option>{courses.map((course) => <option key={course.id || course.title} value={course.id}>{course.title}</option>)}</select></label>
         <label>کلاس<select value={classId} onChange={(event) => { const id = event.target.value; setClassId(id); if (id) load({ ...filters, classId: id }); else load({ ...filters, classId: undefined }); }}><option key="all-classes" value="">همهٔ کلاس‌ها</option>{classes.map((row) => <option key={row.class_id || row.class_title} value={row.class_id}>{row.class_title}</option>)}</select></label></>}
+      <div className="analytics-quick-ranges" role="group" aria-label="بازه‌های سریع">
+        {[7, 30, 90].map((days) => <button key={days} type="button" className={activeQuickRange === days ? "is-active" : ""} aria-pressed={activeQuickRange === days} disabled={loading} onClick={() => applyQuickRange(days)}>{numberFa.format(days)} روز</button>)}
+      </div>
       <button type="submit" disabled={loading || !jalaliDayToIsoDate(draftRange.from) || !jalaliDayToIsoDate(draftRange.to) || jalaliDayToIsoDate(draftRange.from) > jalaliDayToIsoDate(draftRange.to)}>اعمال فیلتر</button>
     </FilterBar>
     {loading && <Skeleton className="analytics-dashboard-skeleton" lines={5} label="در حال دریافت گزارش سامانه" />}
@@ -112,21 +165,21 @@ export default function AnalyticsPanel({ role, institutionId }) {
     {data && !loading && <>
       {role === "platform_admin" && <>
         <div className="analytics-kpi-grid">
-          <MetricCard label="همهٔ حساب‌ها" value={valueText(metrics.accounts)} note={`افزوده‌شده در بازه: ${valueText(metrics.accounts_in_period)}`} />
-          <MetricCard label="مؤسسه‌های فعال" value={valueText(metrics.institutions)} note={`ایجادشده در بازه: ${valueText(metrics.institutions_in_period)}`} />
-          <MetricCard label="مربیان فعال و تأییدشده" value={valueText(metrics.teachers)} note="جمع فعلی سامانه" />
-          <MetricCard label="دوره‌ها" value={valueText(metrics.courses)} note={`ایجادشده در بازه: ${valueText(metrics.courses_in_period)}`} />
-          <MetricCard label="کلاس‌ها" value={valueText(metrics.classes)} note={`ایجادشده در بازه: ${valueText(metrics.classes_in_period)}`} />
-          <MetricCard label="همهٔ ثبت‌نام‌ها" value={valueText(metrics.enrollments)} note={`ثبت‌شده در بازه: ${valueText(metrics.enrollments_in_period)}`} />
+          <MetricCard label="همهٔ حساب‌ها" value={valueText(metrics.accounts)} note={`جمع کل · افزوده در این بازه: ${valueText(metrics.accounts_in_period)}`} icon={<PeopleAltOutlined />} />
+          <MetricCard label="مؤسسه‌های فعال" value={valueText(metrics.institutions)} note={`جمع کل · ایجادشده در این بازه: ${valueText(metrics.institutions_in_period)}`} icon={<AccountBalanceOutlined />} tone="gold" />
+          <MetricCard label="مربیان فعال و تأییدشده" value={valueText(metrics.teachers)} note="جمع کل سامانه" icon={<VerifiedUserOutlined />} tone="success" />
+          <MetricCard label="دوره‌ها" value={valueText(metrics.courses)} note={`جمع کل · ایجادشده در این بازه: ${valueText(metrics.courses_in_period)}`} icon={<MenuBookOutlined />} />
+          <MetricCard label="کلاس‌ها" value={valueText(metrics.classes)} note={`جمع کل · ایجادشده در این بازه: ${valueText(metrics.classes_in_period)}`} icon={<ClassOutlined />} tone="gold" />
+          <MetricCard label="همهٔ ثبت‌نام‌ها" value={valueText(metrics.enrollments)} note={`جمع کل · ثبت‌شده در این بازه: ${valueText(metrics.enrollments_in_period)}`} icon={<HowToRegOutlined />} tone="success" />
         </div>
         <section className="platform-pending-summary" aria-label="درخواست‌های در انتظار بررسی">
-          <div><span className="platform-pending-mark" aria-hidden="true">✦</span><div><h3>درخواست‌های نیازمند بررسی</h3><p>وضعیت درخواست‌ها جمع فعلی را نشان می‌دهد و به بازهٔ نمودار محدود نیست.</p></div></div>
+          <div><span className="platform-pending-mark" aria-hidden="true">✦</span><h3>درخواست‌های نیازمند بررسی</h3></div>
           <StatusBadge tone="warning">{valueText((data.application_status || []).find((row) => row.label === "pending")?.value)} در انتظار</StatusBadge>
           <Link className="analytics-export" to={`${PLATFORM_ROOT}/platform?state=pending`}>رفتن به بررسی درخواست‌ها</Link>
         </section>
-        <div className="analytics-platform-charts"><TrendChart rows={data.account_growth || []} title="حساب‌های ایجادشده در بازهٔ شمسی" />
-          <DistributionCard title="توزیع نقش اصلی" rows={data.role_distribution || []} totalLabel={`از مجموع ${valueText((data.role_distribution || []).reduce((total, row) => total + Number(row.value || 0), 0))} نقش ثبت‌شده`} descriptions={{ platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" }} />
-          <DistributionCard title="وضعیت درخواست‌های مربی و مؤسسه" rows={data.application_status || []} totalLabel={`جمع کل وضعیت‌ها: ${valueText((data.application_status || []).reduce((total, row) => total + Number(row.value || 0), 0))}`} descriptions={{ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده" }} />
+        <div className="analytics-platform-charts"><AccountGrowthChart rows={data.account_growth || []} palette={palette} />
+          <DonutChartCard title="توزیع نقش اصلی" rows={data.role_distribution || []} descriptions={{ platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" }} palette={{ ...palette, platform_admin: palette.purple, institution: palette.gold, teacher: palette.blue, student: palette.success }} totalLabel={`جمع کل: ${valueText((data.role_distribution || []).reduce((total, row) => total + Number(row.value || 0), 0))} حساب`} />
+          <DonutChartCard title="وضعیت درخواست‌ها" rows={data.application_status || []} descriptions={{ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده" }} palette={{ ...palette, pending: palette.warning, approved: palette.success, rejected: palette.danger }} totalLabel={`جمع کل: ${valueText((data.application_status || []).reduce((total, row) => total + Number(row.value || 0), 0))} درخواست`} />
         </div>
       </>}
       {role === "institution" && <>
