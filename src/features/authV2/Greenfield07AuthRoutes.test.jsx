@@ -243,7 +243,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
     await screen.findByRole("heading", { name: "مؤسسه" });
-    expect(screen.getByRole("heading", { name: "داشبورد مؤسسه" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "خوش آمدید؛ مؤسسه" })).toBeInTheDocument();
     expect(screen.getAllByText("DEMO-1").some((node) => node.getAttribute("dir") === "ltr")).toBe(true);
     expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
     expect(screen.queryByText("account-1")).not.toBeInTheDocument();
@@ -436,10 +436,10 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("keeps the authoritative dashboard visible when logout has an unknown failure", async () => {
     api.logout.mockRejectedValue({ status: 503, code: "mutation_outcome_unknown" });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
+    await screen.findByRole("heading", { name: "خوش آمدید؛ مؤسسه" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج از حساب" }));
     await screen.findByText("سرویس احراز هویت در دسترس نیست. لطفاً بعداً تلاش کنید.");
-    expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "خوش آمدید؛ مؤسسه" })).toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
     expect(api.session).toHaveBeenCalledTimes(2);
   });
@@ -449,8 +449,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.session.mockResolvedValueOnce({ authenticated: true, account_id: "account-1" })
       .mockRejectedValueOnce({ status: 401, code: "unauthenticated" });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
+    await screen.findByRole("heading", { name: "خوش آمدید؛ مؤسسه" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج از حساب" }));
     await screen.findByRole("heading", { name: "خوشحالیم دوباره می‌بینیمت!" });
     expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
     expect(screen.queryByText("account-1")).not.toBeInTheDocument();
@@ -461,10 +461,10 @@ describe("GREENFIELD-07 integrated browser flow", () => {
   it("treats a CSRF rejection as an active session error, not a successful logout", async () => {
     api.logout.mockRejectedValue({ status: 403, code: "csrf_rejected" });
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByRole("heading", { name: "مؤسسه" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "خروج امن" }));
+    await screen.findByRole("heading", { name: "خوش آمدید؛ مؤسسه" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "خروج از حساب" }));
     await screen.findByText("درخواست ناموفق");
-    expect(screen.getByRole("heading", { name: "مؤسسه" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "خوش آمدید؛ مؤسسه" })).toBeInTheDocument();
     expect(screen.getAllByText("DEMO-1").length).toBeGreaterThan(0);
     expect(api.session).toHaveBeenCalledTimes(2);
     expect(api.logout).toHaveBeenCalledTimes(1);
@@ -492,7 +492,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
 
   it("keeps the authenticated shell mounted while navigating between administration pages", async () => {
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByRole("heading", { name: "داشبورد مؤسسه" });
+    await screen.findByRole("heading", { name: "خوش آمدید؛ مؤسسه" });
     const sidebar = screen.getByRole("navigation", { name: "ناوبری اصلی" });
     fireEvent.click(within(sidebar).getByRole("link", { name: /اطلاعات مؤسسه/ }));
     await screen.findByRole("heading", { name: "اطلاعات مؤسسه" });
@@ -503,7 +503,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
 
   it("opens the responsive navigation drawer and retains route context", async () => {
     renderAt("/__integration/g07-auth/dashboard");
-    await screen.findByRole("heading", { name: "داشبورد مؤسسه" });
+    await screen.findByRole("heading", { name: "خوش آمدید؛ مؤسسه" });
     fireEvent.click(screen.getByRole("button", { name: "باز کردن ناوبری" }));
     const mobileNav = screen.getByRole("navigation", { name: "ناوبری موبایل" });
     fireEvent.click(within(mobileNav).getByRole("link", { name: /اعضا/ }));

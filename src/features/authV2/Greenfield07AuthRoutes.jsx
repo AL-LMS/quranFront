@@ -6,7 +6,6 @@ import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
-import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
@@ -32,7 +31,8 @@ import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
-import { InstitutionAdminLayout, useInstitutionAdminContext } from "../admin/greenfield08/InstitutionAdminLayout";
+import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
+import InstitutionDashboard from "../admin/greenfield08/InstitutionDashboard";
 import { AuthShell, Brand, Feedback, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
 import OtpCodeField from "./OtpCodeField";
 import { v2DomesticPhonePattern } from "./phoneEntry";
@@ -41,7 +41,6 @@ import { authHrefWithReturn, readPublicCourseReturn } from "./internalReturnDest
 import "../../design-system/alLmsDesignSystem.css";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { CommunicationCenter } from "../communication/CommunicationCenter";
-import AnalyticsPanel from "../analytics/AnalyticsPanel";
 import PlatformAdminDashboard from "../admin/platform/PlatformAdminDashboard";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
@@ -597,78 +596,7 @@ function PlatformAdminLayout() {
   </AuthenticatedAppShell>;
 }
 
-function InstitutionSummary({ institution }) {
-  return <section className="g07-authority-card m3-content-card" aria-labelledby="g07-institution-heading">
-    <div className="m3-card-heading"><div><span className="m3-card-kicker">هویت سازمانی</span><h2 id="g07-institution-heading">اطلاعات مؤسسه</h2></div><AccountBalanceOutlined /></div>
-    <dl className="g07-authority-list">
-      <div><dt>نام مؤسسه</dt><dd>{institution.name}</dd></div>
-      <div><dt>کد مؤسسه</dt><dd dir="ltr" className="g07-technical-id">{institution.code}</dd></div>
-      <div><dt>وضعیت مؤسسه</dt><dd>{{ active: "فعال", suspended: "متوقف", closed: "بسته" }[institution.status] || "نامشخص"}</dd></div>
-    </dl>
-  </section>;
-}
-
-function Dashboard() {
-  const state = useInstitutionAdminContext();
-  const { authority, summary, query = "" } = state;
-  const [attendanceSummary, setAttendanceSummary] = useState({ loading: true, error: "", data: null });
-  const [gradeSummary, setGradeSummary] = useState({ loading: true, error: "", data: null });
-  useEffect(() => {
-    let active = true;
-    API.adminInstitutionAttendanceSummary(authority.institution_id)
-      .then((data) => { if (active) setAttendanceSummary({ loading: false, error: "", data }); })
-      .catch(() => { if (active) setAttendanceSummary({ loading: false, error: "گزارش حضور اکنون در دسترس نیست.", data: null }); });
-    return () => { active = false; };
-  }, [authority.institution_id]);
-  useEffect(() => {
-    let active = true;
-    API.adminInstitutionGradebookSummary(authority.institution_id)
-      .then((data) => { if (active) setGradeSummary({ loading: false, error: "", data }); })
-      .catch(() => { if (active) setGradeSummary({ loading: false, error: "خلاصهٔ پیشرفت اکنون در دسترس نیست.", data: null }); });
-    return () => { active = false; };
-  }, [authority.institution_id]);
-  return <main className="m3-dashboard-body g08-dashboard-content" lang="fa" dir="rtl">
-    <div className="m3-dashboard-section-label"><span /> مدیریت مؤسسه</div>
-    <h1 className="m3-dashboard-title">داشبورد مؤسسه</h1>
-    <p className="m3-dashboard-subtitle">نمایی از هویت سازمانی و وضعیت دسترسی تأییدشدهٔ شما.</p>
-    <AnalyticsPanel role="institution" institutionId={authority.institution_id} />
-    <section className="m3-welcome-banner g07-admin-welcome">
-      <div className="m3-welcome-content"><div className="m3-welcome-tag"><CheckCircleRounded fontSize="small" /> عضویت و انتصاب جاری تأیید شد</div>
-        <h2>{authority.institution_name}</h2><p>دسترسی مدیریتی این حساب بر اساس وضعیت فعلی مؤسسه از سرور تأیید شده است.</p>
-        <div className="m3-welcome-actions"><span>دسترسی به حساب و مؤسسه از وضعیت جاری سرور تأیید شده است.</span></div>
-      </div>
-      <div className="m3-welcome-visual" aria-hidden="true"><div className="m3-welcome-ring" /><div className="m3-welcome-book"><AccountBalanceOutlined /></div><span className="m3-sparkle-a">✦</span><span className="m3-sparkle-b">✧</span></div>
-    </section>
-    <section className="m3-dashboard-grid g07-admin-summary" aria-label="خلاصهٔ هویت سازمانی">
-      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><AccountBalanceOutlined /></span><div><strong>کد مؤسسه</strong><small>دریافت‌شده از مرجع سازمانی</small></div><bdi dir="ltr" className="g07-summary-id">{authority.institution_code}</bdi></div>
-      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-mint"><AccountCircleOutlined /></span><div><strong>حساب کاربری</strong><small>هویت تأییدشدهٔ نشست</small></div><span className="m3-summary-value m3-summary-active">فعال</span></div>
-      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-peach"><LockOutlined /></span><div><strong>وضعیت دسترسی</strong><small>عضویت و انتصاب جاری</small></div><span className="m3-summary-value m3-summary-active">تأییدشده</span></div>
-      <div className="m3-summary-card"><span className="m3-summary-icon m3-summary-purple"><GroupsOutlined /></span><div><strong>اعضای فعال</strong><small>آمار زندهٔ مؤسسه</small></div><span className="m3-summary-value">{new Intl.NumberFormat("fa-IR").format(summary.members.active)}</span></div>
-    </section>
-    <div className="m3-content-columns g07-admin-content">
-      <section className="m3-content-card g07-module-empty" aria-labelledby="g07-module-heading">
-        <div className="m3-card-heading"><div><span className="m3-card-kicker">ماژول‌های مؤسسه</span><h2 id="g07-module-heading">مدیریت اعضا و دوره‌ها</h2></div><GroupsOutlined /></div>
-        <div className="m3-empty-course"><div className="m3-empty-illustration"><GroupsOutlined /></div><h3>مدیریت اعضای مؤسسه</h3>
-          <p>فهرست اعضا و وضعیت عضویت را مشاهده کنید. ماژول‌های آینده تا آماده‌شدن گردش‌کار مجاز غیرفعال هستند.</p><Link className="g08-open-members" to={`${ROOT}/members${query}`}>مشاهدهٔ اعضا <ChevronLeftRounded fontSize="small" /></Link></div>
-      </section>
-      <InstitutionSummary institution={summary.institution} />
-    </div>
-    <section className="m3-content-card g08-institution-attendance" aria-labelledby="institution-attendance-heading">
-      <div className="m3-card-heading"><div><span className="m3-card-kicker">آمار آموزشی</span><h2 id="institution-attendance-heading">حضور و غیاب جلسه‌ها</h2></div><GroupsOutlined /></div>
-      {attendanceSummary.loading && <p role="status">در حال دریافت آمار حضور…</p>}
-      {attendanceSummary.error && <p role="alert" className="g08-admin-alert">{attendanceSummary.error}</p>}
-      {attendanceSummary.data && (attendanceSummary.data.sessions.length ? <div className="g08-institution-attendance-list">{attendanceSummary.data.sessions.slice(0, 8).map((item) => <article key={item.session_id}><div><strong>{item.class_title}</strong><span>{item.title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</span></div><span>حاضر {item.present} · غایب {item.absent} · با تأخیر {item.late} · موجه {item.excused} · ثبت‌نشده {item.enrolled - item.recorded}</span></article>)}</div> : <p>هنوز برای جلسه‌های مؤسسه گزارشی ثبت نشده است.</p>)}
-    </section>
-    <section className="m3-content-card g08-institution-attendance" aria-labelledby="institution-gradebook-heading">
-      <div className="m3-card-heading"><div><span className="m3-card-kicker">پیشرفت آموزشی</span><h2 id="institution-gradebook-heading">خلاصهٔ نمرهٔ کلاس‌ها</h2></div><GroupsOutlined /></div>
-      {gradeSummary.loading && <p role="status">در حال دریافت خلاصهٔ پیشرفت…</p>}
-      {gradeSummary.error && <p role="alert" className="g08-admin-alert">{gradeSummary.error}</p>}
-      {gradeSummary.data && (gradeSummary.data.classes.length ? <div className="g08-institution-attendance-list">{gradeSummary.data.classes.map((item)=><article key={item.class_id}><div><strong>{item.class_title}</strong><span>{item.graded_count} قرآن‌آموز دارای نمره از {item.student_count}</span></div><span>{item.mean_score_20 == null ? "نمرهٔ کامل در دسترس نیست" : `میانگین ${Number(item.mean_score_20).toLocaleString("fa-IR",{maximumFractionDigits:2})} از ۲۰`}</span></article>)}</div> : <p>هنوز کلاسی برای گزارش پیشرفت وجود ندارد.</p>)}
-      <small>آمار حضور و غیاب در بخش جداگانه نمایش داده می‌شود.</small>
-    </section>
-    <div className="m3-dashboard-footnote"><LockOutlined fontSize="small" /> این اطلاعات بر پایهٔ وضعیت جاری مؤسسه و حساب شما نمایش داده می‌شود.</div>
-  </main>;
-}
+function Dashboard() { return <InstitutionDashboard />; }
 
 export default function Greenfield07AuthRoutes() {
   return <ThemeProvider><Provider><Routes>
