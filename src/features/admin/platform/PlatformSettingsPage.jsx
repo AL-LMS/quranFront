@@ -16,15 +16,21 @@ const accountStates = { active: "فعال", pending_verification: "در انتظ
 
 export default function PlatformSettingsPage() {
   const [profile, setProfile] = useState(null); const [sessions, setSessions] = useState([]);
+  const [sessionPage, setSessionPage] = useState(1); const [sessionTotal, setSessionTotal] = useState(0); const [sessionPages, setSessionPages] = useState(1);
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [selected, setSelected] = useState(null); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState("");
   const navigate = useNavigate();
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try { const [account, activeSessions] = await Promise.all([api.securityProfile(), api.ownSessions()]); setProfile(account); setSessions(activeSessions.items || []); }
+    try {
+      const [account, activeSessions] = await Promise.all([api.securityProfile(), api.ownSessions({ page: sessionPage, page_size: 5 })]);
+      setProfile(account); setSessionTotal(activeSessions.total || 0); setSessionPages(Math.max(1, activeSessions.pages || 1));
+      if (sessionPage > Math.max(1, activeSessions.pages || 1)) { setSessionPage(Math.max(1, activeSessions.pages || 1)); return; }
+      setSessions(activeSessions.items || []);
+    }
     catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setLoading(false); }
-  }, []);
+  }, [sessionPage]);
   useEffect(() => { load(); }, [load]);
   async function revoke() {
     if (!selected) return;
@@ -60,6 +66,11 @@ export default function PlatformSettingsPage() {
           <div className="p9-session-icon"><PhoneIphoneRounded /></div><div className="p9-session-info"><strong>{item.current ? "نشست جاری" : "نشست دیگر این حساب"}</strong><span>آخرین فعالیت: {formatIsoDateTimePersian(item.last_seen_at)}</span><small>ایجاد: {formatIsoDateTimePersian(item.issued_at)} · پایان قطعی: {formatIsoDateTimePersian(item.absolute_expires_at)}</small></div>
           <button type="button" className="al-button al-button-danger-secondary" onClick={() => setSelected(item)}>لغو نشست</button>
         </article>)}</div>}
+        {sessionTotal > 5 && <nav className="p9-pagination p9-session-pagination" aria-label="صفحه‌های نشست‌های فعال">
+          <button type="button" disabled={sessionPage <= 1 || loading} onClick={() => setSessionPage((page) => page - 1)}>صفحهٔ قبل</button>
+          <span>{new Intl.NumberFormat("fa-IR").format(sessionPage)} / {new Intl.NumberFormat("fa-IR").format(sessionPages)} · {new Intl.NumberFormat("fa-IR").format(sessionTotal)} نشست</span>
+          <button type="button" disabled={sessionPage >= sessionPages || loading} onClick={() => setSessionPage((page) => page + 1)}>صفحهٔ بعد</button>
+        </nav>}
       </section>
       <section className="p9-card p9-settings-empty" aria-labelledby="p9-platform-settings-title"><header className="p9-card-heading"><span><SettingsOutlined /></span><div><h2 id="p9-platform-settings-title">تنظیمات سامانه</h2><p>تنظیم قابل‌ویرایش و تأییدشده‌ای در این نسخه تعریف نشده است.</p></div></header><EmptyState title="تنظیم قابل تغییری وجود ندارد" description="کلیدهای امنیتی، ارائه‌دهندگان احراز هویت و تنظیمات عملیاتی در این صفحه قابل ویرایش نیستند." /></section>
     </>}

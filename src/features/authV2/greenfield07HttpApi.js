@@ -121,7 +121,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
     async securityProfile() { return request("/security/profile"); },
-    async ownSessions() { return request("/security/sessions"); },
+    async ownSessions(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/security/sessions${query.size ? `?${query}` : ""}`);
+    },
     async revokeOwnSession(sessionId) { return request(`/security/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }); },
     async requestClassEnrollment(classId) {
       return request("/requests", { method: "POST", basePath: "/api/v2/enrollment", body: { class_id: classId } });

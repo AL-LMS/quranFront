@@ -492,10 +492,10 @@ describe("Phase 9 administrator security and activity APIs", () => {
           : json({ revoked: true }));
     const api = createGreenfield07HttpApi({ fetcher });
     await api.securityProfile();
-    await api.ownSessions();
+    await api.ownSessions({ page: 2, page_size: 5 });
     await api.revokeOwnSession("session / one");
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
-      "/api/v2/auth/security/profile", "/api/v2/auth/security/sessions", "/api/v2/auth/csrf",
+      "/api/v2/auth/security/profile", "/api/v2/auth/security/sessions?page=2&page_size=5", "/api/v2/auth/csrf",
       "/api/v2/auth/security/sessions/session%20%2F%20one",
     ]);
     expect(fetcher.mock.calls[0][1].method).toBe("GET");

@@ -8,6 +8,7 @@ import { ThemeProvider } from "../../design-system/ThemeProvider";
 const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), logout: vi.fn(),
   teacherCourses: vi.fn(), teacherCourse: vi.fn(), teacherCreateCourse: vi.fn(), teacherUpdateCourse: vi.fn(),
+  teacherCoursePublication: vi.fn(), submitTeacherCoursePublication: vi.fn(),
   teacherWorkspace: vi.fn(),
   teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(),
 }));
@@ -34,6 +35,8 @@ describe("approved teacher course workspace", () => {
     api.teacherCourse.mockResolvedValue(course);
     api.teacherCreateCourse.mockResolvedValue({ ...course, id: "created-course" });
     api.teacherUpdateCourse.mockResolvedValue({ ...course, title: "تفسیر تازه", revision: 2 });
+    api.teacherCoursePublication.mockResolvedValue({ event_type: "not_submitted", category: "", public_summary: "" });
+    api.submitTeacherCoursePublication.mockResolvedValue({ event_type: "pending" });
     api.teacherWorkspace.mockResolvedValue({ items: [], class_count: 0, enrolled_count: 0 });
     api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
     api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");

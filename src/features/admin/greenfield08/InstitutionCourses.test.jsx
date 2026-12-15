@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import InstitutionCourses from "./InstitutionCourses";
 
-const api = vi.hoisted(() => ({ adminCourses: vi.fn(), adminCourse: vi.fn(), adminCreateCourse: vi.fn(), adminUpdateCourse: vi.fn() }));
+const api = vi.hoisted(() => ({ adminCourses: vi.fn(), adminCourse: vi.fn(), adminCreateCourse: vi.fn(), adminUpdateCourse: vi.fn(), adminCoursePublication: vi.fn(), submitAdminCoursePublication: vi.fn() }));
 vi.mock("./InstitutionAdminLayout", () => ({ useInstitutionAdminContext: () => ({ institutionId: "institution-a", query: "?institution=institution-a" }) }));
 vi.mock("../../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -26,6 +26,8 @@ describe("institution course management", () => {
     api.adminCourse.mockResolvedValue(course);
     api.adminCreateCourse.mockResolvedValue({ ...course, id: "created-id" });
     api.adminUpdateCourse.mockResolvedValue({ ...course, title: "تفسیر تازه", status: "published", revision: 2 });
+    api.adminCoursePublication.mockResolvedValue({ event_type: "not_submitted", category: "", public_summary: "" });
+    api.submitAdminCoursePublication.mockResolvedValue({ event_type: "pending" });
   });
 
   it("loads real institution-scoped rows and exposes draft state", async () => {

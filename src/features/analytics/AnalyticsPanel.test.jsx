@@ -51,6 +51,20 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getByText("جمع کل · افزوده در این بازه: ۲")).toBeTruthy();
   });
 
+  it("keeps the selected report tab in view when changing URL-backed sections", async () => {
+    const original = HTMLElement.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    render(<ThemeProvider><MemoryRouter><AnalyticsPanel role="platform_admin" reportMode /></MemoryRouter></ThemeProvider>);
+    await screen.findByText("همهٔ حساب‌ها");
+    fireEvent.click(screen.getByRole("tab", { name: "اطلاعیه‌ها" }));
+    await screen.findByRole("heading", { name: "تحویل اطلاعیه‌ها" });
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(scrollIntoView.mock.calls.at(-1)[0]).toMatchObject({ block: "nearest", inline: "nearest" });
+    if (original) HTMLElement.prototype.scrollIntoView = original;
+    else delete HTMLElement.prototype.scrollIntoView;
+  });
+
   it("renders aggregate platform reports with explicit definitions and no fabricated zero denominators", async () => {
     api.platformAnalytics.mockResolvedValueOnce({
       scope: "platform", period: { from: "2026-12-01", to: "2026-12-12" },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
@@ -134,6 +134,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   ];
   const requestedTab = searchParams.get("tab");
   const reportTab = reportTabs.some(([key]) => key === requestedTab) ? requestedTab : "overview";
+  const activeReportTabRef = useRef(null);
   const filters = useMemo(() => ({ dateFrom: start, dateTo: end, courseId: courseId || undefined, classId: classId || undefined }), [start, end, courseId, classId]);
   const activeQuickRange = [7, 30, 90].find((days) => start === earlier(end, days - 1)) || null;
 
@@ -150,6 +151,11 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   }, [role, institutionId, filters]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!reportMode) return;
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    activeReportTabRef.current?.scrollIntoView?.({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest", inline: "nearest" });
+  }, [reportMode, reportTab]);
   const courses = [...new Map(options.map((row) => [row.course_id, { id: row.course_id, title: row.course_title }])).values()];
   const classes = options.filter((row) => !courseId || row.course_id === courseId);
   const metrics = data?.metrics || {};
@@ -201,7 +207,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
       </div>
       <button type="submit" disabled={loading || !jalaliDayToIsoDate(draftRange.from) || !jalaliDayToIsoDate(draftRange.to) || jalaliDayToIsoDate(draftRange.from) > jalaliDayToIsoDate(draftRange.to)}>اعمال فیلتر</button>
     </FilterBar>
-    {reportMode && <nav className="analytics-report-tabs" aria-label="بخش‌های گزارش" role="tablist">{reportTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={reportTab === key} className={reportTab === key ? "active" : ""} onClick={() => chooseReportTab(key)}>{label}</button>)}</nav>}
+    {reportMode && <><nav className="analytics-report-tabs" aria-label="بخش‌های گزارش" role="tablist">{reportTabs.map(([key, label]) => <button key={key} ref={reportTab === key ? activeReportTabRef : undefined} type="button" role="tab" aria-selected={reportTab === key} className={reportTab === key ? "active" : ""} onClick={() => chooseReportTab(key)}>{label}</button>)}</nav><p className="analytics-tab-hint">برای دیدن بخش‌های دیگر، افقی جابه‌جا شوید</p></>}
     {loading && <Skeleton className="analytics-dashboard-skeleton" lines={5} label="در حال دریافت گزارش سامانه" />}
     {error && <ErrorState title="گزارش اکنون در دسترس نیست" description={error} onRetry={() => load()} retrying={loading} />}
     {data && !loading && <>

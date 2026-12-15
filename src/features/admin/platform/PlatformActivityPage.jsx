@@ -33,6 +33,7 @@ export default function PlatformActivityPage() {
   const [data, setData] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [draftQ, setDraftQ] = useState(current.q); const [draftRange, setDraftRange] = useState(() => ({ from: isoDateToJalaliDay(current.date_from), to: isoDateToJalaliDay(current.date_to) }));
   const [detail, setDetail] = useState(null);
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(() => !window.matchMedia?.("(max-width: 650px)").matches);
   const load = useCallback(async () => { setLoading(true); setError(""); try { setData(await api.platformActivity(current)); } catch (failure) { setError(greenfield07ErrorMessage(failure)); setData(null); } finally { setLoading(false); } }, [current]);
   useEffect(() => { setDraftQ(current.q); setDraftRange({ from: isoDateToJalaliDay(current.date_from), to: isoDateToJalaliDay(current.date_to) }); }, [current.q, current.date_from, current.date_to]);
   useEffect(() => { load(); }, [load]);
@@ -52,11 +53,14 @@ export default function PlatformActivityPage() {
     {data?.coverage_note && <p className="p9-coverage-note"><HistoryRounded />{data.coverage_note}</p>}
     <form className="p9-activity-filters" onSubmit={submit}>
       <label className="p9-activity-search">جست‌وجو در شناسه یا نوع رویداد<div><SearchRounded /><input value={draftQ} maxLength={120} onChange={(event) => setDraftQ(event.target.value)} placeholder="شناسهٔ حساب یا رویداد" /></div></label>
-      <label>بازهٔ زمانی شمسی<DatePicker value={draftRange} onChange={setDraftRange} locale="fa" calendarPopperPosition="bottom" inputPlaceholder="از تاریخ تا تاریخ" inputClassName="p9-date-input" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" maximumDate={isoDateToJalaliDay(today())} /></label>
-      <label>نوع فعالیت<select value={current.event_type} onChange={(event) => update("event_type", event.target.value)}><option value="">همهٔ رویدادها</option>{Object.entries(events).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>نتیجه<select value={current.outcome} onChange={(event) => update("outcome", event.target.value)}><option value="">همه</option>{Object.entries(outcomes).map(([key, value]) => <option key={key} value={key}>{value[0]}</option>)}</select></label>
-      <label>مرتب‌سازی<select value={current.sort} onChange={(event) => update("sort", event.target.value)}><option value="occurred_at">زمان</option><option value="event_type">نوع رویداد</option><option value="outcome">نتیجه</option></select></label>
-      <label>ترتیب<select value={current.direction} onChange={(event) => update("direction", event.target.value)}><option value="desc">جدیدتر</option><option value="asc">قدیمی‌تر</option></select></label>
+      <button className="p9-mobile-filter-toggle" type="button" aria-expanded={advancedFiltersOpen} onClick={() => setAdvancedFiltersOpen((open) => !open)}>فیلترهای پیشرفته <span aria-hidden="true">{advancedFiltersOpen ? "−" : "+"}</span></button>
+      <div className={`p9-advanced-filters${advancedFiltersOpen ? " is-open" : ""}`}>
+        <label>بازهٔ زمانی شمسی<DatePicker value={draftRange} onChange={setDraftRange} locale="fa" calendarPopperPosition="bottom" inputPlaceholder="از تاریخ تا تاریخ" inputClassName="p9-date-input" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" maximumDate={isoDateToJalaliDay(today())} /></label>
+        <label>نوع فعالیت<select value={current.event_type} onChange={(event) => update("event_type", event.target.value)}><option value="">همهٔ رویدادها</option>{Object.entries(events).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>نتیجه<select value={current.outcome} onChange={(event) => update("outcome", event.target.value)}><option value="">همه</option>{Object.entries(outcomes).map(([key, value]) => <option key={key} value={key}>{value[0]}</option>)}</select></label>
+        <label>مرتب‌سازی<select value={current.sort} onChange={(event) => update("sort", event.target.value)}><option value="occurred_at">زمان</option><option value="event_type">نوع رویداد</option><option value="outcome">نتیجه</option></select></label>
+        <label>ترتیب<select value={current.direction} onChange={(event) => update("direction", event.target.value)}><option value="desc">جدیدتر</option><option value="asc">قدیمی‌تر</option></select></label>
+      </div>
       <button className="al-button" type="submit" disabled={loading}>اعمال فیلتر</button>
     </form>
     {data && <div className="p9-activity-count">{nf.format(data.total || 0)} رخداد منطبق · صفحهٔ {nf.format(data.page || 1)} از {nf.format(Math.max(1, data.pages || 1))}</div>}
@@ -65,7 +69,7 @@ export default function PlatformActivityPage() {
     {!loading && data && data.items.length === 0 && <EmptyState title="رخداد ثبت‌شده‌ای برای این فیلتر نیست" description="این نتیجه فقط شامل رویدادهای ثبت‌شده در منابع موجود است." />}
     {!loading && data?.items?.length > 0 && <>
       <DataTable className="p9-activity-table" columns={columns} rows={data.items} rowKey={(row) => row.id} />
-      <div className="p9-activity-cards">{data.items.map((row) => <article key={row.id} className="p9-activity-card"><div><strong>{events[row.event_type] || "رویداد ثبت‌شده"}</strong><StatusBadge tone={outcomes[row.outcome]?.[1] || "neutral"}>{outcomes[row.outcome]?.[0] || "نامشخص"}</StatusBadge></div><span>{formatIsoDateTimePersian(row.occurred_at)}</span><small>{sources[row.source] || "سایر"} · عامل: {row.actor_id ? `${row.actor_id.slice(0, 8)}…` : "سامانه / مجوز"}</small><button className="p9-link-button" type="button" onClick={() => setDetail(row)}>جزئیات رویداد</button></article>)}</div>
+      <div className="p9-activity-cards">{data.items.map((row) => <article key={row.id} className="p9-activity-card"><div><strong>{events[row.event_type] || "رویداد ثبت‌شده"}</strong><StatusBadge tone={outcomes[row.outcome]?.[1] || "neutral"}>{outcomes[row.outcome]?.[0] || "نامشخص"}</StatusBadge></div><dl className="p9-activity-card-meta"><div><dt>زمان</dt><dd>{formatIsoDateTimePersian(row.occurred_at)}</dd></div><div><dt>منبع</dt><dd>{sources[row.source] || "سایر"}</dd></div><div><dt>عامل</dt><dd>{row.actor_id ? <bdi dir="ltr">{row.actor_id.slice(0, 8)}…</bdi> : "سامانه / مجوز"}</dd></div><div><dt>هدف</dt><dd>{row.target_id ? <bdi dir="ltr">{row.target_id.slice(0, 8)}…</bdi> : "ثبت نشده"}</dd></div></dl><button className="p9-link-button" type="button" onClick={() => setDetail(row)}>جزئیات رویداد</button></article>)}</div>
       <nav className="p9-pagination" aria-label="صفحه‌های سوابق"><button type="button" disabled={current.page <= 1 || loading} onClick={() => update("page", current.page - 1)}>صفحهٔ قبل</button><span>{nf.format(current.page)} / {nf.format(Math.max(1, data.pages || 1))}</span><button type="button" disabled={current.page >= (data.pages || 1) || loading} onClick={() => update("page", current.page + 1)}>صفحهٔ بعد</button></nav>
     </>}
     <DetailDrawer open={Boolean(detail)} title="جزئیات رخداد ثبت‌شده" onClose={() => setDetail(null)}>
