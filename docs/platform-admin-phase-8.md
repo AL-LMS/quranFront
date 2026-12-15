@@ -16,6 +16,6 @@ Saved outside Git under `.codex-references/admin-ui/phase-8/`:
 - `announcement-create-desktop-light.png`
 - `announcement-recipient-selection-desktop-light.png`
 - `announcement-publication-confirmation-desktop-light.png`
-- `notification-center-{desktop-light,desktop-dark,mobile-dark}.png`
+- `notification-center-{desktop-light,desktop-dark,mobile-light,mobile-dark}.png`
 
 These captures use real content after the local APIs settled. The existing `.local-dev` preview remains at `https://127.0.0.1:15175/__integration/g08-admin/login`.
