@@ -483,3 +483,34 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls.filter(([path]) => path.includes("/exams/") || path.includes("question-banks")).every(([path]) => path.startsWith("/api/v2/"))).toBe(true);
   });
 });
+
+describe("Phase 9 administrator security and activity APIs", () => {
+  it("loads self-only security data and revokes a session through CSRF-protected same-origin requests", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "session-csrf" })
+      : path.endsWith("/security/profile") ? json({ account_id: "account-a", phone_verified: true })
+        : path.endsWith("/security/sessions") ? json({ items: [] })
+          : json({ revoked: true }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.securityProfile();
+    await api.ownSessions();
+    await api.revokeOwnSession("session / one");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/auth/security/profile", "/api/v2/auth/security/sessions", "/api/v2/auth/csrf",
+      "/api/v2/auth/security/sessions/session%20%2F%20one",
+    ]);
+    expect(fetcher.mock.calls[0][1].method).toBe("GET");
+    expect(fetcher.mock.calls[1][1].method).toBe("GET");
+    expect(fetcher.mock.calls.at(-1)[1].method).toBe("DELETE");
+    expect(fetcher.mock.calls.at(-1)[1].headers["X-CSRF-Token"]).toBe("session-csrf");
+  });
+
+  it("sends bounded activity filters and exports with the exact same query semantics", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    const filters = { date_from: "2026-12-01", date_to: "2026-12-15", q: "account-a", event_type: "session_revoked", outcome: "success", sort: "event_type", direction: "asc", page: 2, page_size: 25 };
+    await api.platformActivity(filters);
+    const expected = new URLSearchParams(filters).toString();
+    expect(fetcher.mock.calls[0][0]).toBe(`/api/v2/platform/activity?${expected}`);
+    expect(api.platformActivityCsvUrl(filters)).toBe(`/api/v2/platform/activity/export.csv?${expected}`);
+  });
+});

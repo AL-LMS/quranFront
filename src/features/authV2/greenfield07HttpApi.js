@@ -120,6 +120,9 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async signinOtp(challengeId, code) { return signedIn(await request("/signin/otp/verify", { method: "POST", body: { challenge_id: challengeId, code } })); },
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
+    async securityProfile() { return request("/security/profile"); },
+    async ownSessions() { return request("/security/sessions"); },
+    async revokeOwnSession(sessionId) { return request(`/security/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }); },
     async requestClassEnrollment(classId) {
       return request("/requests", { method: "POST", basePath: "/api/v2/enrollment", body: { class_id: classId } });
     },
@@ -174,6 +177,16 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentClassGradebook(classId) { return request(`/classes/${encodeURIComponent(classId)}/gradebook`, { basePath: "/api/v2/student" }); },
     async platformAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/platform" }); },
     platformAnalyticsCsvUrl(filters = {}) { return analyticsCsvUrl("/platform/analytics", filters); },
+    async platformActivity(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/activity${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/platform" });
+    },
+    platformActivityCsvUrl(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return `/api/v2/platform/activity/export.csv${query.size ? `?${query}` : ""}`;
+    },
     async adminInstitutionAnalytics(institutionId, filters = {}) { const query = analyticsQuery(filters); return request(`/institutions/${encodeURIComponent(institutionId)}/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/admin" }); },
     adminInstitutionAnalyticsCsvUrl(institutionId, filters = {}) { return analyticsCsvUrl(`/admin/institutions/${encodeURIComponent(institutionId)}/analytics`, filters); },
     async teacherAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" }); },

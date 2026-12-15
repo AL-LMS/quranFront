@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import AnalyticsPanel from "./AnalyticsPanel";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 
@@ -66,13 +66,26 @@ describe("role-scoped analytics dashboards", () => {
       announcement_read_state: [], announcement_metrics: { deliveries: 0, unique_recipients: 0, read_deliveries: 0, read_rate_percent: null },
       capacity: { total_capacity: 0, enrolled: 4 }, definitions: { missing_values: "null is unavailable, not zero" },
     });
-    render(<ThemeProvider><MemoryRouter><AnalyticsPanel role="platform_admin" reportMode /></MemoryRouter></ThemeProvider>);
-    expect(await screen.findByRole("heading", { name: "حساب‌ها، فعال‌سازی و تلفن" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "دوره‌ها، کلاس‌ها و ظرفیت" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "مشارکت آموزشی" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "تحویل اطلاعیه‌ها" })).toBeTruthy();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    function CurrentLocation() { const location = useLocation(); return <output data-testid="report-location">{location.search}</output>; }
+    render(<ThemeProvider><MemoryRouter><CurrentLocation /><AnalyticsPanel role="platform_admin" reportMode /></MemoryRouter></ThemeProvider>);
+    expect(screen.getByRole("heading", { name: "شاخص‌های سامانه" })).toBeTruthy();
+    await screen.findByText("همهٔ حساب‌ها");
+    expect(screen.queryByRole("heading", { name: "حساب‌ها، فعال‌سازی و تلفن" })).toBeNull();
     expect(screen.getByText(/بدون درصد رشد برآوردی/)).toBeTruthy();
+
+    const tabs = [
+      ["حساب‌ها", "حساب‌ها، فعال‌سازی و تلفن", "accounts"],
+      ["مؤسسه‌ها و مربیان", "مؤسسه‌ها و مربیان", "institutions"],
+      ["آموزش", "دوره‌ها، کلاس‌ها و ظرفیت", "education"],
+      ["عملکرد یادگیری", "مشارکت آموزشی", "learning"],
+      ["اطلاعیه‌ها", "تحویل اطلاعیه‌ها", "announcements"],
+    ];
+    for (const [tabName, heading, key] of tabs) {
+      fireEvent.click(screen.getByRole("tab", { name: tabName }));
+      expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
+      expect(screen.getByTestId("report-location").textContent).toBe(`?tab=${key}`);
+    }
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("applies a real seven-day range and uses it for the CSV link", async () => {

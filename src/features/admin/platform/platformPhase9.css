@@ -1,0 +1,99 @@
+.p9-page{display:grid;gap:16px;min-width:0;padding:20px 24px 36px;color:var(--al-color-text)}
+.p9-card{display:grid;gap:18px;padding:clamp(16px,2.1vw,24px);border:1px solid var(--al-color-border);border-radius:20px;background:var(--al-color-surface);box-shadow:var(--al-shadow-card);min-width:0}
+.p9-card-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.p9-card-heading>span{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;color:var(--al-color-primary);background:var(--al-color-accent)}
+.p9-card-heading>span svg{font-size:23px}
+.p9-card-heading>div{min-width:0;flex:1}
+.p9-card-heading h2{margin:0;font-size:18px;color:var(--al-color-text)}
+.p9-card-heading p{margin:4px 0 0;color:var(--al-color-muted);font-size:13px;line-height:1.7}
+.p9-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:0}
+.p9-profile-grid>div{min-width:0;padding:12px 14px;border:1px solid var(--al-color-border);border-radius:13px;background:var(--al-color-surface-subtle)}
+.p9-profile-grid dt{margin-bottom:5px;color:var(--al-color-muted);font-size:12px}
+.p9-profile-grid dd{display:flex;align-items:center;gap:9px;margin:0;color:var(--al-color-text);font-size:14px;font-weight:750;overflow-wrap:anywhere}
+.p9-account-id{grid-column:1/-1}
+.p9-account-id dd{font-size:12px}
+.p9-masked-phone{color:var(--al-color-muted);font-size:12px}
+.p9-password-guidance{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--al-color-accent);color:var(--al-color-primary-dark)}
+.p9-password-guidance>svg{flex:0 0 auto}
+.p9-password-guidance p{flex:1;margin:0;font-size:13px;line-height:1.7}
+.p9-password-guidance .al-button{white-space:nowrap}
+.p9-notice{margin:0;padding:11px 14px;border:1px solid var(--al-color-success);border-radius:12px;background:var(--al-color-success-soft);color:var(--al-color-success);font-weight:750}
+.p9-session-list{display:grid;gap:9px}
+.p9-session-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:13px;border:1px solid var(--al-color-border);border-radius:15px;background:var(--al-color-surface-subtle)}
+.p9-session-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;color:var(--al-color-primary);background:var(--al-color-accent)}
+.p9-session-info{display:grid;gap:3px;min-width:0}
+.p9-session-info strong{font-size:14px}
+.p9-session-info span,.p9-session-info small{color:var(--al-color-muted);font-size:12px;line-height:1.65}
+.p9-settings-empty .al-admin-empty{padding-block:14px}
+.al-button-danger-secondary{border:1px solid color-mix(in srgb,var(--al-color-danger) 36%,var(--al-color-border));color:var(--al-color-danger);background:var(--al-color-danger-soft)}
+.al-button-danger-secondary:hover{filter:brightness(.97)}
+.p9-activity-filters{display:grid;grid-template-columns:minmax(210px,1.3fr) minmax(230px,1fr) repeat(4,minmax(130px,.7fr)) auto;align-items:end;gap:10px;padding:14px;border:1px solid var(--al-color-border);border-radius:17px;background:var(--al-color-surface)}
+.p9-activity-filters label{display:grid;gap:5px;min-width:0;color:var(--al-color-muted);font-size:12px;font-weight:700}
+.p9-activity-filters select,.p9-date-input,.p9-activity-search input{box-sizing:border-box;width:100%;min-width:0;height:42px;padding:7px 10px;border:1px solid var(--al-color-border);border-radius:10px;background:var(--al-color-surface-subtle);color:var(--al-color-text);font:inherit}
+.p9-activity-search>div{position:relative}
+.p9-activity-search svg{position:absolute;inset-inline-start:10px;top:11px;color:var(--al-color-muted)}
+.p9-activity-search input{padding-inline-start:38px}
+.p9-coverage-note{display:flex;align-items:flex-start;gap:9px;margin:0;padding:12px 14px;border:1px solid var(--al-color-border);border-radius:13px;background:var(--al-color-surface-subtle);color:var(--al-color-muted);font-size:13px;line-height:1.75}
+.p9-coverage-note svg{flex:0 0 auto;color:var(--al-color-gold)}
+.p9-activity-count{color:var(--al-color-muted);font-size:13px}
+.p9-activity-table{min-width:0}
+.p9-activity-table .al-data-table td{vertical-align:middle}
+.p9-link-button{padding:5px 9px;border:0;border-radius:8px;color:var(--al-color-primary-dark);background:var(--al-color-accent);font:inherit;font-weight:750;cursor:pointer}
+.p9-activity-cards{display:none}
+.p9-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding:8px;color:var(--al-color-muted)}
+.p9-pagination button{min-height:38px;padding:6px 12px;border:1px solid var(--al-color-border);border-radius:10px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+.p9-pagination button:disabled{opacity:.5;cursor:not-allowed}
+.p9-event-detail{grid-template-columns:1fr}
+.analytics-report-tabs{display:flex;align-items:center;gap:6px;max-width:100%;overflow-x:auto;padding:5px;border:1px solid var(--al-color-border);border-radius:15px;background:var(--al-color-surface-subtle)}
+.analytics-report-tabs button{flex:none;min-height:40px;padding:7px 13px;border:0;border-radius:10px;background:transparent;color:var(--al-color-muted);font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.analytics-report-tabs button:hover{background:var(--al-color-accent);color:var(--al-color-primary-dark)}
+.analytics-report-tabs button.active{background:var(--al-color-primary);color:#fff;box-shadow:0 5px 14px rgb(81 70 197 / 22%)}
+.analytics-report-mode .analytics-report-sections{gap:16px}
+.analytics-report-mode .analytics-report-sections>section{gap:12px}
+.analytics-report-mode .analytics-platform-charts{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:12px}
+.analytics-report-mode .analytics-platform-charts .analytics-chart{grid-column:auto;min-height:0;align-self:start}
+.analytics-report-mode .analytics-platform-charts .analytics-apex-growth{grid-column:1/-1}
+.analytics-report-mode .analytics-report-sections .analytics-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.analytics-report-mode .analytics-single-category .al-stat-card{min-height:100px}
+.analytics-report-mode .analytics-report-sections>section>header{margin-bottom:2px}
+.DatePicker__calendarContainer{z-index:75}
+@media(max-width:1150px){
+  .p9-activity-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .analytics-report-mode .analytics-report-sections .analytics-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:800px){
+  .p9-page{padding:15px 15px 28px}
+  .p9-activity-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .p9-activity-filters>.p9-activity-search{grid-column:1/-1}
+  .analytics-report-tabs{border-radius:12px}
+  .analytics-report-tabs button{min-height:38px;padding-inline:11px}
+}
+@media(max-width:650px){
+  .p9-page{gap:12px;padding:12px 10px 24px}
+  .p9-card{gap:14px;padding:14px;border-radius:16px}
+  .p9-card-heading{align-items:flex-start;flex-wrap:wrap}
+  .p9-card-heading h2{font-size:16px}
+  .p9-card-heading p{font-size:12px}
+  .p9-profile-grid{grid-template-columns:1fr}
+  .p9-account-id{grid-column:auto}
+  .p9-password-guidance{align-items:flex-start;flex-wrap:wrap}
+  .p9-password-guidance p{flex-basis:calc(100% - 35px)}
+  .p9-password-guidance .al-button{width:100%;justify-content:center}
+  .p9-session-card{grid-template-columns:auto minmax(0,1fr);align-items:start;padding:11px}
+  .p9-session-icon{grid-row:1/3}
+  .p9-session-info small{font-size:11px}
+  .p9-session-card .al-button{grid-column:2;width:100%}
+  .p9-activity-filters{grid-template-columns:1fr;padding:11px}
+  .p9-activity-filters>.p9-activity-search{grid-column:auto}
+  .p9-activity-table{display:none}
+  .p9-activity-cards{display:grid;gap:8px}
+  .p9-activity-card{display:grid;gap:7px;padding:12px;border:1px solid var(--al-color-border);border-radius:14px;background:var(--al-color-surface)}
+  .p9-activity-card>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .p9-activity-card>div strong{font-size:13px}
+  .p9-activity-card>span,.p9-activity-card>small{color:var(--al-color-muted);font-size:11px;line-height:1.6}
+  .p9-activity-card .p9-link-button{justify-self:start}
+  .analytics-report-mode .analytics-platform-charts{grid-template-columns:1fr}
+  .analytics-report-mode .analytics-platform-charts .analytics-apex-growth{grid-column:auto}
+  .analytics-report-mode .analytics-report-sections .analytics-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+

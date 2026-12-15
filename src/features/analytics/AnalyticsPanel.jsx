@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import ReactApexChart from "react-apexcharts";
@@ -69,8 +69,9 @@ function AccountGrowthChart({ rows, palette }) {
 
 function DonutChartCard({ title, rows, descriptions, palette, totalLabel }) {
   if (!rows.length) return <ChartCard title={title}><EmptyState title="داده‌ای ثبت نشده است" /></ChartCard>;
-  const labels = rows.map((row) => descriptions[row.label] || row.label);
+  const labels = rows.map((row) => descriptions[row.label] || "سایر وضعیت‌ها");
   const values = rows.map((row) => Number(row.value || 0));
+  if (rows.length === 1) return <ChartCard title={title} description={totalLabel} className="analytics-chart analytics-single-category"><MetricCard label={labels[0]} value={valueText(values[0])} note="تنها دستهٔ ثبت‌شده" /></ChartCard>;
   const series = values.some((value) => value > 0) ? values : [];
   const options = {
     chart: { type: "donut", fontFamily: chartFont, foreColor: palette.muted, toolbar: { show: false }, animations: { enabled: true, speed: 220 } },
@@ -126,6 +127,13 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const reportTabs = [
+    ["overview", "نمای کلی"], ["accounts", "حساب‌ها"], ["institutions", "مؤسسه‌ها و مربیان"],
+    ["education", "آموزش"], ["learning", "عملکرد یادگیری"], ["announcements", "اطلاعیه‌ها"],
+  ];
+  const requestedTab = searchParams.get("tab");
+  const reportTab = reportTabs.some(([key]) => key === requestedTab) ? requestedTab : "overview";
   const filters = useMemo(() => ({ dateFrom: start, dateTo: end, courseId: courseId || undefined, classId: classId || undefined }), [start, end, courseId, classId]);
   const activeQuickRange = [7, 30, 90].find((days) => start === earlier(end, days - 1)) || null;
 
@@ -173,6 +181,11 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
     setClassId(id);
     load({ ...filters, classId: id });
   }
+  function chooseReportTab(tab) {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "overview") next.delete("tab"); else next.set("tab", tab);
+    setSearchParams(next, { replace: false });
+  }
 
   return <section className={`analytics-panel${reportMode ? " analytics-report-mode" : ""}`} dir="rtl" lang="fa" aria-labelledby={`analytics-title-${role}`}>
     <header className="analytics-heading"><div><h2 id={`analytics-title-${role}`}>{role === "platform_admin" ? "شاخص‌های سامانه" : "تحلیل و گزارش"}</h2></div>
@@ -188,10 +201,12 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
       </div>
       <button type="submit" disabled={loading || !jalaliDayToIsoDate(draftRange.from) || !jalaliDayToIsoDate(draftRange.to) || jalaliDayToIsoDate(draftRange.from) > jalaliDayToIsoDate(draftRange.to)}>اعمال فیلتر</button>
     </FilterBar>
+    {reportMode && <nav className="analytics-report-tabs" aria-label="بخش‌های گزارش" role="tablist">{reportTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={reportTab === key} className={reportTab === key ? "active" : ""} onClick={() => chooseReportTab(key)}>{label}</button>)}</nav>}
     {loading && <Skeleton className="analytics-dashboard-skeleton" lines={5} label="در حال دریافت گزارش سامانه" />}
     {error && <ErrorState title="گزارش اکنون در دسترس نیست" description={error} onRetry={() => load()} retrying={loading} />}
     {data && !loading && <>
       {role === "platform_admin" && <>
+        {(!reportMode || reportTab === "overview") && <>
         <div className="analytics-kpi-grid">
           <MetricCard label="همهٔ حساب‌ها" value={valueText(metrics.accounts)} note={`جمع کل · افزوده در این بازه: ${valueText(metrics.accounts_in_period)}`} icon={<PeopleAltOutlined />} />
           <MetricCard label="مؤسسه‌های فعال" value={valueText(metrics.institutions)} note={`جمع کل · ایجادشده در این بازه: ${valueText(metrics.institutions_in_period)}`} icon={<AccountBalanceOutlined />} tone="gold" />
@@ -209,37 +224,40 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
           <DonutChartCard title="توزیع نقش اصلی" rows={data.role_distribution || []} descriptions={{ platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" }} palette={{ ...palette, platform_admin: palette.purple, institution: palette.gold, teacher: palette.blue, student: palette.success }} totalLabel={`جمع کل: ${valueText((data.role_distribution || []).reduce((total, row) => total + Number(row.value || 0), 0))} حساب`} />
           <DonutChartCard title="وضعیت درخواست‌ها" rows={data.application_status || []} descriptions={{ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده" }} palette={{ ...palette, pending: palette.warning, approved: palette.success, rejected: palette.danger }} totalLabel={`جمع کل: ${valueText((data.application_status || []).reduce((total, row) => total + Number(row.value || 0), 0))} درخواست`} />
         </div>
+        </>}
         {reportMode && <div className="analytics-report-sections">
-          <section aria-labelledby="platform-report-accounts"><header><h3 id="platform-report-accounts">حساب‌ها، فعال‌سازی و تلفن</h3><p>توزیع وضعیت و تأیید تلفن، نمای لحظه‌ای است و با تغییر بازه عوض نمی‌شود.</p></header>
+          {reportTab === "accounts" && <section aria-labelledby="platform-report-accounts"><header><h3 id="platform-report-accounts">حساب‌ها، فعال‌سازی و تلفن</h3><p>توزیع وضعیت و تأیید تلفن، نمای لحظه‌ای است و با تغییر بازه عوض نمی‌شود.</p></header>
             <div className="analytics-platform-charts">
-              <DonutChartCard title="وضعیت حساب‌ها" rows={data.account_status || []} descriptions={{ active: "فعال", suspended: "معلق", closed: "بسته" }} palette={{ ...palette, active: palette.success, suspended: palette.warning, closed: palette.danger }} totalLabel="مجموع حساب‌ها · وضعیت فعلی" />
-              <DonutChartCard title="تأیید شمارهٔ تلفن" rows={data.phone_verification || []} descriptions={{ verified: "تأییدشده", pending: "در انتظار تأیید", missing: "ثبت‌نشده" }} palette={{ ...palette, verified: palette.success, pending: palette.warning, missing: palette.muted }} totalLabel="وضعیت فعلی شماره‌ها" />
+              <DonutChartCard title="وضعیت حساب‌ها" rows={data.account_status || []} descriptions={{ active: "فعال", suspended: "معلق", closed: "بسته", pending_verification: "در انتظار تأیید تلفن" }} palette={{ ...palette, active: palette.success, suspended: palette.warning, closed: palette.danger, pending_verification: palette.warning }} totalLabel="مجموع حساب‌ها · وضعیت فعلی" />
+              <DonutChartCard title="تأیید شمارهٔ تلفن" rows={data.phone_verification || []} descriptions={{ verified: "تأییدشده", pending: "در انتظار تأیید", missing: "ثبت‌نشده", disputed: "نیازمند بررسی", retired: "غیرفعال" }} palette={{ ...palette, verified: palette.success, pending: palette.warning, missing: palette.muted, disputed: palette.danger, retired: palette.muted }} totalLabel="وضعیت فعلی شماره‌ها" />
+              <DonutChartCard title="وضعیت درخواست‌ها" rows={data.application_status || []} descriptions={{ pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده", not_required: "نیازی به بررسی ندارد" }} palette={{ ...palette, pending: palette.warning, approved: palette.success, rejected: palette.danger, not_required: palette.muted }} totalLabel="وضعیت فعلی درخواست مربیان و مؤسسه‌ها" />
             </div>
-          </section>
-          <section aria-labelledby="platform-report-providers"><header><h3 id="platform-report-providers">مؤسسه‌ها و مربیان</h3><p>مربی مستقل یعنی حساب تأییدشده و فعال بدون وابستگی آموزشی فعال؛ گروه‌ها بر پایهٔ وضعیت فعلی محاسبه می‌شوند.</p></header>
+          </section>}
+          {reportTab === "institutions" && <section aria-labelledby="platform-report-providers"><header><h3 id="platform-report-providers">مؤسسه‌ها و مربیان</h3><p>مربی مستقل یعنی حساب تأییدشده و فعال بدون وابستگی آموزشی فعال؛ گروه‌ها بر پایهٔ وضعیت فعلی محاسبه می‌شوند.</p></header>
             <div className="analytics-platform-charts"><DonutChartCard title="وابستگی مربیان تأییدشده" rows={data.teacher_affiliation || []} descriptions={{ independent: "مربی مستقل", affiliated: "دارای وابستگی مؤسسه‌ای" }} palette={{ ...palette, independent: palette.purple, affiliated: palette.gold }} totalLabel={`${valueText(metrics.teachers)} مربی فعال و تأییدشده`} />
-              <MetricCard label="مؤسسه‌های ثبت‌شده" value={valueText(metrics.institutions)} note="نمای لحظه‌ای · مؤسسه‌های فعال" icon={<AccountBalanceOutlined />} tone="gold" />
+              <MetricCard label="مؤسسه‌های فعال" value={valueText(metrics.institutions)} note="نمای لحظه‌ای" icon={<AccountBalanceOutlined />} tone="gold" />
+              <MetricCard label="مربیان فعال و تأییدشده" value={valueText(metrics.teachers)} note="نمای لحظه‌ای" icon={<VerifiedUserOutlined />} tone="success" />
             </div>
-          </section>
-          <section aria-labelledby="platform-report-education"><header><h3 id="platform-report-education">دوره‌ها، کلاس‌ها و ظرفیت</h3><p>وضعیت چرخهٔ آموزشی از وضعیت انتشار عمومی جداست. شاخص ظرفیت، تصویر فعلی همهٔ کلاس‌هاست.</p></header>
+          </section>}
+          {reportTab === "education" && <section aria-labelledby="platform-report-education"><header><h3 id="platform-report-education">دوره‌ها، کلاس‌ها و ظرفیت</h3><p>وضعیت چرخهٔ آموزشی از وضعیت انتشار عمومی جداست. شاخص ظرفیت، تصویر فعلی همهٔ کلاس‌هاست.</p></header>
             <div className="analytics-kpi-grid"><MetricCard label="ظرفیت تکمیل‌شده" value={valueText(metrics.capacity_utilization_percent, "%")} note={`${valueText(data.capacity?.enrolled)} ثبت‌نام از ${valueText(data.capacity?.total_capacity)} صندلی`} icon={<HowToRegOutlined />} tone="success" /><MetricCard label="دوره‌های موجود" value={valueText(metrics.courses)} note="نمای لحظه‌ای" icon={<MenuBookOutlined />} /><MetricCard label="کلاس‌های موجود" value={valueText(metrics.classes)} note="نمای لحظه‌ای" icon={<ClassOutlined />} /></div>
             <div className="analytics-platform-charts">
               <DonutChartCard title="چرخهٔ آموزشی دوره‌ها" rows={data.course_lifecycle || []} descriptions={{ draft: "پیش‌نویس", published: "فعال آموزشی", archived: "بایگانی‌شده" }} palette={{ ...palette, draft: palette.warning, published: palette.success, archived: palette.muted }} totalLabel="همهٔ دوره‌ها · وضعیت فعلی" />
               <DonutChartCard title="انتشار عمومی دوره‌ها" rows={data.course_publication || []} descriptions={{ not_submitted: "ارسال‌نشده", pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده", revoked: "لغوشده" }} palette={{ ...palette, not_submitted: palette.muted, pending: palette.warning, approved: palette.success, rejected: palette.danger, revoked: palette.blue }} totalLabel="وضعیت فعلی درخواست انتشار" />
               <DonutChartCard title="وضعیت چرخهٔ کلاس‌ها" rows={data.class_lifecycle || []} descriptions={{ scheduled: "برنامه‌ریزی‌شده", active: "فعال", completed: "پایان‌یافته", cancelled: "لغوشده", draft: "پیش‌نویس" }} palette={{ ...palette, scheduled: palette.blue, active: palette.success, completed: palette.purple, cancelled: palette.danger, draft: palette.warning }} totalLabel="همهٔ کلاس‌ها · وضعیت فعلی" />
             </div>
-          </section>
-          <section aria-labelledby="platform-report-participation"><header><h3 id="platform-report-participation">مشارکت آموزشی</h3><p>مقادیر این بخش فقط رکوردهای مشارکت را نشان می‌دهند؛ نبود داده صفرِ عملکرد محسوب نمی‌شود.</p></header>
+          </section>}
+          {reportTab === "learning" && <section aria-labelledby="platform-report-participation"><header><h3 id="platform-report-participation">مشارکت آموزشی</h3><p>مقادیر این بخش فقط رکوردهای مشارکت را نشان می‌دهند؛ نبود داده صفرِ عملکرد محسوب نمی‌شود.</p></header>
             <div className="analytics-platform-charts"><DonutChartCard title="وضعیت‌های ثبت‌شدهٔ حضور" rows={data.attendance_status_in_period || []} descriptions={{ present: "حاضر", absent: "غایب", late: "با تأخیر", excused: "موجه" }} palette={{ ...palette, present: palette.success, absent: palette.danger, late: palette.warning, excused: palette.blue }} totalLabel={`علامت‌های به‌روزشده در بازه · ${valueText(metrics.attendance_marks_in_period)} ثبت`} />
               <ParticipationChart assignment={{ opportunities: metrics.assignment_opportunities_in_period, submissions: metrics.assignment_submissions_in_period }} exam={{ opportunities: metrics.exam_opportunities_in_period, attempts: metrics.exam_attempts_in_period }} palette={palette} />
               <MetricCard label="تکمیل تکلیف" value={valueText(metrics.assignment_participation_percent, "%")} note={`${valueText(metrics.assignment_submissions_in_period)} ارسال از ${valueText(metrics.assignment_opportunities_in_period)} فرصت`} />
               <MetricCard label="مشارکت در آزمون" value={valueText(metrics.exam_participation_percent, "%")} note={`${valueText(metrics.exam_attempts_in_period)} تلاش از ${valueText(metrics.exam_opportunities_in_period)} فرصت`} />
             </div>
-          </section>
-          <section aria-labelledby="platform-report-announcements"><header><h3 id="platform-report-announcements">تحویل اطلاعیه‌ها</h3><p>ارسال یعنی یک اعلان درون‌سامانه‌ای برای یک حساب؛ گیرندگان یکتا ممکن است در چند اطلاعیه تکرار شوند.</p></header>
+          </section>}
+          {reportTab === "announcements" && <section aria-labelledby="platform-report-announcements"><header><h3 id="platform-report-announcements">تحویل اطلاعیه‌ها</h3><p>ارسال یعنی یک اعلان درون‌سامانه‌ای برای یک حساب؛ گیرندگان یکتا ممکن است در چند اطلاعیه تکرار شوند.</p></header>
             <div className="analytics-kpi-grid"><MetricCard label="کل ارسال‌ها" value={valueText(data.announcement_metrics?.deliveries)} note={`${valueText(data.announcement_metrics?.unique_recipients)} گیرندهٔ یکتا در بازه`} icon={<CampaignRounded />} /><MetricCard label="درصد مطالعه" value={valueText(data.announcement_metrics?.read_rate_percent, "%")} note={`${valueText(data.announcement_metrics?.read_deliveries)} خوانده از ${valueText(data.announcement_metrics?.deliveries)} ارسال`} icon={<MarkEmailReadRounded />} tone="success" /></div>
             <div className="analytics-platform-charts"><DonutChartCard title="وضعیت مطالعهٔ ارسال‌ها" rows={data.announcement_read_state || []} descriptions={{ read: "خوانده‌شده", unread: "خوانده‌نشده" }} palette={{ ...palette, read: palette.success, unread: palette.gold }} totalLabel={`${valueText(data.announcement_metrics?.deliveries)} ارسال در بازهٔ انتخابی`} /></div>
-          </section>
+          </section>}
         </div>}
       </>}
       {role === "institution" && <>
