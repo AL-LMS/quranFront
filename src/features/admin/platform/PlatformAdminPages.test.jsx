@@ -77,6 +77,18 @@ describe("platform application eligibility and role-specific details", () => {
     expect(screen.getByRole("button", { name: "تأیید مربی" })).toBeDisabled();
   });
 
+  it("shows server-projected profile completeness in rows and exposes an accessible mobile filter toggle", async () => {
+    api.platformApplications.mockResolvedValue({ items: [teacher], total: 1, page: 1, page_size: 20, pages: 1,
+      summary: { total: 1, pending: 1, rejected: 0, approved: 0, teacher: 1, institution: 0 } });
+    render(<MemoryRouter><PlatformAdminPages /></MemoryRouter>);
+    expect(await screen.findByText("تکمیل‌شده")).toBeInTheDocument();
+    expect(screen.getByText("پروفایل کامل")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "نمایش فیلترها" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "بستن فیلترها" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("supports search, role, sort, page parameters and direct account-detail links", async () => {
     render(<MemoryRouter initialEntries={["/platform?state=pending&role=teacher&page=2&application=teacher-id"]}><PlatformAdminPages /></MemoryRouter>);
     expect(await screen.findByRole("dialog", { name: "جزئیات درخواست" })).toBeInTheDocument();
