@@ -468,16 +468,33 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       const query = peerId ? `?peer_id=${encodeURIComponent(peerId)}` : "";
       return request(`/classes/${encodeURIComponent(classId)}/messages${query}`, { method: "POST", basePath: "/api/v2", body: { body } });
     },
-    async notifications({ page = 1, pageSize = 15 } = {}) {
-      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    async notifications({ page = 1, pageSize = 15, category = "all" } = {}) {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize), category });
       return request(`/notifications?${query}`, { basePath: "/api/v2/communication" });
     },
+    async notification(id) { return request(`/notifications/${encodeURIComponent(id)}`, { basePath: "/api/v2/communication" }); },
     async notificationUnreadCount() { return request("/notifications/unread-count", { basePath: "/api/v2/communication" }); },
     async markNotificationRead(notificationId) { return request(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: "POST", basePath: "/api/v2/communication", body: {} }); },
     async markAllNotificationsRead() { return request("/notifications/read-all", { method: "POST", basePath: "/api/v2/communication", body: {} }); },
     async createAnnouncement({ scope_type, scope_id, title, body, idempotency_key = newIdempotencyKey() }) {
       return request("/announcements", { method: "POST", basePath: "/api/v2/communication", body: { scope_type, scope_id: scope_id || null, idempotency_key, title, body } });
     },
+    async platformAnnouncements(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/announcements${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformAnnouncementCandidates(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/announcements/recipient-candidates${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async createPlatformAnnouncement(payload) { return request("/platform/announcements", { method: "POST", basePath: "/api/v2", body: { ...payload, idempotency_key: payload.idempotency_key || newIdempotencyKey() } }); },
+    async updatePlatformAnnouncement(id, payload) { return request(`/platform/announcements/${encodeURIComponent(id)}`, { method: "PUT", basePath: "/api/v2", body: payload }); },
+    async previewPlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/recipient-preview`, { basePath: "/api/v2" }); },
+    async publishPlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/publish`, { method: "POST", basePath: "/api/v2", body: {} }); },
+    async archivePlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/archive`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async csrf() {
       const payload = await request("/csrf");
       if (typeof payload?.csrf_token !== "string" || !payload.csrf_token) throw new Greenfield07ApiError(502, "invalid_response");

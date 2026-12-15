@@ -5,7 +5,7 @@ import { CommunicationCenter } from "./CommunicationCenter";
 import ClassMessagingPanel from "./ClassMessagingPanel";
 
 const api = vi.hoisted(() => ({
-  notifications: vi.fn(), notificationUnreadCount: vi.fn(), markNotificationRead: vi.fn(),
+  notifications: vi.fn(), notification: vi.fn(), notificationUnreadCount: vi.fn(), markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(), teacherWorkspace: vi.fn(),
   classMessages: vi.fn(), markClassMessagesRead: vi.fn(), sendClassMessage: vi.fn(),
 }));
@@ -18,6 +18,7 @@ describe("class communication and notification center", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.notifications.mockResolvedValue({ items: [], has_more: false });
+    api.notification.mockResolvedValue({ id: "note-a", title: "خبر", body: "متن", created_at: "2026-12-12T10:00:00Z" });
     api.notificationUnreadCount.mockResolvedValue({ unread_count: 0 });
     api.markNotificationRead.mockResolvedValue({ read: true });
     api.markAllNotificationsRead.mockResolvedValue({ marked_read: 0 });
@@ -36,6 +37,18 @@ describe("class communication and notification center", () => {
     expect(screen.getByText("۱")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /خواندن همه/ }));
     await waitFor(() => expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1));
+  });
+
+  it("filters categories, opens an authorized notification detail and persists its read state", async () => {
+    api.notifications.mockResolvedValue({ items: [{ id: "notice-a", kind: "announcement", title: "آغاز ثبت‌نام", body: "مهلت تا پایان هفته", created_at: "2026-12-12T10:00:00Z", read_at: null }], total: 1, has_more: false });
+    api.notification.mockResolvedValue({ id: "notice-a", kind: "announcement", title: "آغاز ثبت‌نام", body: "متن کامل اطلاعیه", created_at: "2026-12-12T10:00:00Z", read_at: null });
+    render(<MemoryRouter><CommunicationCenter role="student" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "اطلاعیه‌ها" }));
+    await waitFor(() => expect(api.notifications).toHaveBeenCalledWith({ page: 1, pageSize: 10, category: "announcements" }));
+    fireEvent.click(await screen.findByRole("button", { name: /آغاز ثبت‌نام/ }));
+    expect(await screen.findByText("متن کامل اطلاعیه")).toBeInTheDocument();
+    expect(api.notification).toHaveBeenCalledWith("notice-a");
+    expect(api.markNotificationRead).toHaveBeenCalledWith("notice-a");
   });
 
   it("offers teacher announcements only for classes returned by the real workspace API", async () => {

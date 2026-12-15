@@ -93,6 +93,24 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(options.headers["X-CSRF-Token"]).toBe("message-read-csrf");
     expect(JSON.parse(options.body)).toEqual({});
   });
+  it("uses platform announcement management reads and CSRF-protected mutations", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "notice-csrf" }) : json({ id: "announcement-a", status: "draft" }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformAnnouncements({ search: "آموزشی", status: "draft", page: 2, page_size: 10 });
+    await api.platformAnnouncement("announcement/a");
+    await api.platformAnnouncementCandidates({ search: "نام", page: 1, page_size: 20 });
+    await api.createPlatformAnnouncement({ title: "خبر", body: "متن", category: "education", priority: "normal", audience_type: "roles", roles: ["student"], account_ids: [] });
+    await api.updatePlatformAnnouncement("announcement-a", { title: "خبر تازه", body: "متن", category: "general", priority: "important", audience_type: "all", roles: [], account_ids: [] });
+    await api.previewPlatformAnnouncement("announcement-a");
+    await api.publishPlatformAnnouncement("announcement-a");
+    await api.archivePlatformAnnouncement("announcement-a");
+    const paths = fetcher.mock.calls.map(([path]) => path);
+    expect(paths).toContain("/api/v2/platform/announcements?search=%D8%A2%D9%85%D9%88%D8%B2%D8%B4%DB%8C&status=draft&page=2&page_size=10");
+    expect(paths).toContain("/api/v2/platform/announcements/recipient-candidates?search=%D9%86%D8%A7%D9%85&page=1&page_size=20");
+    const writes = fetcher.mock.calls.filter(([path, options]) => options.method === "POST" || options.method === "PUT");
+    expect(writes.length).toBe(4);
+    expect(writes.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "notice-csrf")).toBe(true);
+  });
   it("uses cookie credentials, obtains CSRF, never sends role or account identity, and accepts only no-bearer session responses", async () => {
     const fetcher = vi.fn(async (path) => {
       if (path.endsWith("/csrf")) return json({ csrf_token: "csrf-memory" });

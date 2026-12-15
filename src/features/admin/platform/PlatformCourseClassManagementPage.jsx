@@ -12,12 +12,17 @@ import "./platformCourseClassManagementPage.css";
 const api = createGreenfield07HttpApi();
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const nf = new Intl.NumberFormat("fa-IR");
-const courseStatus = { draft: ["پیش‌نویس", "neutral"], published: ["منتشرشده در چرخهٔ آموزشی", "positive"] };
+const courseStatus = { draft: ["پیش‌نویس", "neutral"], published: ["فعال آموزشی", "positive"] };
 const classStatus = { draft: ["پیش‌نویس", "neutral"], scheduled: ["برنامه‌ریزی‌شده", "positive"], cancelled: ["لغوشده", "danger"] };
 const publicationStatus = { not_submitted: ["ارسال نشده", "neutral"], pending: ["در انتظار بررسی", "warning"], approved: ["تأییدشده", "positive"], rejected: ["نیازمند اصلاح", "danger"], revoked: ["انتشار لغوشده", "danger"] };
 const defaults = { search: "", owner_type: "", status: "", publication_status: "", sort: "created_at", direction: "desc", page: "1", page_size: "20" };
 const badge = (value, map) => { const [label, tone] = map[value] || ["نامشخص", "neutral"]; return <StatusBadge tone={tone}>{label}</StatusBadge>; };
 const shortId = (id) => id ? <bdi dir="ltr">{`${id.slice(0, 8)}…`}</bdi> : "—";
+function CapacityIndicator({ used = 0, capacity = 0 }) {
+  const total = Math.max(0, Number(capacity) || 0); const value = Math.max(0, Number(used) || 0);
+  const percent = total ? Math.min(100, Math.round((value / total) * 100)) : 0;
+  return <span className="platform-capacity" aria-label={`${nf.format(value)} ثبت‌نام از ظرفیت ${nf.format(total)}`}><span>{nf.format(value)} / {nf.format(total)}</span><i aria-hidden="true"><b style={{ width: `${percent}%` }} /></i></span>;
+}
 
 export default function PlatformCourseClassManagementPage({ kind }) {
   const isCourse = kind === "courses";
@@ -85,7 +90,7 @@ export default function PlatformCourseClassManagementPage({ kind }) {
     {key:"institution_name",label:"مؤسسه",render:(r)=>r.institution_id?<Link to={`${ROOT}/platform/institutions?entity=${encodeURIComponent(r.institution_id)}`}>{r.institution_name||shortId(r.institution_id)}</Link>:"دورهٔ مستقل"},
     {key:"teacher_name",label:"مربی",render:(r)=>r.assigned_teacher_account_id?<Link to={`${ROOT}/platform/teachers?entity=${encodeURIComponent(r.assigned_teacher_account_id)}`}>{r.teacher_name||shortId(r.assigned_teacher_account_id)}</Link>:"تعیین نشده"},
     {key:"schedule",label:"برنامه",render:(r)=>`${formatIsoDatePersian(r.start_date)} – ${formatIsoDatePersian(r.end_date)}`},
-    {key:"capacity",label:"ظرفیت / ثبت‌نام",render:(r)=>`${nf.format(r.capacity)} / ${nf.format(r.enrollment_count)}`},
+    {key:"capacity",label:"ثبت‌نام / ظرفیت",render:(r)=><CapacityIndicator used={r.enrollment_count} capacity={r.capacity}/>},
     {key:"status",label:"وضعیت",render:(r)=>badge(r.status,classStatus)},
   ];
   const title = isCourse ? "مدیریت دوره‌ها" : "مدیریت کلاس‌ها";
@@ -99,7 +104,7 @@ export default function PlatformCourseClassManagementPage({ kind }) {
       <button className="platform-course-filter-toggle" type="button" aria-expanded={advancedOpen} onClick={()=>setAdvancedOpen((value)=>!value)}>فیلترهای بیشتر</button>
       <div className={`platform-course-advanced ${advancedOpen?"open":""}`}>
         {isCourse && !reviewMode && <label>نوع مالکیت<select value={current.owner_type} onChange={(e)=>change("owner_type",e.target.value)}><option value="">همه</option><option value="institution">مؤسسه</option><option value="teacher">مربی مستقل</option></select></label>}
-        {reviewMode ? <label>وضعیت بررسی<select value={current.publication_status||current.status} onChange={(e)=>change("status",e.target.value)}><option value="">همهٔ موارد</option><option value="pending">در انتظار بررسی</option><option value="approved">تأییدشده</option><option value="rejected">نیازمند اصلاح</option><option value="revoked">لغوشده</option></select></label> : <label>وضعیت<select value={current.status} onChange={(e)=>change("status",e.target.value)}><option value="">همه</option>{(isCourse?[["draft","پیش‌نویس"],["published","منتشرشده در چرخهٔ آموزشی"]]:[["draft","پیش‌نویس"],["scheduled","برنامه‌ریزی‌شده"],["cancelled","لغوشده"]]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
+        {reviewMode ? <label>وضعیت بررسی<select value={current.publication_status||current.status} onChange={(e)=>change("status",e.target.value)}><option value="">همهٔ موارد</option><option value="pending">در انتظار بررسی</option><option value="approved">تأییدشده</option><option value="rejected">نیازمند اصلاح</option><option value="revoked">لغوشده</option></select></label> : <label>وضعیت دوره<select value={current.status} onChange={(e)=>change("status",e.target.value)}><option value="">همه</option>{(isCourse?[["draft","پیش‌نویس"],["published","فعال آموزشی"]]:[["draft","پیش‌نویس"],["scheduled","برنامه‌ریزی‌شده"],["cancelled","لغوشده"]]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
         {isCourse&&!reviewMode&&<label>انتشار عمومی<select value={current.publication_status} onChange={(e)=>change("publication_status",e.target.value)}><option value="">همه</option>{Object.entries(publicationStatus).map(([v,[l]])=><option key={v} value={v}>{l}</option>)}</select></label>}
         <label>مرتب‌سازی<select value={selectedSort} onChange={(e)=>change("sort",e.target.value)}>{(reviewMode?[["submitted_at","تاریخ ارسال"],["title","عنوان"],["status","وضعیت"]]:isCourse?[["created_at","تاریخ ایجاد"],["title","عنوان"],["status","وضعیت"],["classes","تعداد کلاس"]]:[["created_at","تاریخ ایجاد"],["title","عنوان"],["start_date","شروع"],["capacity","ظرفیت"],["enrollments","ثبت‌نام"]]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         <label>ترتیب<select value={current.direction} onChange={(e)=>change("direction",e.target.value)}><option value="desc">نزولی</option><option value="asc">صعودی</option></select></label>
@@ -112,7 +117,7 @@ export default function PlatformCourseClassManagementPage({ kind }) {
       <DataTable className="platform-course-table" columns={columns} rows={data.items} rowKey={(r)=>r.id||r.course_id||r.event_id}/>
       <div className="platform-course-mobile">{data.items.map((row)=><article className="platform-course-card" key={row.id||row.course_id||row.event_id}>
         <button type="button" className="platform-course-open" onClick={()=>open(row)}>{row.title}</button>
-        {isCourse && reviewMode ? <><div>{badge(row.event_type,publicationStatus)} {badge(row.course_status,courseStatus)}</div><p>{row.owner_type==="teacher"?`مربی: ${row.teacher_name||"نام ثبت نشده"}`:`مؤسسه: ${row.institution_name||"نام ثبت نشده"}`}</p><small>{row.category||"دسته‌بندی ثبت نشده"} · {formatIsoDatePersian(row.created_at?.slice(0,10))}</small></> : isCourse? <><div>{badge(row.status,courseStatus)} {badge(row.publication_status,publicationStatus)}</div><p>{row.owner_type==="teacher"?`مربی: ${row.teacher_name||"نام ثبت نشده"}`:`مؤسسه: ${row.institution_name||"نام ثبت نشده"}`}</p><small>{row.category||"دسته‌بندی ثبت نشده"} · {nf.format(row.class_count||0)} کلاس · {formatIsoDatePersian(row.created_at?.slice(0,10))}</small></> : <><p>{row.course_title}</p><div>{badge(row.status,classStatus)}</div><small>{row.institution_name||"دورهٔ مستقل"} · {row.teacher_name||"مربی تعیین نشده"}</small><small>{formatIsoDatePersian(row.start_date)} – {formatIsoDatePersian(row.end_date)} · ظرفیت {nf.format(row.capacity)} · ثبت‌نام {nf.format(row.enrollment_count)}</small></>}
+        {isCourse && reviewMode ? <><div>{badge(row.event_type,publicationStatus)} {badge(row.course_status,courseStatus)}</div><p>{row.owner_type==="teacher"?`مربی: ${row.teacher_name||"نام ثبت نشده"}`:`مؤسسه: ${row.institution_name||"نام ثبت نشده"}`}</p><small>{row.category||"دسته‌بندی ثبت نشده"} · {formatIsoDatePersian(row.created_at?.slice(0,10))}</small></> : isCourse? <><div>{badge(row.status,courseStatus)} {badge(row.publication_status,publicationStatus)}</div><p>{row.owner_type==="teacher"?`مربی: ${row.teacher_name||"نام ثبت نشده"}`:`مؤسسه: ${row.institution_name||"نام ثبت نشده"}`}</p><small>{row.category||"دسته‌بندی ثبت نشده"} · {nf.format(row.class_count||0)} کلاس · {formatIsoDatePersian(row.created_at?.slice(0,10))}</small></> : <><p>{row.course_title}</p><div>{badge(row.status,classStatus)}</div><small>{row.institution_name||"دورهٔ مستقل"} · {row.teacher_name||"مربی تعیین نشده"}</small><small>{formatIsoDatePersian(row.start_date)} – {formatIsoDatePersian(row.end_date)} · <CapacityIndicator used={row.enrollment_count} capacity={row.capacity}/></small></>}
       </article>)}</div>
       {data.pages>1&&<nav className="platform-course-pagination" aria-label="صفحه‌های فهرست"><button type="button" disabled={Number(current.page)<=1} onClick={()=>updateQuery({page:String(Number(current.page)-1)},false)}>صفحهٔ قبل</button><span>صفحهٔ {nf.format(Number(current.page))} از {nf.format(data.pages)}</span><button type="button" disabled={Number(current.page)>=data.pages} onClick={()=>updateQuery({page:String(Number(current.page)+1)},false)}>صفحهٔ بعد</button></nav>}
     </>}

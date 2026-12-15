@@ -52,7 +52,7 @@ describe("platform course and class management",()=>{
     await screen.findByRole("dialog",{name:"جزئیات دوره"});
     expect(api.platformCoursePublications).toHaveBeenCalled();
     expect(screen.getAllByText("نیازمند اصلاح").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("منتشرشده در چرخهٔ آموزشی").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("فعال آموزشی").length).toBeGreaterThan(0);
     const feedback=screen.getByLabelText("بازخورد بررسی");
     const reject=screen.getByRole("button",{name:"رد با بازخورد"});
     expect(reject).toBeDisabled();
