@@ -14,6 +14,7 @@ import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
 import CampaignRounded from "@mui/icons-material/CampaignRounded";
 import SchoolRounded from "@mui/icons-material/SchoolRounded";
+import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
@@ -21,6 +22,7 @@ import PlatformAccountsPage from "../admin/platform/PlatformAccountsPage";
 import PlatformEntityManagementPage from "../admin/platform/PlatformEntityManagementPage";
 import PlatformCourseClassManagementPage from "../admin/platform/PlatformCourseClassManagementPage";
 import PlatformAnnouncementManagementPage from "../admin/platform/PlatformAnnouncementManagementPage";
+import PlatformAdminReportsPage from "../admin/platform/PlatformAdminReportsPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
@@ -586,7 +588,7 @@ function PlatformAdminLayout() {
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
   const overviewPath = `${ROOT}/platform/overview`;
   return <AuthenticatedAppShell root={ROOT} homePath={overviewPath} role="platform_admin" roleLabel="مدیر سامانه" accountLabel="مدیر سامانه" error={error} logoutBusy={busy} onLogout={logout}
-    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }, { to: `${ROOT}/platform/institutions`, label: "مدیریت مؤسسه‌ها", icon: <AccountBalanceOutlined />, end: false }, { to: `${ROOT}/platform/teachers`, label: "مدیریت مربیان", icon: <SchoolRounded />, end: false }, { to: `${ROOT}/platform/courses`, label: "مدیریت دوره‌ها", icon: <MenuBookRounded />, end: false }, { to: `${ROOT}/platform/classes`, label: "مدیریت کلاس‌ها", icon: <EventNoteRounded />, end: false }, { to: `${ROOT}/platform/announcements`, label: "مدیریت اطلاعیه‌ها", icon: <CampaignRounded />, end: false }] }>
+    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform/reports`, label: "آمار و گزارش‌ها", icon: <QueryStatsRounded />, end: false }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }, { to: `${ROOT}/platform/institutions`, label: "مدیریت مؤسسه‌ها", icon: <AccountBalanceOutlined />, end: false }, { to: `${ROOT}/platform/teachers`, label: "مدیریت مربیان", icon: <SchoolRounded />, end: false }, { to: `${ROOT}/platform/courses`, label: "مدیریت دوره‌ها", icon: <MenuBookRounded />, end: false }, { to: `${ROOT}/platform/classes`, label: "مدیریت کلاس‌ها", icon: <EventNoteRounded />, end: false }, { to: `${ROOT}/platform/announcements`, label: "مدیریت اطلاعیه‌ها", icon: <CampaignRounded />, end: false }] }>
     <Outlet />
   </AuthenticatedAppShell>;
 }
@@ -689,7 +691,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
     <Route path="application" element={<ApplicantLayout />}><Route index element={<ApplicantApplicationPage />} /></Route>
-    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /><Route path="courses" element={<PlatformCourseClassManagementPage kind="courses" />} /><Route path="classes" element={<PlatformCourseClassManagementPage kind="classes" />} /><Route path="announcements" element={<PlatformAnnouncementManagementPage />} /></Route>
+    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="reports" element={<PlatformAdminReportsPage />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /><Route path="courses" element={<PlatformCourseClassManagementPage kind="courses" />} /><Route path="classes" element={<PlatformCourseClassManagementPage kind="classes" />} /><Route path="announcements" element={<PlatformAnnouncementManagementPage />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

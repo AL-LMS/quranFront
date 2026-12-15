@@ -14,7 +14,7 @@ const draft = { id: "notice-a", title: "آغاز ثبت‌نام", body: "مهل
 describe("platform announcement management", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.platformAnnouncements.mockResolvedValue({ items: [draft], total: 1, pages: 1, summary: { total: 5, drafts: 1, published: 3, archived: 1, recipients: 30, read_count: 21, unread_count: 9 } });
+    api.platformAnnouncements.mockResolvedValue({ items: [draft], total: 1, pages: 1, summary: { total: 5, drafts: 1, published: 3, archived: 1, deliveries: 30, unique_recipients: 26, read_count: 21, unread_count: 9 } });
     api.platformAnnouncement.mockResolvedValue(draft);
     api.platformAnnouncementCandidates.mockResolvedValue({ items: [{ account_id: "student-a", primary_role: "student", display_name: "قرآن‌آموز الف" }], total: 1, pages: 1 });
     api.createPlatformAnnouncement.mockResolvedValue({ id: "notice-a", status: "draft" });
@@ -47,5 +47,18 @@ describe("platform announcement management", () => {
     fireEvent.click(screen.getByRole("button", { name: "انتشار", exact: true }));
     await waitFor(() => expect(api.publishPlatformAnnouncement).toHaveBeenCalledWith("notice-a"));
     expect(await screen.findByRole("status")).toHaveTextContent("اطلاعیه برای ۱۲ گیرنده منتشر شد.");
+  });
+
+  it("distinguishes announcement priority, deliveries, unique recipients and read percentage", async () => {
+    api.platformAnnouncements.mockResolvedValueOnce({
+      items: [{ ...draft, status: "published", priority: "important", recipient_count: 4, delivery_count: 4, unique_recipient_count: 3, read_count: 2, unread_count: 2, read_percent: 50 }],
+      total: 1, pages: 1, summary: { total: 1, drafts: 0, published: 1, archived: 0, deliveries: 4, unique_recipients: 3, read_count: 2, unread_count: 2 },
+    });
+    render(<MemoryRouter><PlatformAnnouncementManagementPage /></MemoryRouter>);
+    expect(await screen.findAllByText("مهم")).not.toHaveLength(0);
+    expect(screen.getAllByText("۵۰٪").length).toBeGreaterThan(0);
+    expect(screen.getByText("کل ارسال‌ها")).toBeTruthy();
+    expect(screen.getByText("گیرندگان یکتا")).toBeTruthy();
+    expect(screen.getByText("۳ گیرندهٔ یکتا")).toBeTruthy();
   });
 });

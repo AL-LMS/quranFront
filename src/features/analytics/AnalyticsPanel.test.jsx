@@ -51,6 +51,30 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getByText("جمع کل · افزوده در این بازه: ۲")).toBeTruthy();
   });
 
+  it("renders aggregate platform reports with explicit definitions and no fabricated zero denominators", async () => {
+    api.platformAnalytics.mockResolvedValueOnce({
+      scope: "platform", period: { from: "2026-12-01", to: "2026-12-12" },
+      metrics: { accounts: 12, accounts_in_period: 2, institutions: 0, teachers: 1, courses: 2, classes: 3, enrollments: 4, capacity_utilization_percent: null, assignment_opportunities_in_period: 0, assignment_submissions_in_period: 0, assignment_participation_percent: null, exam_opportunities_in_period: 0, exam_attempts_in_period: 0, exam_participation_percent: null, attendance_marks_in_period: 0 },
+      role_distribution: [{ label: "student", value: 7 }, { label: "platform_admin", value: 1 }],
+      application_status: [{ label: "pending", value: 2 }, { label: "approved", value: 3 }, { label: "rejected", value: 1 }],
+      account_growth: [{ date: "2026-12-10", value: 2 }], account_status: [{ label: "active", value: 12 }],
+      phone_verification: [{ label: "verified", value: 12 }], teacher_affiliation: [{ label: "independent", value: 1 }],
+      course_lifecycle: [{ label: "published", value: 2 }], course_publication: [{ label: "approved", value: 1 }],
+      class_lifecycle: [{ label: "scheduled", value: 3 }], attendance_status_in_period: [],
+      assignment_participation: [{ label: "opportunities", value: 0 }, { label: "submissions", value: 0 }],
+      exam_participation: [{ label: "opportunities", value: 0 }, { label: "attempts", value: 0 }],
+      announcement_read_state: [], announcement_metrics: { deliveries: 0, unique_recipients: 0, read_deliveries: 0, read_rate_percent: null },
+      capacity: { total_capacity: 0, enrolled: 4 }, definitions: { missing_values: "null is unavailable, not zero" },
+    });
+    render(<ThemeProvider><MemoryRouter><AnalyticsPanel role="platform_admin" reportMode /></MemoryRouter></ThemeProvider>);
+    expect(await screen.findByRole("heading", { name: "حساب‌ها، فعال‌سازی و تلفن" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "دوره‌ها، کلاس‌ها و ظرفیت" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "مشارکت آموزشی" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "تحویل اطلاعیه‌ها" })).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.getByText(/بدون درصد رشد برآوردی/)).toBeTruthy();
+  });
+
   it("applies a real seven-day range and uses it for the CSV link", async () => {
     renderAnalytics("platform_admin");
     await screen.findByText("شاخص‌های سامانه");
