@@ -1,4 +1,45 @@
 .g08-course-classes-link{display:inline-flex;align-items:center;gap:8px;margin:6px 0 16px;padding:10px 14px;border:1px solid #e1def8;border-radius:12px;background:#EFEDFF;color:#5146C5;font-weight:700;text-decoration:none}
+.institution-class-workspace-tabs{display:flex;gap:8px;max-width:100%;margin:4px 0 20px;padding:6px;overflow-x:auto;border:1px solid var(--al-color-border);border-radius:16px;background:var(--al-color-surface);scrollbar-width:thin;scroll-snap-type:x proximity}
+.institution-class-workspace-tabs button{flex:0 0 auto;min-height:44px;padding:9px 14px;border:1px solid transparent;border-radius:11px;color:var(--al-color-muted);background:transparent;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer;scroll-snap-align:start}
+.institution-class-workspace-tabs button:hover{color:var(--al-color-primary-dark);background:var(--al-color-surface-subtle)}
+.institution-class-workspace-tabs button.is-active{color:#fff;background:var(--al-color-primary);box-shadow:0 5px 14px rgb(81 70 197 / 18%)}
+.institution-class-workspace-tabs button:focus-visible{outline:3px solid #b0a9ff;outline-offset:2px}
+.institution-class-workspace-panel{min-width:0;margin:0 0 22px;padding:clamp(16px,2.4vw,25px);border:1px solid var(--al-color-border);border-radius:20px;background:var(--al-color-surface);color:var(--al-color-text);box-shadow:var(--al-shadow-card)}
+.institution-class-workspace-panel h2{margin:0 0 10px;color:var(--al-color-text);font-size:clamp(18px,2vw,22px)}
+.institution-class-workspace-panel h3{margin:0 0 8px;color:var(--al-color-text);font-size:16px}
+.institution-class-workspace-panel p,.institution-class-workspace-panel small{color:var(--al-color-muted);line-height:1.9}
+.institution-class-workspace-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.institution-class-workspace-panel-heading h2{margin:0}
+.institution-class-workspace-panel-heading>span{color:var(--al-color-muted);font-size:13px;font-weight:700;white-space:nowrap}
+.g08-class-overview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding-bottom:18px;border-bottom:1px solid var(--al-color-border)}
+.g08-class-overview-heading h2{margin:4px 0 6px;font-size:clamp(22px,3vw,30px)}
+.g08-class-overview-heading p{margin:0;color:var(--al-color-muted)}
+.institution-class-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.institution-class-overview-metrics>article{min-width:0;display:grid;align-content:start;gap:7px;padding:16px;border:1px solid var(--al-color-border);border-radius:15px;background:var(--al-color-surface-subtle)}
+.institution-class-overview-metrics>article>span{color:var(--al-color-muted);font-size:13px;font-weight:700}
+.institution-class-overview-metrics>article>strong{color:var(--al-color-text);font-size:clamp(20px,2.3vw,27px);line-height:1.35;overflow-wrap:anywhere}
+.institution-class-overview-metrics>article>small{font-size:12px}
+.institution-class-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.institution-class-summary-grid>section{min-width:0;padding:16px;border:1px solid var(--al-color-border);border-radius:15px;background:var(--al-color-surface)}
+.institution-class-summary-grid p{margin:0 0 6px;color:var(--al-color-text);line-height:1.9;overflow-wrap:anywhere}
+.institution-class-summary-grid small{font-size:12px}
+.institution-workspace-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.institution-workspace-records>article,.institution-session-attendance-list>article{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:15px;border:1px solid var(--al-color-border);border-radius:14px;background:var(--al-color-surface-subtle);color:var(--al-color-text)}
+.institution-workspace-records>article strong,.institution-session-attendance-list>article strong{color:var(--al-color-text);font-size:15px;overflow-wrap:anywhere}
+.institution-workspace-records>article span,.institution-workspace-records>article small,.institution-session-attendance-list>article span,.institution-session-attendance-list>article small{color:var(--al-color-muted);line-height:1.8}
+.institution-session-attendance-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.institution-learning-metrics .institution-class-overview-metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.g08-class-jalali-date{width:100%;min-height:48px;padding:10px 13px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+.g08-class-date-grid .DatePicker{display:block;width:100%}
+.g08-class-date-grid .DatePicker__input{width:100%;min-height:48px;border-radius:12px;color:var(--al-color-text);font:inherit}
+.g08-class-date-grid label{display:grid;gap:8px}
+.institution-class-workspace-panel .al-empty-state{margin-top:14px}
+@media(max-width:1050px){.institution-class-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.institution-class-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.institution-class-workspace-tabs{margin-inline:-4px;border-radius:13px}.institution-class-workspace-tabs button{min-height:42px;padding:8px 12px;font-size:13px}.institution-class-workspace-panel{padding:16px;border-radius:16px}.institution-class-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.institution-class-overview-metrics>article{padding:12px}.institution-class-overview-metrics>article>span{font-size:12px}.institution-class-overview-metrics>article>strong{font-size:20px}.institution-class-summary-grid,.institution-workspace-records,.institution-session-attendance-list{grid-template-columns:1fr}.g08-class-overview-heading{align-items:flex-start}.institution-class-workspace-panel-heading{align-items:flex-start}.g08-class-jalali-date{min-height:46px}}
+:root[data-al-theme="dark"] .institution-class-workspace-panel{background:var(--al-color-surface);border-color:var(--al-color-border);color:var(--al-color-text)}
+:root[data-al-theme="dark"] .institution-class-workspace-tabs button.is-active{color:#fff;background:#5146C5}
+:root[data-al-theme="dark"] .institution-class-overview-metrics>article,:root[data-al-theme="dark"] .institution-workspace-records>article,:root[data-al-theme="dark"] .institution-session-attendance-list>article{background:var(--al-color-surface-subtle);border-color:var(--al-color-border)}
+:root[data-al-theme="dark"] .g08-class-jalali-date,:root[data-al-theme="dark"] .g08-class-date-grid .DatePicker__input{background:var(--al-color-surface-subtle);color:var(--al-color-text);border-color:var(--al-color-border)}
 .g08-class-course-picker{max-width:660px}
 .g08-class-form{max-width:900px}
 .g08-class-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}

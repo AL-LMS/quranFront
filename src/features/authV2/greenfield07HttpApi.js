@@ -388,11 +388,12 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminInstitutions() { return request("/institutions", { basePath: "/api/v2/admin" }); },
     async adminScopedInstitution(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { basePath: "/api/v2/admin" }); },
     async adminScopedSummary(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/dashboard-summary`, { basePath: "/api/v2/admin" }); },
-    async adminScopedMembers(institutionId, { page = 1, pageSize = 25, status, role, search, sort = "joined_at", direction = "desc" } = {}) {
+    async adminScopedMembers(institutionId, { page = 1, pageSize = 25, status, role, search, name, sort = "joined_at", direction = "desc" } = {}) {
       const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (status) query.set("status", status);
       if (role) query.set("role", role);
       if (search) query.set("search", search);
+      if (name) query.set("name", name);
       query.set("sort", sort); query.set("direction", direction);
       return request(`/institutions/${encodeURIComponent(institutionId)}/members?${query}`, { basePath: "/api/v2/admin" });
     },
@@ -445,6 +446,9 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     },
     async adminCourseClass(institutionId, courseId, classId) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/admin" });
+    },
+    async adminInstitutionClassLearningWorkspace(institutionId, classId) {
+      return request(`/institutions/${encodeURIComponent(institutionId)}/classes/${encodeURIComponent(classId)}/learning-workspace`, { basePath: "/api/v2/admin" });
     },
     async adminCreateClass(institutionId, courseId, payload) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/admin", body: payload });
