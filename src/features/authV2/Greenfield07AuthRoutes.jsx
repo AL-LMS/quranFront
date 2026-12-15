@@ -33,6 +33,7 @@ import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } fr
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
 import InstitutionReports from "../admin/greenfield08/InstitutionReports";
+import InstitutionCommunication from "../admin/greenfield08/InstitutionCommunication";
 import InstitutionDashboard from "../admin/greenfield08/InstitutionDashboard";
 import { AuthShell, Brand, Feedback, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
 import OtpCodeField from "./OtpCodeField";
@@ -628,6 +629,7 @@ export default function Greenfield07AuthRoutes() {
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="reports" element={<InstitutionReports />} />
+      <Route path="communication" element={<InstitutionCommunication />} />
       <Route path="institution" element={<InstitutionDetails />} />
       <Route path="members" element={<InstitutionMembers />} />
       <Route path="members/invitations" element={<InstitutionInvitations />} />

@@ -137,7 +137,11 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
-  const reportTabs = [
+  const [filtersOpen, setFiltersOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 700);
+  const reportTabs = role === "institution" ? [
+    ["overview", "نمای کلی"], ["enrollment", "ثبت‌نام"], ["attendance", "حضور و غیاب"],
+    ["progress", "پیشرفت یادگیری"], ["class-performance", "عملکرد کلاس‌ها"],
+  ] : [
     ["overview", "نمای کلی"], ["accounts", "حساب‌ها"], ["institutions", "مؤسسه‌ها و مربیان"],
     ["education", "آموزش"], ["learning", "عملکرد یادگیری"], ["announcements", "اطلاعیه‌ها"],
   ];
@@ -165,6 +169,12 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     activeReportTabRef.current?.scrollIntoView?.({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest", inline: "nearest" });
   }, [reportMode, reportTab]);
+  useEffect(() => {
+    if (!reportMode) return undefined;
+    const expandDesktopFilters = () => { if (window.innerWidth > 700) setFiltersOpen(true); };
+    window.addEventListener("resize", expandDesktopFilters);
+    return () => window.removeEventListener("resize", expandDesktopFilters);
+  }, [reportMode]);
   const courses = [...new Map(options.map((row) => [row.course_id, { id: row.course_id, title: row.course_title }])).values()];
   const classes = options.filter((row) => !courseId || row.course_id === courseId);
   const metrics = data?.metrics || {};
@@ -207,8 +217,9 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
     <header className="analytics-heading"><div><h2 id={`analytics-title-${role}`}>{role === "platform_admin" ? "شاخص‌های سامانه" : "تحلیل و گزارش"}</h2></div>
       {exportUrl && <a className="analytics-export" href={exportUrl} download>دریافت CSV</a>}
     </header>
+    <details className={`analytics-report-filter-details${reportMode ? "" : " analytics-filter-summary-hidden"}`} open={!reportMode || filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}><summary>فیلترهای گزارش</summary>
     <FilterBar className="analytics-filters" onSubmit={submit}>
-      <label className="analytics-date-range-label">بازهٔ زمانی شمسی<DatePicker value={draftRange} onChange={setDraftRange} locale="fa" calendarPopperPosition="bottom" inputPlaceholder="انتخاب از تاریخ تا تاریخ" inputClassName="analytics-persian-date-input" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" maximumDate={isoDateToJalaliDay(today())} /></label>
+      <label className="analytics-date-range-label">بازهٔ زمانی شمسی<DatePicker value={draftRange} onChange={setDraftRange} locale="fa" calendarPopperPosition={reportMode ? "auto" : "bottom"} inputPlaceholder="انتخاب از تاریخ تا تاریخ" inputClassName="analytics-persian-date-input" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" maximumDate={isoDateToJalaliDay(today())} /></label>
       {role === "platform_admin" && data?.period && <span className="analytics-period-note">بازهٔ گزارش: {formatIsoDatePersian(data.period.from)} تا {formatIsoDatePersian(data.period.to)}</span>}
       {role !== "platform_admin" && <><label>دوره<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setClassId(""); }}><option key="all-courses" value="">همهٔ دوره‌ها</option>{courses.map((course) => <option key={course.id || course.title} value={course.id}>{course.title}</option>)}</select></label>
         <label>کلاس<select value={classId} onChange={(event) => { const id = event.target.value; setClassId(id); if (id) load({ ...filters, classId: id }); else load({ ...filters, classId: undefined }); }}><option key="all-classes" value="">همهٔ کلاس‌ها</option>{classes.map((row) => <option key={row.class_id || row.class_title} value={row.class_id}>{row.class_title}</option>)}</select></label></>}
@@ -217,6 +228,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
       </div>
       <button type="submit" disabled={loading || !jalaliDayToIsoDate(draftRange.from) || !jalaliDayToIsoDate(draftRange.to) || jalaliDayToIsoDate(draftRange.from) > jalaliDayToIsoDate(draftRange.to)}>اعمال فیلتر</button>
     </FilterBar>
+    </details>
     {reportMode && <><nav className="analytics-report-tabs" aria-label="بخش‌های گزارش" role="tablist">{reportTabs.map(([key, label]) => <button key={key} ref={reportTab === key ? activeReportTabRef : undefined} type="button" role="tab" aria-selected={reportTab === key} className={reportTab === key ? "active" : ""} onClick={() => chooseReportTab(key)}>{label}</button>)}</nav><p className="analytics-tab-hint">برای دیدن بخش‌های دیگر، افقی جابه‌جا شوید</p></>}
     {loading && <Skeleton className="analytics-dashboard-skeleton" lines={5} label="در حال دریافت گزارش سامانه" />}
     {error && <ErrorState title="گزارش اکنون در دسترس نیست" description={error} onRetry={() => load()} retrying={loading} />}
@@ -277,7 +289,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
           </section>}
         </div>}
       </>}
-      {role === "institution" && <>
+      {role === "institution" && (!reportMode || reportTab === "overview") && <>
         <div className="analytics-kpi-grid">
           <MetricCard label="کلاس‌ها" value={valueText(metrics.class_count)} />
           <MetricCard label="مربیان فعال در کلاس‌ها" value={valueText(metrics.active_teacher_count)} />
@@ -287,8 +299,25 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
           <MetricCard label="تکمیل تکلیف‌ها" value={valueText(metrics.assignment_completion?.completion_percent, "%")} note={`${valueText(metrics.assignment_completion?.completed)} از ${valueText(metrics.assignment_completion?.expected)}`} />
           <MetricCard label="میانگین عملکرد آموزشی" value={scoreText(metrics.educational_performance?.mean_score_20)} note={`${valueText(metrics.educational_performance?.graded_outcomes)} نتیجهٔ منتشرشده`} />
         </div>
-        <TrendChart rows={data.enrollment_trend || []} title="روند ثبت‌نام قرآن‌آموزان" />
+        <TrendChart rows={data.enrollment_trend || []} title="روند ثبت‌نام‌های کلاسی" />
       </>}
+      {role === "institution" && reportMode && reportTab !== "overview" && <div className="analytics-report-sections institution-report-sections">
+        {reportTab === "enrollment" && <section><header><h3>ثبت‌نام و ظرفیت کلاس‌ها</h3><p>ثبت‌نام‌ها شمار عضویت در کلاس هستند، نه شمار قرآن‌آموزان یکتا؛ ظرفیت، نمای کلاس‌های فیلترشده است.</p></header>
+          <div className="analytics-kpi-grid"><MetricCard label="ثبت‌نام فعال" value={valueText(metrics.enrolled)} note="جمع ثبت‌نام‌های پذیرفته‌شده" icon={<HowToRegOutlined />} tone="success" /><MetricCard label="ظرفیت کل" value={valueText(metrics.capacity)} note="صندلی کلاس‌های فیلترشده" icon={<ClassOutlined />} /><MetricCard label="بهره‌برداری ظرفیت" value={valueText(metrics.capacity_percent, "%")} note="ثبت‌نام فعال تقسیم بر ظرفیت کل" /></div>
+          <TrendChart rows={data.enrollment_trend || []} title="ثبت‌نام‌های جدید در بازه" />
+        </section>}
+        {reportTab === "attendance" && <section><header><h3>حضور و غیاب کلاس‌ها</h3><p>نرخ حضور از علامت‌های ثبت‌شده محاسبه می‌شود؛ موارد ثبت‌نشده در نرخ غیبت وارد نمی‌شوند.</p></header>
+          <div className="analytics-kpi-grid"><MetricCard label="نرخ حضور به‌موقع یا حاضر" value={valueText(attendance.attendance_rate_percent, "%")} note={`${valueText(attendance.present)} حاضر و ${valueText(attendance.late)} با تأخیر از ${valueText(attendance.recorded)} علامت ثبت‌شده`} icon={<HowToRegOutlined />} tone="success" /><MetricCard label="مورد ثبت‌نشده" value={valueText(attendance.unrecorded)} note="جلسه‌های پایان‌یافتهٔ غیرلغوشده" /><MetricCard label="غایب" value={valueText(attendance.absent)} note="علامت غیبت ثبت‌شده" /></div>
+          {!attendance.expected && <EmptyState title="دادهٔ حضور در این فیلتر موجود نیست" description="جلسه‌های برگزارنشده یا لغوشده در مخرج محاسبه نیستند." />}
+        </section>}
+        {reportTab === "progress" && <section><header><h3>پیشرفت یادگیری</h3><p>کارنامه بر اساس نتایج منتشرشده است؛ نتیجهٔ مفقود یا منتشرنشده صفر در نظر گرفته نمی‌شود.</p></header>
+          <div className="analytics-kpi-grid"><MetricCard label="تکمیل تکلیف‌ها" value={valueText(metrics.assignment_completion?.completion_percent, "%")} note={`${valueText(metrics.assignment_completion?.completed)} ارسال از ${valueText(metrics.assignment_completion?.expected)} فرصت`} /><MetricCard label="تکلیف‌های بررسی‌شده" value={valueText(metrics.assignment_completion?.graded)} note="بررسی‌شده توسط مربی" /><MetricCard label="میانگین نتیجهٔ منتشرشده" value={scoreText(metrics.educational_performance?.mean_score_20)} note={`${valueText(metrics.educational_performance?.graded_outcomes)} نتیجهٔ نمره‌دار`} /></div>
+        </section>}
+        {reportTab === "class-performance" && <section><header><h3>عملکرد به تفکیک کلاس</h3><p>مقایسه بر پایهٔ داده‌های واقعی هر کلاس و نتیجه‌های منتشرشده است.</p></header>
+          {!data.classes?.length && <EmptyState title="کلاسی با این فیلتر پیدا نشد" />}
+          {data.classes?.length > 0 && <div className="analytics-card analytics-table-wrap"><table className="analytics-table"><thead><tr><th>کلاس</th><th>دوره</th><th>ثبت‌نام</th><th>ظرفیت</th><th>حضور</th><th>تکمیل تکلیف</th><th>میانگین منتشرشده</th></tr></thead><tbody>{data.classes.map((row) => <tr key={row.class_id}><td data-label="کلاس">{row.class_title}</td><td data-label="دوره">{row.course_title}</td><td data-label="ثبت‌نام">{valueText(row.enrolled)}</td><td data-label="ظرفیت">{valueText(row.capacity)}</td><td data-label="حضور">{valueText(row.attendance?.attendance_rate_percent, "%")}</td><td data-label="تکمیل تکلیف">{valueText(row.assignment_completion?.completion_percent, "%")}</td><td data-label="میانگین منتشرشده">{scoreText(row.educational_performance?.mean_score_20)}</td></tr>)}</tbody></table></div>}
+        </section>}
+      </div>}
       {role === "teacher" && <>
         <div className="analytics-kpi-grid"><MetricCard label="کلاس‌های در دسترس" value={valueText(metrics.class_count)} /><MetricCard label="قرآن‌آموزان" value={valueText(metrics.enrolled)} /><MetricCard label="حضور و غیاب ثبت‌شده" value={valueText(attendance.recorded)} /><MetricCard label="تکمیل تکلیف‌ها" value={valueText(metrics.assignment_completion?.completion_percent, "%")} /><MetricCard label="میانگین تکلیف‌های نمره‌دار" value={scoreText(metrics.educational_performance?.assignments?.mean_score_20)} note={`${valueText(metrics.educational_performance?.assignments?.graded_outcomes)} تکلیف`} /><MetricCard label="میانگین نتایج آزمون" value={scoreText(metrics.educational_performance?.exams?.mean_score_20)} note={`${valueText(metrics.educational_performance?.exams?.graded_outcomes)} آزمون`} /></div>
         <TrendChart rows={(data.classes || []).map((row) => ({ class_id: row.class_id, label: row.class_title, value: row.enrolled }))} title="تعداد قرآن‌آموزان کلاس‌ها · برای فیلتر روی ستون بزنید" onSelect={chooseClass} />
@@ -298,7 +327,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
         <TrendChart rows={(data.classes || []).filter((row) => row.academic_score_20 != null).map((row) => ({ class_id: row.class_id, label: row.class_title, value: Number(row.academic_score_20) }))} title="روند نمره‌های منتشرشده به تفکیک کلاس" />
         <div className="analytics-two-column"><section className="analytics-card"><h3>تکلیف‌های باقی‌مانده</h3>{data.upcoming_assignments?.length ? data.upcoming_assignments.map((row) => <p key={row.id}>{row.title} · {new Date(row.deadline).toLocaleDateString("fa-IR")}</p>) : <p className="analytics-empty">تکلیف باقی‌مانده‌ای ندارید.</p>}</section><section className="analytics-card"><h3>آزمون‌های پیش‌رو</h3>{data.upcoming_exams?.length ? data.upcoming_exams.map((row) => <p key={row.id}>{row.title} · {new Date(row.opens_at).toLocaleDateString("fa-IR")}</p>) : <p className="analytics-empty">آزمون پیش‌رویی برای این بازه نیست.</p>}</section></div>
       </>}
-      {tableRows.length > 0 && role !== "platform_admin" && <section className="analytics-card analytics-table-wrap"><h3>{role === "student" ? "پیشرفت من در کلاس‌ها" : "شاخص‌های کلاس"}</h3><table className="analytics-table"><thead><tr><th>دوره / کلاس</th>{role === "student" ? <th>نمرهٔ منتشرشده</th> : <><th>ثبت‌نام / ظرفیت</th><th>تکمیل تکلیف</th><th>میانگین عملکرد</th></>}</tr></thead><tbody>{tableRows.map((row) => <tr key={row.class_id}><td data-label="دوره / کلاس">{row.course_title} · {row.class_title}</td>{role === "student" ? <td data-label="نمرهٔ منتشرشده">{row.academic_score_20 == null ? "بدون نتیجهٔ منتشرشده" : scoreText(row.academic_score_20)}</td> : <><td data-label="ثبت‌نام / ظرفیت"><bdi dir="auto">{valueText(row.enrolled)} از {valueText(row.capacity)}</bdi></td><td data-label="تکمیل تکلیف">{valueText(row.assignment_completion?.completion_percent, "%")}</td><td data-label="میانگین عملکرد">{scoreText(row.educational_performance?.mean_score_20)}</td></>}</tr>)}</tbody></table></section>}
+      {tableRows.length > 0 && role !== "platform_admin" && role !== "institution" && <section className="analytics-card analytics-table-wrap"><h3>{role === "student" ? "پیشرفت من در کلاس‌ها" : "شاخص‌های کلاس"}</h3><table className="analytics-table"><thead><tr><th>دوره / کلاس</th>{role === "student" ? <th>نمرهٔ منتشرشده</th> : <><th>ثبت‌نام / ظرفیت</th><th>تکمیل تکلیف</th><th>میانگین عملکرد</th></>}</tr></thead><tbody>{tableRows.map((row) => <tr key={row.class_id}><td data-label="دوره / کلاس">{row.course_title} · {row.class_title}</td>{role === "student" ? <td data-label="نمرهٔ منتشرشده">{row.academic_score_20 == null ? "بدون نتیجهٔ منتشرشده" : scoreText(row.academic_score_20)}</td> : <><td data-label="ثبت‌نام / ظرفیت"><bdi dir="auto">{valueText(row.enrolled)} از {valueText(row.capacity)}</bdi></td><td data-label="تکمیل تکلیف">{valueText(row.assignment_completion?.completion_percent, "%")}</td><td data-label="میانگین عملکرد">{scoreText(row.educational_performance?.mean_score_20)}</td></>}</tr>)}</tbody></table></section>}
       {role === "teacher" && data.students?.length > 0 && <section className="analytics-card analytics-table-wrap"><h3>پیشرفت قرآن‌آموزان</h3><table className="analytics-table"><thead><tr><th>کلاس</th><th>قرآن‌آموز</th><th>حضور</th><th>تکمیل تکلیف</th><th>نمرهٔ تکلیف</th><th>نمرهٔ آزمون</th></tr></thead><tbody>{data.students.map((student, index) => <tr key={`${student.class_id}-${student.display_name}-${index}`}><td data-label="کلاس">{student.class_title}</td><td data-label="قرآن‌آموز">{student.display_name}</td><td data-label="حضور">{valueText(student.attendance_rate_percent, "%")}</td><td data-label="تکمیل تکلیف">{valueText(student.assignment_completion_percent, "%")}</td><td data-label="نمرهٔ تکلیف">{scoreText(student.assignment_score_20)}</td><td data-label="نمرهٔ آزمون">{scoreText(student.exam_score_20)}</td></tr>)}</tbody></table></section>}
     </>}
   </section>;

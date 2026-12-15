@@ -16,7 +16,8 @@ vi.mock("../authV2/greenfield07HttpApi", () => ({
 vi.mock("react-apexcharts", () => ({ default: ({ options, series }) => <div data-testid="apex-chart" data-chart-type={options.chart.type} data-series={JSON.stringify(series)} data-labels={JSON.stringify(options.labels || [])} data-colors={JSON.stringify(options.colors || [])} data-legend={String(options.legend?.show ?? false)} /> }));
 
 function renderAnalytics(role, props = {}) {
-  return render(<ThemeProvider><MemoryRouter><AnalyticsPanel role={role} {...props} /></MemoryRouter></ThemeProvider>);
+  const { initialEntries = ["/"], ...panelProps } = props;
+  return render(<ThemeProvider><MemoryRouter initialEntries={initialEntries}><AnalyticsPanel role={role} {...panelProps} /></MemoryRouter></ThemeProvider>);
 }
 
 describe("role-scoped analytics dashboards", () => {
@@ -183,8 +184,22 @@ describe("role-scoped analytics dashboards", () => {
   });
 
   it("loads institution reports only with the server-resolved institution scope", async () => {
-    renderAnalytics("institution", { institutionId: "institution-a" });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true });
     await waitFor(() => expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", expect.any(Object)));
+    expect(screen.getByRole("tab", { name: "ثبت‌نام" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "عملکرد کلاس‌ها" })).toBeInTheDocument();
+    expect(screen.getByText("فیلترهای گزارش")).toBeInTheDocument();
+  });
+
+  it("keeps institution report tabs in the URL and shows real attendance semantics", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 1, active_teacher_count: 1, enrolled: 2, capacity: 4, capacity_percent: 50, attendance: { expected: 4, recorded: 3, unrecorded: 1, present: 2, late: 0, absent: 1, attendance_rate_percent: 66.7 }, assignment_completion: {} },
+      classes: [], enrollment_trend: [],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true, initialEntries: ["/?tab=attendance"] });
+    expect(await screen.findByText("نرخ حضور به‌موقع یا حاضر")).toBeInTheDocument();
+    expect(screen.getByText("۶۶٫۷٪")).toBeInTheDocument();
   });
 
   it("renders a single enrollment datapoint as a compact metric and formats Persian percentages", async () => {

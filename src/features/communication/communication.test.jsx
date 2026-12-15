@@ -63,6 +63,33 @@ describe("class communication and notification center", () => {
     await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith(expect.objectContaining({ scope_type: "class", scope_id: "class-a", title: "زمان جلسه" })));
   });
 
+  it("keeps institution announcements in the scoped in-app audience on the standalone page", async () => {
+    render(<MemoryRouter><CommunicationCenter role="institution" institutionId="institution-a" standalone /></MemoryRouter>);
+    expect(await screen.findByText("مرکز اعلان‌ها")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /اعلان‌ها/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "ارسال اطلاعیه" }));
+    fireEvent.change(await screen.findByLabelText("عنوان"), { target: { value: "اطلاعیهٔ مؤسسه" } });
+    fireEvent.change(screen.getByLabelText("متن اطلاعیه"), { target: { value: "متن محلی" } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال اطلاعیه" }));
+    await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith(expect.objectContaining({ scope_type: "institution", scope_id: "institution-a", title: "اطلاعیهٔ مؤسسه" })));
+    expect(api.teacherWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("reuses the in-memory idempotency key after an uncertain announcement response", async () => {
+    api.createAnnouncement.mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ replayed: true, recipient_count: 3 });
+    render(<MemoryRouter><CommunicationCenter role="institution" institutionId="institution-a" standalone /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "ارسال اطلاعیه" }));
+    fireEvent.change(await screen.findByLabelText("عنوان"), { target: { value: "اطلاعیهٔ تکرارنشدنی" } });
+    fireEvent.change(screen.getByLabelText("متن اطلاعیه"), { target: { value: "متن" } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال اطلاعیه" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "ارسال اطلاعیه" }));
+    expect(await screen.findByText(/۳ دریافت‌کننده/)).toBeInTheDocument();
+    const calls = api.createAnnouncement.mock.calls.map(([payload]) => payload);
+    expect(calls[0].idempotency_key).toBeTruthy();
+    expect(calls[1].idempotency_key).toBe(calls[0].idempotency_key);
+  });
+
   it("sends student messages through the class conversation API", async () => {
     render(<MemoryRouter><ClassMessagingPanel classId="class-a" audience="student" /></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText("متن پیام"), { target: { value: "سلام مربی" } });

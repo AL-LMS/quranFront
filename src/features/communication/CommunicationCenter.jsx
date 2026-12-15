@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import DoneAllRounded from "@mui/icons-material/DoneAllRounded";
@@ -21,11 +21,12 @@ function safeTarget(item, role) {
   return null;
 }
 
-export function CommunicationCenter({ role, institutionId = "" }) {
-  const [open, setOpen] = useState(false); const [items, setItems] = useState([]); const [count, setCount] = useState(0);
-  const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(false);
+export function CommunicationCenter({ role, institutionId = "", standalone = false }) {
+  const [open, setOpen] = useState(standalone); const [items, setItems] = useState([]); const [count, setCount] = useState(0);
+  const [error, setError] = useState(""); const [success, setSuccess] = useState(""); const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1); const [pages, setPages] = useState(1); const [category, setCategory] = useState("all"); const [selected, setSelected] = useState(null);
   const [announcementOpen, setAnnouncementOpen] = useState(false); const [teacherClasses, setTeacherClasses] = useState([]);
+  const announcementKeys = useRef(new Map());
   const navigate = useNavigate(); const canAnnounce = ["institution", "teacher"].includes(role);
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -44,19 +45,24 @@ export function CommunicationCenter({ role, institutionId = "" }) {
     finally { setBusy(false); }
   }
   async function sendAnnouncement(event) {
-    event.preventDefault(); const data = new FormData(event.currentTarget); setBusy(true); setError(""); let scopeType = "platform", scopeId = null;
+    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); setBusy(true); setError(""); setSuccess(""); let scopeType = "platform", scopeId = null;
     if (role === "institution") { scopeType = "institution"; scopeId = institutionId || null; }
     if (role === "teacher") { scopeType = "class"; scopeId = data.get("class_id") || null; }
-    try { if (role === "institution" && !scopeId) throw new Error("مؤسسهٔ فعالی برای ارسال پیدا نشد."); await api.createAnnouncement({ scope_type: scopeType, scope_id: scopeId, title: data.get("title"), body: data.get("body") }); event.currentTarget.reset(); setAnnouncementOpen(false); await refresh(); }
+    const payload = { scope_type: scopeType, scope_id: scopeId, title: String(data.get("title") || ""), body: String(data.get("body") || "") };
+    const fingerprint = JSON.stringify(payload);
+    let idempotencyKey = announcementKeys.current.get(fingerprint);
+    if (!idempotencyKey) { idempotencyKey = window.crypto?.randomUUID?.() || `notice-${Date.now()}-${Math.random().toString(36).slice(2)}`; announcementKeys.current.set(fingerprint, idempotencyKey); }
+    try { if (role === "institution" && !scopeId) throw new Error("مؤسسهٔ فعالی برای ارسال پیدا نشد."); const result = await api.createAnnouncement({ ...payload, idempotency_key: idempotencyKey }); announcementKeys.current.delete(fingerprint); form.reset(); setAnnouncementOpen(false); const recipients = Number.isFinite(Number(result?.recipient_count)) ? nf.format(Number(result.recipient_count)) : "—"; setSuccess(result?.replayed ? `ارسال پیشین تأیید شد؛ ${recipients} دریافت‌کننده در نسخهٔ ثبت‌شده وجود دارد.` : `اطلاعیه درون‌برنامه‌ای برای ${recipients} دریافت‌کننده ثبت شد.`); await refresh(); }
     catch (failure) { setError(failure instanceof Error && !failure.status ? failure.message : greenfield07ErrorMessage(failure)); }
     finally { setBusy(false); }
   }
-  return <details className="al-communication-menu" open={open} onToggle={(event) => { setOpen(event.currentTarget.open); if (event.currentTarget.open) refresh(); }}>
+  return <details className={`al-communication-menu${standalone ? " is-standalone" : ""}`} open={standalone || open} onToggle={(event) => { setOpen(event.currentTarget.open); if (event.currentTarget.open) refresh(); }}>
     <summary aria-label={`اعلان‌ها${count ? `، ${count} خوانده‌نشده` : ""}`}><NotificationsNoneRounded /><span>اعلان‌ها</span>{count > 0 && <b className="al-notification-badge">{count > 99 ? "۹۹+" : nf.format(count)}</b>}</summary>
     <section className="al-notification-popover" aria-label="مرکز اعلان‌ها">
       <header><strong>مرکز اعلان‌ها</strong><button type="button" disabled={busy || count === 0} onClick={markAll}><DoneAllRounded fontSize="small" /> خواندن همه</button></header>
       <div className="al-notification-categories" role="group" aria-label="فیلتر دستهٔ اعلان">{categories.map(([value, label]) => <button key={value} type="button" className={category === value ? "active" : ""} aria-pressed={category === value} onClick={() => selectCategory(value)}>{label}</button>)}</div>
       {error && <div role="alert" className="al-communication-error"><p>{error}</p><button type="button" onClick={refresh} disabled={loading}>تلاش دوباره</button></div>}
+      {success && <p role="status" className="al-communication-success">{success}</p>}
       {loading && !items.length && <p className="al-communication-empty" role="status">در حال دریافت اعلان‌ها…</p>}
       {!loading && !error && !items.length && <p className="al-communication-empty">اعلانی در این دسته ندارید.</p>}
       <div className="al-notification-list">{items.map((item) => <button key={item.id} type="button" className={`al-notification-item${item.read_at ? " is-read" : ""}`} disabled={busy} onClick={() => openItem(item)}><strong>{item.title}</strong><span>{item.body}</span><time>{new Date(item.created_at).toLocaleString("fa-IR")}</time></button>)}</div>
