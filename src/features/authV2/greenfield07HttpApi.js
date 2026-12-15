@@ -318,6 +318,38 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
       return request(`/platform/teachers/${encodeURIComponent(id)}/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
     },
+    async platformCourses(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformCourse(id) { return request(`/platform/courses/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformClasses(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformClass(id) { return request(`/platform/classes/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformCoursePublications(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/course-publications${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformCoursePublication(id) { return request(`/platform/course-publications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async reviewCoursePublication(id, decision, feedback = null) {
+      return request(`/platform/course-publications/${encodeURIComponent(id)}/${decision}`, {
+        method: "POST", basePath: "/api/v2", body: { feedback },
+        extraHeaders: { "Idempotency-Key": newIdempotencyKey() },
+      });
+    },
+    async teacherCoursePublication(id) { return request(`/teacher/courses/${encodeURIComponent(id)}/publication`, { basePath: "/api/v2" }); },
+    async submitTeacherCoursePublication(id, payload) {
+      return request(`/teacher/courses/${encodeURIComponent(id)}/publication`, { method: "POST", basePath: "/api/v2", body: payload, extraHeaders: { "Idempotency-Key": newIdempotencyKey() } });
+    },
+    async adminCoursePublication(id) { return request(`/admin/courses/${encodeURIComponent(id)}/publication`, { basePath: "/api/v2" }); },
+    async submitAdminCoursePublication(id, payload) {
+      return request(`/admin/courses/${encodeURIComponent(id)}/publication`, { method: "POST", basePath: "/api/v2", body: payload, extraHeaders: { "Idempotency-Key": newIdempotencyKey() } });
+    },
     async approvePlatformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}/approve`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async rejectPlatformApplication(id, reason) { return request(`/platform/applications/${encodeURIComponent(id)}/reject`, { method: "POST", basePath: "/api/v2", body: { reason } }); },
     async institutionAuthority() { return request("/institution-authority"); },

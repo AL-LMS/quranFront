@@ -5,6 +5,7 @@ import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
@@ -17,6 +18,7 @@ import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import PlatformAccountsPage from "../admin/platform/PlatformAccountsPage";
 import PlatformEntityManagementPage from "../admin/platform/PlatformEntityManagementPage";
+import PlatformCourseClassManagementPage from "../admin/platform/PlatformCourseClassManagementPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
@@ -582,7 +584,7 @@ function PlatformAdminLayout() {
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
   const overviewPath = `${ROOT}/platform/overview`;
   return <AuthenticatedAppShell root={ROOT} homePath={overviewPath} role="platform_admin" roleLabel="مدیر سامانه" accountLabel="مدیر سامانه" error={error} logoutBusy={busy} onLogout={logout}
-    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }, { to: `${ROOT}/platform/institutions`, label: "مدیریت مؤسسه‌ها", icon: <AccountBalanceOutlined />, end: false }, { to: `${ROOT}/platform/teachers`, label: "مدیریت مربیان", icon: <SchoolRounded />, end: false }]}>
+    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }, { to: `${ROOT}/platform/institutions`, label: "مدیریت مؤسسه‌ها", icon: <AccountBalanceOutlined />, end: false }, { to: `${ROOT}/platform/teachers`, label: "مدیریت مربیان", icon: <SchoolRounded />, end: false }, { to: `${ROOT}/platform/courses`, label: "مدیریت دوره‌ها", icon: <MenuBookRounded />, end: false }, { to: `${ROOT}/platform/classes`, label: "مدیریت کلاس‌ها", icon: <EventNoteRounded />, end: false }]}>
     <Outlet />
   </AuthenticatedAppShell>;
 }
@@ -685,7 +687,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
     <Route path="application" element={<ApplicantLayout />}><Route index element={<ApplicantApplicationPage />} /></Route>
-    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /></Route>
+    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /><Route path="courses" element={<PlatformCourseClassManagementPage kind="courses" />} /><Route path="classes" element={<PlatformCourseClassManagementPage kind="classes" />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

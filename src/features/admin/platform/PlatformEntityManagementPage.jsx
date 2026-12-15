@@ -33,6 +33,7 @@ export default function PlatformEntityManagementPage({ entity }) {
   const [data, setData] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [detail, setDetail] = useState(null); const [detailLoading, setDetailLoading] = useState(false); const [detailError, setDetailError] = useState("");
   const [section, setSection] = useState(null); const [sectionLoading, setSectionLoading] = useState(false); const [sectionError, setSectionError] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const itemId = new URLSearchParams(paramsKey).get("entity"); const activeTab = new URLSearchParams(paramsKey).get("tab") || "overview";
 
   const updateQuery = useCallback((updates, { resetPage = true } = {}) => {
@@ -110,9 +111,12 @@ export default function PlatformEntityManagementPage({ entity }) {
     <section className="platform-entity-kpis" aria-label="خلاصه">{summaryCards.map(([label, value, icon, tone]) => <StatCard key={label} label={label} value={numberFa.format(value || 0)} icon={icon} tone={tone || "purple"} />)}</section>
     <FilterBar className="platform-entity-filters" onSubmit={submitSearch}>
       <label className="platform-entity-search">جست‌وجو<input value={draftSearch} maxLength={80} onChange={(event) => setDraftSearch(event.target.value)} placeholder={isInstitution ? "نام، کد یا شناسه مؤسسه" : "نام یا شناسه حساب مربی"} /></label>
+      <button className="platform-entity-filter-toggle" type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((value) => !value)}>فیلترهای بیشتر</button>
+      <div className={`platform-entity-filter-advanced ${advancedOpen ? "open" : ""}`}>
       <label>{isInstitution ? "وضعیت مؤسسه" : "وضعیت درخواست"}<select value={isInstitution ? current.status : current.approval_state} onChange={(event) => changeFilter(isInstitution ? "status" : "approval_state", event.target.value)}><option value="">همه</option>{(isInstitution ? [["active", "فعال"], ["suspended", "معلق"], ["closed", "بسته"]] : [["approved", "تأییدشده"], ["pending", "در انتظار بررسی"], ["rejected", "ردشده"]]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>مرتب‌سازی<select value={current.sort} onChange={(event) => changeFilter("sort", event.target.value)}>{(isInstitution ? [["created_at", "تاریخ ایجاد"], ["name", "نام"], ["status", "وضعیت"], ["teachers", "تعداد مربیان"]] : [["created_at", "تاریخ ایجاد"], ["display_name", "نام"], ["approval_state", "تأیید فعالیت"]]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>ترتیب<select value={current.direction} onChange={(event) => changeFilter("direction", event.target.value)}><option value="desc">نزولی</option><option value="asc">صعودی</option></select></label>
+      </div>
       <button className="al-button" type="submit">جست‌وجو</button><button className="al-button al-button-secondary" type="button" onClick={() => { setDraftSearch(""); setParams(new URLSearchParams()); }}>پاک‌کردن</button>
     </FilterBar>
     <div className="platform-entity-results"><strong>{loading ? "در حال دریافت فهرست…" : `${numberFa.format(data?.total || 0)} مورد`}</strong><label>تعداد در صفحه<select aria-label="تعداد در صفحه" value={current.page_size} onChange={(event) => changeFilter("page_size", event.target.value)}><option value="10">۱۰</option><option value="20">۲۰</option><option value="50">۵۰</option><option value="100">۱۰۰</option></select></label></div>
@@ -141,18 +145,17 @@ function Overview({ entity, detail }) {
 
 function RelationshipSection({ entity, tab, data }) {
   if (!data) return <EmptyState title="اطلاعاتی برای نمایش نیست" />;
-  if (tab === "courses" && entity === "teacher") return <div className="platform-entity-course-groups"><EntityRows title="دوره‌های مستقل مربی" data={data.owned_courses} kind="courses" /><EntityRows title="دوره‌های مؤسسه‌ای با تدریس این مربی" data={data.institution_courses} kind="courses" institution /></div>;
-  return <EntityRows title={tabs[entity].find(([key])=>key===tab)?.[1] || "موارد مرتبط"} data={data} kind={tab} institution={entity === "institution"} />;
+  if (tab === "courses" && entity === "teacher") return <div className="platform-entity-course-groups"><EntityRows title="دوره‌های مستقل مربی" data={data.owned_courses} kind="courses" /><EntityRows title="دوره‌های مؤسسه‌ای با تدریس این مربی" data={data.institution_courses} kind="courses" /></div>;
+  return <EntityRows title={tabs[entity].find(([key])=>key===tab)?.[1] || "موارد مرتبط"} data={data} kind={tab} />;
 }
 
-function EntityRows({ title, data, kind, institution = false }) {
+function EntityRows({ title, data, kind }) {
   const items = data?.items || [];
-  return <section className="platform-entity-related"><h4>{title}<small>{numberFa.format(data?.total || 0)} مورد</small></h4>{!items.length ? <EmptyState title="موردی برای نمایش ثبت نشده است" /> : <DataTable columns={kind === "teachers" || kind === "institutions" ? [
-    { key: "display_name", label: institution ? "مربی" : "مؤسسه", render: (row) => institution ? row.display_name || "نام ثبت نشده" : row.name },
-    ...(kind === "institutions" ? [{key:"code",label:"کد",render:(row)=><bdi>{row.code}</bdi>}] : [{key:"approval_state",label:"تأیید فعالیت",render:(row)=>badge(row.approval_state,approvalStatus)}]),
-  ] : kind === "classes" ? [
-    {key:"title",label:"کلاس"},{key:"course_title",label:"دوره"},{key:"teaching_type",label:"نوع تدریس",render:(row)=>row.teaching_type==="independent"?"مستقل":"وابسته به مؤسسه"},{key:"assigned_teacher_name",label:"مربی",render:(row)=>row.assigned_teacher_name || "ثبت نشده"},{key:"institution_name",label:"مؤسسه",render:(row)=>row.institution_name || "مستقل"},{key:"status",label:"وضعیت",render:(row)=>learningStatus[row.status] || "نامشخص"},{key:"enrollment_count",label:"ثبت‌نام",render:(row)=>numberFa.format(row.enrollment_count || 0)},{key:"capacity",label:"ظرفیت",render:(row)=>numberFa.format(row.capacity || 0)},
-  ] : [
-    {key:"title",label:"دوره"},{key:"institution_name",label:"مؤسسه",render:(row)=>row.institution_name || "مستقل"},{key:"status",label:"وضعیت",render:(row)=>learningStatus[row.status] || "نامشخص"},{key:"created_at",label:"تاریخ ایجاد",render:(row)=>formatIsoDatePersian(row.created_at?.slice(0,10))},
-  ]} rows={items} rowKey={(row)=>row.account_id || row.id} />}</section>;
+  return <section className="platform-entity-related"><h4>{title}<small>{numberFa.format(data?.total || 0)} مورد</small></h4>{!items.length ? <EmptyState title="موردی برای نمایش ثبت نشده است" /> : <div className="platform-entity-related-cards">{items.map((row)=><article key={row.account_id||row.id}>
+    <strong>{kind==="teachers"?row.display_name||"نام ثبت نشده":kind==="institutions"?row.name:row.title}</strong>
+    {kind==="teachers"&&<span>{badge(row.approval_state,approvalStatus)}</span>}
+    {kind==="institutions"&&<small>کد <bdi>{row.code}</bdi></small>}
+    {kind==="classes"&&<><small>دوره: {row.course_title} · {row.teaching_type==="independent"?"مستقل":"وابسته به مؤسسه"}</small><small>مربی: {row.assigned_teacher_name||"تعیین نشده"} · {row.institution_name||"دورهٔ مستقل"}</small><small>{learningStatus[row.status]||"نامشخص"} · ظرفیت {numberFa.format(row.capacity||0)} · ثبت‌نام {numberFa.format(row.enrollment_count||0)}</small></>}
+    {kind==="courses"&&<small>{row.institution_name||"دورهٔ مستقل"} · {learningStatus[row.status]||"نامشخص"} · {formatIsoDatePersian(row.created_at?.slice(0,10))}</small>}
+  </article>)}</div>}</section>;
 }

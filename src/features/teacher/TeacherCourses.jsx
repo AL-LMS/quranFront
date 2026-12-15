@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import AddRounded from "@mui/icons-material/AddRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
+import CoursePublicationPanel from "../courses/CoursePublicationPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import "../admin/greenfield08/institutionCourses.css";
 import "./teacherCourses.css";
@@ -82,14 +83,17 @@ export default function TeacherCourses() {
         </Link>)}
       </section>
     </>}
-    {courseId && course && <form className="g08-course-form g08-course-editor" onSubmit={submit}>
+    {courseId && course && <section className="g08-course-editor-stack">
       <div className="g08-course-editor-top"><h2>{course.title}</h2><span className={`g08-course-status g08-course-status-${course.status}`}>{course.status === "published" ? "آماده برای کاتالوگ آینده" : "پیش‌نویس"}</span></div>
       <Link className="g08-course-classes-link" to={`${ROOT}/teacher/courses/${encodeURIComponent(courseId)}/classes`}><EventNoteRounded /> مدیریت کلاس‌های این دوره</Link>
+      <form className="g08-course-form g08-course-editor" onSubmit={submit}>
       <label>عنوان دوره<input name="title" required maxLength="160" defaultValue={course.title} /></label>
       <label>توضیحات<textarea name="description" maxLength="4000" rows="5" defaultValue={course.description} /></label>
       <label>وضعیت دوره<select name="status" defaultValue={course.status}><option value="draft">پیش‌نویس</option><option value="published">آماده برای کاتالوگ آینده</option></select></label>
-      <p className="g08-course-hint">کاتالوگ عمومی، کلاس و ثبت‌نام در این نسخه فعال نیست.</p>
+      <p className="g08-course-hint">برای نمایش عمومی، دورهٔ منتشرشده را برای بررسی مدیر سامانه بفرستید. نمایش عمومی پس از تأیید انجام می‌شود.</p>
       <div className="g08-course-form-actions"><Link to={`${ROOT}/teacher/courses`}>بازگشت</Link><button type="submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره تغییرات"}</button></div>
-    </form>}
+      </form>
+      <CoursePublicationPanel course={course} owner="teacher" />
+    </section>}
   </main>;
 }

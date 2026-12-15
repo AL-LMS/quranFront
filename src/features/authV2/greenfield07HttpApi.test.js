@@ -34,6 +34,30 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     ]);
     expect(fetcher.mock.calls.every(([, options]) => options.method === "GET" && options.credentials === "include")).toBe(true);
   });
+  it("uses the protected platform course and class projections and CSRF-protected review operations", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "review-csrf" }) : json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformCourses({ search: "نور", owner_type: "teacher", publication_status: "pending", page: 2 });
+    await api.platformCourse("course-a");
+    await api.platformClasses({ status: "scheduled", sort: "capacity" });
+    await api.platformClass("class-a");
+    await api.platformCoursePublications({ status: "pending" });
+    await api.reviewCoursePublication("course-a", "reject", "بازخورد");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/courses?search=%D9%86%D9%88%D8%B1&owner_type=teacher&publication_status=pending&page=2",
+      "/api/v2/platform/courses/course-a",
+      "/api/v2/platform/classes?status=scheduled&sort=capacity",
+      "/api/v2/platform/classes/class-a",
+      "/api/v2/platform/course-publications?status=pending",
+      "/api/v2/auth/csrf",
+      "/api/v2/platform/course-publications/course-a/reject",
+    ]);
+    const [, options] = fetcher.mock.calls.at(-1);
+    expect(options.method).toBe("POST");
+    expect(options.headers["X-CSRF-Token"]).toBe("review-csrf");
+    expect(options.headers["Idempotency-Key"]).toMatch(/[0-9a-f-]{36}/i);
+    expect(JSON.parse(options.body)).toEqual({ feedback: "بازخورد" });
+  });
   it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })
       : path.endsWith("/enrollment/requests") ? json({ id: "request", status: "pending" }, 201)
