@@ -32,6 +32,7 @@ import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
+import InstitutionReports from "../admin/greenfield08/InstitutionReports";
 import InstitutionDashboard from "../admin/greenfield08/InstitutionDashboard";
 import { AuthShell, Brand, Feedback, PasswordField, PhoneField, PrimaryButton } from "./V2PreviewExperience";
 import OtpCodeField from "./OtpCodeField";
@@ -626,6 +627,7 @@ export default function Greenfield07AuthRoutes() {
     <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="reports" element={<PlatformAdminReportsPage />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /><Route path="courses" element={<PlatformCourseClassManagementPage kind="courses" />} /><Route path="classes" element={<PlatformCourseClassManagementPage kind="classes" />} /><Route path="announcements" element={<PlatformAnnouncementManagementPage />} /><Route path="activity" element={<PlatformActivityPage />} /><Route path="settings" element={<PlatformSettingsPage />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
+      <Route path="reports" element={<InstitutionReports />} />
       <Route path="institution" element={<InstitutionDetails />} />
       <Route path="members" element={<InstitutionMembers />} />
       <Route path="members/:accountId" element={<InstitutionMembers />} />

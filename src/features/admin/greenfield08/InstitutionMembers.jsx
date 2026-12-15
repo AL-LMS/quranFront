@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import PersonOffOutlined from "@mui/icons-material/PersonOffOutlined";
+import PersonOutlineOutlined from "@mui/icons-material/PersonOutlineOutlined";
 import { Brand } from "../../authV2/V2PreviewExperience";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
+import { StatCard } from "../../../design-system/adminComponents";
 import { useInstitutionAdminContext } from "./InstitutionAdminLayout";
 import "./institutionMembers.css";
 
@@ -114,6 +117,12 @@ function MembersList() {
   if (session.forbidden || session.error) return <main className="g08-members-page"><div role="alert" className="g08-admin-alert">{safeError(session.error || { status: 403 })}</div><Link to={`${ROOT}/login`}>ورود دوباره</Link></main>;
   return <main className="g08-members-page" dir="rtl">
     <header className="g08-members-heading"><div><span className="g08-kicker">مدیریت مؤسسه</span><h1>اعضای مؤسسه</h1><p>وضعیت عضویت‌ها از دادهٔ جاری مؤسسه دریافت می‌شود.</p></div><Link className="g08-back-link" to={`${ROOT}/dashboard`}><ChevronLeftRounded /> بازگشت به داشبورد</Link></header>
+    {session.summary?.members && <section className="g08-members-summary" aria-label="خلاصهٔ عضویت‌های مؤسسه">
+      <StatCard label="همهٔ عضویت‌ها" value={new Intl.NumberFormat("fa-IR").format(session.summary.total)} note="عضویت در همین مؤسسه؛ نه تعداد حساب‌های یکتا" icon={<GroupsOutlined />} />
+      <StatCard label="عضویت فعال" value={new Intl.NumberFormat("fa-IR").format(session.summary.members.active)} note="دسترسی جاری در این مؤسسه" icon={<PersonOutlineOutlined />} tone="success" />
+      <StatCard label="عضویت تعلیق‌شده" value={new Intl.NumberFormat("fa-IR").format(session.summary.members.suspended)} note="تعلیق فقط در این مؤسسه" icon={<PersonOffOutlined />} tone="gold" />
+      <StatCard label="عضویت پایان‌یافته" value={new Intl.NumberFormat("fa-IR").format(session.summary.members.removed)} note="حساب کاربری حذف نمی‌شود" icon={<GroupsOutlined />} />
+    </section>}
     <section className="g08-members-card" aria-label="فهرست اعضا">
       <form className="g08-member-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setAppliedStatus(status); setAppliedRole(role); setAppliedSearch(search.trim()); }}>
         <label>جست‌وجوی کد عضو<input value={search} maxLength={36} onChange={(event) => setSearch(event.target.value)} placeholder="کد داخلی عضو" /></label>
@@ -128,6 +137,12 @@ function MembersList() {
         <div className="g08-member-table-wrap"><table className="g08-member-table"><thead><tr><th>عضو</th><th>نقش مؤسسه</th><th>وضعیت حساب</th><th>وضعیت عضویت</th><th>تاریخ پیوستن</th><th><span className="g08-visually-hidden">جزئیات</span></th></tr></thead>
           <tbody>{result.items.map((member, index) => <tr key={member.account_id}><td>عضو {new Intl.NumberFormat("fa-IR").format((page - 1) * result.page_size + index + 1)}</td><td><div className="g08-role-badges">{(member.institution_roles || [member.institution_role]).map((value) => <StatusBadge key={value} value={value} label={roleLabel[value] || "نامشخص"} />)}</div></td><td><StatusBadge value={member.account_status} /></td><td><StatusBadge value={member.membership_status} /></td><td>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(new Date(member.joined_at))}</td><td><Link className="g08-row-action" to={`${ROOT}/members/${member.account_id}${G08_SCOPES_ENABLED ? `?institution=${encodeURIComponent(session.authority.institution_id)}` : ""}`}>مشاهده</Link></td></tr>)}</tbody>
         </table></div>
+        <div className="g08-member-cards" aria-label="فهرست اعضا برای نمایشگر کوچک">{result.items.map((member, index) => <article className="g08-member-card" key={`mobile-${member.account_id}`}>
+          <div className="g08-member-card-title"><strong>عضو {new Intl.NumberFormat("fa-IR").format((page - 1) * result.page_size + index + 1)}</strong><StatusBadge value={member.membership_status} /></div>
+          <div className="g08-role-badges">{(member.institution_roles || [member.institution_role]).map((value) => <StatusBadge key={value} value={value} label={roleLabel[value] || "نامشخص"} />)}</div>
+          <dl><div><dt>وضعیت حساب</dt><dd><StatusBadge value={member.account_status} /></dd></div><div><dt>تاریخ پیوستن</dt><dd>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(new Date(member.joined_at))}</dd></div></dl>
+          <Link className="g08-row-action" to={`${ROOT}/members/${member.account_id}${G08_SCOPES_ENABLED ? `?institution=${encodeURIComponent(session.authority.institution_id)}` : ""}`}>مشاهدهٔ جزئیات</Link>
+        </article>)}</div>
         <div className="g08-pagination"><span>{new Intl.NumberFormat("fa-IR").format(result.total)} عضو</span><div><button type="button" disabled={page <= 1 || busy} onClick={() => setPage((value) => value - 1)}>قبلی</button><span>صفحهٔ {new Intl.NumberFormat("fa-IR").format(page)}</span><button type="button" disabled={page * result.page_size >= result.total || busy} onClick={() => setPage((value) => value + 1)}>بعدی</button></div></div>
       </>}
     </section>

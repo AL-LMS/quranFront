@@ -4,6 +4,7 @@ import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
+import QueryStatsOutlined from "@mui/icons-material/QueryStatsOutlined";
 import AuthenticatedAppShell from "../../../layouts/dashboard/AuthenticatedAppShell";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./institutionMembers.css";
@@ -115,11 +116,13 @@ export function InstitutionAdminLayout() {
   const dashboardPath = `${ROOT}/dashboard${query}`;
   const navItems = [
     { to: dashboardPath, label: "نمای کلی", icon: <FactCheckOutlined />, end: true },
+    { to: `${ROOT}/reports${query}`, label: "گزارش‌ها", icon: <QueryStatsOutlined />, end: true },
     { to: `${ROOT}/institution${query}`, label: "اطلاعات مؤسسه", icon: <AccountBalanceOutlined />, end: true },
     { to: `${ROOT}/members${query}`, label: "اعضا", icon: <GroupsOutlined />, end: false },
     ...(G08_SCOPES_ENABLED ? [{ to: `${ROOT}/courses${query}`, label: "دوره‌ها و کلاس‌ها", icon: <SchoolOutlined />, end: false }] : []),
   ];
   const breadcrumbLabel = location.pathname.includes("/members/") ? "جزئیات عضو"
+    : location.pathname.endsWith("/reports") ? "گزارش‌های آموزشی"
     : location.pathname.endsWith("/members") ? "اعضا"
       : location.pathname.endsWith("/institution") ? "اطلاعات مؤسسه"
         : location.pathname.includes("/courses/") ? "ویرایش دوره"

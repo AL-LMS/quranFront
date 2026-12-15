@@ -118,7 +118,7 @@ describe("GREENFIELD-08 institution member screens", () => {
 
   it("applies bounded search and status filters and pages through server results", async () => {
     renderAt("/__integration/g07-auth/members");
-    await screen.findByText("عضو ۱");
+    expect(await screen.findAllByText("عضو ۱")).toHaveLength(2);
     fireEvent.change(screen.getByLabelText("جست‌وجوی کد عضو"), { target: { value: "abcd" } });
     fireEvent.change(screen.getByLabelText("وضعیت عضویت"), { target: { value: "suspended" } });
     fireEvent.change(screen.getByLabelText("نقش مؤسسه"), { target: { value: "member" } });

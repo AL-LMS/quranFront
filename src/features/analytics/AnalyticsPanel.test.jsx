@@ -167,7 +167,7 @@ describe("role-scoped analytics dashboards", () => {
     await screen.findByText("شاخص‌های کلاس");
     expect(screen.getByText("میانگین تکلیف‌های نمره‌دار")).toBeTruthy();
     expect(screen.getByText("میانگین نتایج آزمون")).toBeTruthy();
-    expect(screen.getAllByText("۰/۲۰").length).toBe(2);
+    expect(screen.getAllByText((_, element) => element?.classList.contains("analytics-score-value") && element.textContent === "۰از۲۰")).toHaveLength(2);
     expect(await screen.findByText("قرآن‌آموز نمونه")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("کلاس"), { target: { value: "class-a" } });
     await waitFor(() => expect(api.teacherAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ classId: "class-a" })));
@@ -185,6 +185,28 @@ describe("role-scoped analytics dashboards", () => {
   it("loads institution reports only with the server-resolved institution scope", async () => {
     renderAnalytics("institution", { institutionId: "institution-a" });
     await waitFor(() => expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", expect.any(Object)));
+  });
+
+  it("renders a single enrollment datapoint as a compact metric and formats Persian percentages", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 1, active_teacher_count: 1, enrolled: 2, capacity: 4, capacity_percent: 50, attendance: {}, assignment_completion: {} },
+      classes: [], enrollment_trend: [{ date: "2026-12-10", value: 1 }],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a" });
+    expect(await screen.findByText("۵۰٪")).toBeInTheDocument();
+    expect(screen.getByText("یک دادهٔ ثبت‌شده در این بازه")).toBeInTheDocument();
+    expect(screen.queryByTestId("apex-chart")).not.toBeInTheDocument();
+  });
+
+  it("keeps missing trend values distinct from a recorded zero", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution", metrics: { class_count: 0, active_teacher_count: 0, enrolled: 0, capacity: 0, capacity_percent: null, attendance: {}, assignment_completion: {} },
+      classes: [], enrollment_trend: [{ date: "2026-12-10", value: null }, { date: "2026-12-11", value: 0 }],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a" });
+    expect(await screen.findByRole("button", { name: /داده ثبت نشده/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2026-12-11: ۰/ })).toBeInTheDocument();
   });
 });
 

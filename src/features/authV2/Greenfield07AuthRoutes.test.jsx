@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
   adminInstitutionAttendanceSummary: vi.fn(),
   adminInstitutionGradebookSummary: vi.fn(),
+  adminCourses: vi.fn(),
   platformAnalytics: vi.fn(), platformAnalyticsCsvUrl: vi.fn(),
   adminInstitutionAnalytics: vi.fn(), adminInstitutionAnalyticsCsvUrl: vi.fn(),
   teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(), studentAnalytics: vi.fn(),
@@ -61,7 +62,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.adminInstitutionAttendanceSummary.mockResolvedValue({ sessions: [] });
     api.adminInstitutionGradebookSummary.mockResolvedValue({ classes: [] });
     api.platformAnalytics.mockResolvedValue({ metrics: {}, role_distribution: [], application_status: [], account_growth: [] });
-    api.adminInstitutionAnalytics.mockResolvedValue({ metrics: {}, classes: [], enrollment_trend: [] });
+    api.adminInstitutionAnalytics.mockResolvedValue({ metrics: { class_count: 7, active_teacher_count: 3, enrolled: 12 }, classes: [], enrollment_trend: [] });
+    api.adminCourses.mockResolvedValue({ items: [{ id: "course-1" }] });
     api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
     api.studentAnalytics.mockResolvedValue({ metrics: {}, classes: [], upcoming_assignments: [], upcoming_exams: [] });
     api.platformAnalyticsCsvUrl.mockReturnValue("/platform-analytics.csv");
@@ -247,7 +249,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     expect(screen.getAllByText("DEMO-1").some((node) => node.getAttribute("dir") === "ltr")).toBe(true);
     expect(screen.queryByText("institution-1")).not.toBeInTheDocument();
     expect(screen.queryByText("account-1")).not.toBeInTheDocument();
-    expect(screen.getByText("۳")).toBeInTheDocument();
+    expect(screen.getByText("مربیان فعال در کلاس‌ها")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /مشاهدهٔ اعضا/ })).toHaveAttribute("href", "/__integration/g07-auth/members");
     expect(api.signinPassword).toHaveBeenCalledWith("09120000001", "synthetic-password");
     expect(api.session).toHaveBeenCalledTimes(1);
