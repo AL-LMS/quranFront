@@ -228,13 +228,16 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
   it("uses the same-origin v2 administration read contract with server cookies", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ items: [], page: 1, page_size: 25, total: 0 }))
+      .mockResolvedValueOnce(json({ items: [], page: 1, page_size: 25, total: 0 }))
       .mockResolvedValueOnce(json({ institution_id: "target" }));
     const api = createGreenfield07HttpApi({ fetcher });
     await api.adminMembers({ page: 2, pageSize: 50, status: "active", role: "member", search: "abcd" });
+    await api.adminScopedMembers("institution-a", { page: 1, role: "teacher", sort: "status", direction: "asc" });
     await api.adminInstitution();
-    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/members?page=2&page_size=50&status=active&role=member&search=abcd");
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/members?page=2&page_size=50&status=active&role=member&search=abcd&sort=joined_at&direction=desc");
     expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "GET", credentials: "include", cache: "no-store" });
-    expect(fetcher.mock.calls[1][0]).toBe("/api/v2/admin/institution");
+    expect(fetcher.mock.calls[1][0]).toBe("/api/v2/admin/institutions/institution-a/members?page=1&page_size=25&role=teacher&sort=status&direction=asc");
+    expect(fetcher.mock.calls[2][0]).toBe("/api/v2/admin/institution");
   });
 
   it("maps attendance reads and correction writes to the authenticated session contract", async () => {

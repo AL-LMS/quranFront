@@ -16,7 +16,7 @@ import SchoolRounded from "@mui/icons-material/SchoolRounded";
 import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
-import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
+import InstitutionMembers, { InstitutionDetails, InstitutionInvitations, InstitutionRoleManagement, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
 import PlatformAccountsPage from "../admin/platform/PlatformAccountsPage";
@@ -630,13 +630,13 @@ export default function Greenfield07AuthRoutes() {
       <Route path="reports" element={<InstitutionReports />} />
       <Route path="institution" element={<InstitutionDetails />} />
       <Route path="members" element={<InstitutionMembers />} />
+      <Route path="members/invitations" element={<InstitutionInvitations />} />
+      <Route path="members/roles" element={<InstitutionRoleManagement />} />
       <Route path="members/:accountId" element={<InstitutionMembers />} />
       <Route path="courses" element={<InstitutionCourses />} />
       <Route path="courses/:courseId" element={<InstitutionCourses />} />
       <Route path="courses/:courseId/classes" element={<CourseClasses owner="institution" />} />
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="institution" />} />
-      <Route path="invitations" element={<UnavailableAdminPage title="دعوت‌های عضویت" />} />
-      <Route path="roles" element={<UnavailableAdminPage title="نقش‌های مؤسسه" />} />
       <Route path="succession" element={<UnavailableAdminPage title="جانشینی مدیر" />} />
     </Route>
     <Route path="*" element={<Navigate to="login" replace />} />

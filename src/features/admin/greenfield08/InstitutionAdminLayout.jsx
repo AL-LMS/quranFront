@@ -121,7 +121,9 @@ export function InstitutionAdminLayout() {
     { to: `${ROOT}/members${query}`, label: "اعضا", icon: <GroupsOutlined />, end: false },
     ...(G08_SCOPES_ENABLED ? [{ to: `${ROOT}/courses${query}`, label: "دوره‌ها و کلاس‌ها", icon: <SchoolOutlined />, end: false }] : []),
   ];
-  const breadcrumbLabel = location.pathname.includes("/members/") ? "جزئیات عضو"
+  const breadcrumbLabel = location.pathname.endsWith("/members/invitations") ? "دعوت عضو"
+    : location.pathname.endsWith("/members/roles") ? "وابستگی‌های آموزشی"
+      : location.pathname.includes("/members/") ? "جزئیات عضو"
     : location.pathname.endsWith("/reports") ? "گزارش‌های آموزشی"
     : location.pathname.endsWith("/members") ? "اعضا"
       : location.pathname.endsWith("/institution") ? "اطلاعات مؤسسه"

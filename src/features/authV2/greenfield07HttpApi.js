@@ -373,11 +373,12 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async institutionAuthority() { return request("/institution-authority"); },
     async adminInstitution() { return request("/institution", { basePath: "/api/v2/admin" }); },
     async adminSummary() { return request("/dashboard-summary", { basePath: "/api/v2/admin" }); },
-    async adminMembers({ page = 1, pageSize = 25, status, role, search } = {}) {
+    async adminMembers({ page = 1, pageSize = 25, status, role, search, sort = "joined_at", direction = "desc" } = {}) {
       const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (status) query.set("status", status);
       if (role) query.set("role", role);
       if (search) query.set("search", search);
+      query.set("sort", sort); query.set("direction", direction);
       return request(`/members?${query}`, { basePath: "/api/v2/admin" });
     },
     async adminMember(accountId) {
@@ -387,11 +388,12 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminInstitutions() { return request("/institutions", { basePath: "/api/v2/admin" }); },
     async adminScopedInstitution(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/institution`, { basePath: "/api/v2/admin" }); },
     async adminScopedSummary(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/dashboard-summary`, { basePath: "/api/v2/admin" }); },
-    async adminScopedMembers(institutionId, { page = 1, pageSize = 25, status, role, search } = {}) {
+    async adminScopedMembers(institutionId, { page = 1, pageSize = 25, status, role, search, sort = "joined_at", direction = "desc" } = {}) {
       const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (status) query.set("status", status);
       if (role) query.set("role", role);
       if (search) query.set("search", search);
+      query.set("sort", sort); query.set("direction", direction);
       return request(`/institutions/${encodeURIComponent(institutionId)}/members?${query}`, { basePath: "/api/v2/admin" });
     },
     async adminScopedMember(institutionId, accountId) {
