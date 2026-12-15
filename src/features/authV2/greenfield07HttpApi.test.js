@@ -358,6 +358,13 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(calls[3][1].headers["X-CSRF-Token"]).toBe("bound-csrf");
   });
 
+  it("serializes bounded institution course directory filters", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "bound-csrf" }) : json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.adminCourses("institution-id", { status: "draft", search: "نور", sort: "title", direction: "asc", page: 2, pageSize: 12 });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/institutions/institution-id/courses?status=draft&search=%D9%86%D9%88%D8%B1&sort=title&direction=asc&page=2&page_size=12");
+  });
+
   it("maps approved teacher course ownership to session-scoped same-origin routes", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "teacher-csrf" }) :
       path.endsWith("/courses") ? json({ items: [] }) : json({ id: "course-id", owner_type: "teacher", institution_id: null, revision: 1 }));

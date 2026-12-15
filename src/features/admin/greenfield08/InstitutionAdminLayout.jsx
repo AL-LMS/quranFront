@@ -127,7 +127,9 @@ export function InstitutionAdminLayout() {
     : location.pathname.endsWith("/reports") ? "گزارش‌های آموزشی"
     : location.pathname.endsWith("/members") ? "اعضا"
       : location.pathname.endsWith("/institution") ? "اطلاعات مؤسسه"
-        : location.pathname.includes("/courses/") ? "ویرایش دوره"
+        : location.pathname.includes("/classes/") ? "جزئیات کلاس"
+          : location.pathname.endsWith("/classes") ? "کلاس‌های دوره"
+        : location.pathname.includes("/courses/") ? "جزئیات دوره"
           : location.pathname.endsWith("/courses") ? "دوره‌ها و کلاس‌ها" : "نمای کلی";
   return <AdminContext.Provider value={context}>
     <AuthenticatedAppShell root={ROOT} homePath={dashboardPath} role="institution" roleLabel="مدیریت مؤسسه" accountLabel={title}

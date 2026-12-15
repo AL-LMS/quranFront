@@ -75,12 +75,20 @@ describe("course-owned class pages", () => {
     fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "16" } });
     fireEvent.change(screen.getByLabelText("تاریخ شروع"), { target: { value: "2026-12-20" } });
     fireEvent.change(screen.getByLabelText("تاریخ پایان"), { target: { value: "2027-01-20" } });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "teacher-a" } });
+    fireEvent.change(screen.getAllByRole("combobox").at(-1), { target: { value: "teacher-a" } });
     fireEvent.click(screen.getByRole("button", { name: "افزودن روز" }));
     fireEvent.click(screen.getByRole("button", { name: "ایجاد کلاس" }));
     await waitFor(() => expect(api.adminCreateClass).toHaveBeenCalledWith("institution-a", "course-a", expect.objectContaining({
       assigned_teacher_account_id: "teacher-a", capacity: 16,
     })));
+  });
+
+  it("shows authoritative class capacity, accepted registrations and lifecycle state", async () => {
+    api.adminCourseClasses.mockResolvedValue({ items: [{ ...saved, status: "scheduled", enrollment_count: 7 }] });
+    renderInstitution();
+    expect(await screen.findByText("کلاس نمونه")).toBeInTheDocument();
+    expect(screen.getByText(/ثبت‌نام ۷ \/ ظرفیت ۲۰/)).toBeInTheDocument();
+    expect(screen.getAllByText("برنامه‌ریزی‌شده").length).toBeGreaterThan(0);
   });
 
   it("shows a clear Persian error when capacity cannot cover the accepted roster", async () => {

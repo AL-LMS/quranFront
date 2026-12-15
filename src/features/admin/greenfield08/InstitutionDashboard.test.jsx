@@ -32,7 +32,7 @@ describe("institution dashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.adminInstitutionAnalytics.mockResolvedValue({ metrics: { class_count: 7, active_teacher_count: 3, enrolled: 12 }, classes: [], enrollment_trend: [] });
-    api.adminCourses.mockResolvedValue({ items: [{ id: "course-a" }, { id: "course-b" }] });
+    api.adminCourses.mockResolvedValue({ items: [{ id: "course-a" }, { id: "course-b" }], total: 2 });
     api.adminInstitutionAttendanceSummary.mockResolvedValue({ sessions: [{ session_id: "session-a", class_title: "کلاس نمونه", title: "جلسهٔ اول", starts_at: "2026-12-15T08:30:00Z", present: 2, absent: 0, enrolled: 3, recorded: 2 }] });
     api.adminInstitutionGradebookSummary.mockResolvedValue({ classes: [{ class_id: "class-a", class_title: "کلاس نمونه", graded_count: 1, student_count: 3, mean_score_20: "18.50" }] });
   });
@@ -64,6 +64,13 @@ describe("institution dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "تلاش دوباره" }));
     await waitFor(() => expect(api.adminInstitutionAttendanceSummary).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("هنوز گزارشی برای جلسه‌ها ثبت نشده است")).toBeInTheDocument();
+  });
+
+  it("uses the complete server total instead of treating a bounded page as the full directory", async () => {
+    api.adminCourses.mockResolvedValue({ items: Array.from({ length: 100 }, (_, index) => ({ id: `course-${index}` })), total: 145 });
+    renderDashboard();
+    expect(await screen.findByText("۱۴۵")).toBeInTheDocument();
+    expect(screen.getByText("تعداد کامل دوره‌ها در محدودهٔ مؤسسه")).toBeInTheDocument();
   });
 
   it("does not report a course-list failure as a zero count", async () => {

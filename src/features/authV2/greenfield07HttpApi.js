@@ -400,9 +400,14 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) throw new Greenfield07ApiError(400, "invalid_request");
       return request(`/institutions/${encodeURIComponent(institutionId)}/members/${encodeURIComponent(accountId)}`, { basePath: "/api/v2/admin" });
     },
-    async adminCourses(institutionId, { status } = {}) {
+    async adminCourses(institutionId, { status, search, sort, direction, page, pageSize } = {}) {
       const query = new URLSearchParams();
       if (status) query.set("status", status);
+      if (search) query.set("search", search);
+      if (sort) query.set("sort", sort);
+      if (direction) query.set("direction", direction);
+      if (page != null) query.set("page", String(page));
+      if (pageSize != null) query.set("page_size", String(pageSize));
       const suffix = query.size ? `?${query}` : "";
       return request(`/institutions/${encodeURIComponent(institutionId)}/courses${suffix}`, { basePath: "/api/v2/admin" });
     },

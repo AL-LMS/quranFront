@@ -81,7 +81,7 @@ export default function InstitutionDashboard() {
             <StatCard label="کلاس‌های مؤسسه" value={countText(analytics.data?.metrics?.class_count)} note="بر پایهٔ کلاس‌های در دسترس در گزارش مؤسسه" icon={<SchoolOutlined />} />
             <StatCard label="مربیان فعال در کلاس‌ها" value={countText(analytics.data?.metrics?.active_teacher_count)} note="مربیان دارای انتساب آموزشی جاری" icon={<PersonOutlineOutlined />} tone="success" />
             <StatCard label="ثبت‌نام فعال در کلاس‌ها" value={countText(analytics.data?.metrics?.enrolled)} note="جمع ثبت‌نام‌ها؛ شمار افراد یکتا نیست" icon={<GroupsOutlined />} tone="gold" />
-            {coursesEnabled && <StatCard label="دوره‌های مؤسسه" value={courses.loading ? "…" : courses.error ? "—" : courses.data?.items?.length === 100 ? "۱۰۰+" : numberFa.format(courses.data?.items?.length ?? 0)} note={courses.error ? "فهرست دوره‌ها در دسترس نیست؛ نتیجه صفر فرض نشده است." : courses.data?.items?.length === 100 ? "فهرست موجود حداکثر ۱۰۰ مورد را برمی‌گرداند" : "تعداد دوره‌های فهرست‌شده در مؤسسه"} icon={<MenuBookOutlined />} />}
+            {coursesEnabled && <StatCard label="دوره‌های مؤسسه" value={courses.loading ? "…" : courses.error ? "—" : countText(courses.data?.total)} note={courses.error ? "فهرست دوره‌ها در دسترس نیست؛ نتیجه صفر فرض نشده است." : "تعداد کامل دوره‌ها در محدودهٔ مؤسسه"} icon={<MenuBookOutlined />} />}
           </>}
     </section>
     {coursesEnabled && courses.error && <ErrorState title="فهرست دوره‌ها در دسترس نیست" description={courses.error} onRetry={courses.refresh} retrying={courses.loading} />}
