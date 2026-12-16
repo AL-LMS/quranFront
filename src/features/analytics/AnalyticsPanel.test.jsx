@@ -175,6 +175,16 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getByRole("link", { name: "دریافت CSV" }).getAttribute("href")).toBe("/api/v2/teacher/analytics/export.csv");
   });
 
+  it("keeps owned versus assigned report scope URL-backed and sends it to the API", async () => {
+    function CurrentLocation() { const location = useLocation(); return <output data-testid="teacher-report-location">{location.search}</output>; }
+    render(<ThemeProvider><MemoryRouter initialEntries={["/?ownership=assigned"]}><CurrentLocation /><AnalyticsPanel role="teacher" reportMode /></MemoryRouter></ThemeProvider>);
+    await waitFor(() => expect(api.teacherAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: "assigned" })));
+    fireEvent.change(screen.getByLabelText("نوع دسترسی"), { target: { value: "owned" } });
+    expect(await screen.findByTestId("teacher-report-location")).toHaveTextContent("ownership=owned");
+    await waitFor(() => expect(api.teacherAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: "owned" })));
+    expect(screen.getByRole("link", { name: "دریافت CSV" })).toBeInTheDocument();
+  });
+
   it("keeps missing student grades distinct from zero and omits management CSV", async () => {
     renderAnalytics("student");
     await screen.findByText("هنوز نمره‌ای منتشر نشده است.");

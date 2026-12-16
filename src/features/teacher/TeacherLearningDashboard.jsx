@@ -101,7 +101,7 @@ export function TeacherLearningDashboard({ profile }) {
       </div>
 
       <section className="teacher-overview-section" aria-labelledby="teacher-classes-title">
-        <header><div><span className="teacher-overview-eyebrow">مالکیت و واگذاری روشن</span><h2 id="teacher-classes-title">کلاس‌های در اختیار شما</h2></div><Link className="al-button al-button-secondary" to={`${ROOT}/teacher/classes`}>مدیریت کلاس‌ها</Link></header>
+        <header><div><span className="teacher-overview-eyebrow">مالکیت و واگذاری روشن</span><h2 id="teacher-classes-title">کلاس‌های در اختیار شما</h2></div><div className="teacher-overview-header-actions"><Link className="al-button al-button-secondary" to={`${ROOT}/teacher/reports`}>گزارش‌های آموزشی</Link><Link className="al-button al-button-secondary" to={`${ROOT}/teacher/classes`}>مدیریت کلاس‌ها</Link></div></header>
         {rows.length ? <div className="teacher-overview-class-list">{rows.map((row) => <ClassLink key={row.class_id} row={row} />)}</div>
           : <EmptyState title="هنوز کلاسی به شما اختصاص نیافته است" description="دورهٔ مستقل بسازید یا از مؤسسهٔ همکار بخواهید کلاسی را به شما واگذار کند." action={<Link className="al-button" to={`${ROOT}/teacher/courses`}>مدیریت دوره‌های من</Link>} />}
       </section>

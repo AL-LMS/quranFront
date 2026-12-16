@@ -65,12 +65,13 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     return { challengeId: payload.challenge_id, expiresIn: payload.expires_in };
   }
 
-  function analyticsQuery({ dateFrom, dateTo, courseId, classId } = {}) {
+  function analyticsQuery({ dateFrom, dateTo, courseId, classId, ownership } = {}) {
     const query = new URLSearchParams();
     if (dateFrom) query.set("date_from", dateFrom);
     if (dateTo) query.set("date_to", dateTo);
     if (courseId) query.set("course_id", courseId);
     if (classId) query.set("class_id", classId);
+    if (ownership && ownership !== "all") query.set("ownership", ownership);
     return query.toString();
   }
 
@@ -138,6 +139,7 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       return request(`/assessments${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
     },
     async teacherWorkspace() { return request("/workspace", { basePath: "/api/v2/teacher" }); },
+    async teacherProfile() { return request("/profile", { basePath: "/api/v2/teacher" }); },
     async teacherSchedule({ from, to, scope = "all", page = 1, pageSize = 50 } = {}) {
       const query = new URLSearchParams({ from, to, scope, page: String(page), page_size: String(pageSize) });
       return request(`/schedule?${query}`, { basePath: "/api/v2/teacher" });

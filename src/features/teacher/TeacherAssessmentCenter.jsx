@@ -19,7 +19,7 @@ const statusOptions = [
   ["all", "همهٔ وضعیت‌ها"], ["draft", "پیش‌نویس"], ["published", "منتشرشده"],
   ["needs_review", "نیازمند بازبینی"], ["reviewed", "بازبینی‌شده"], ["no_submissions", "بدون ارسال"], ["not_started", "بدون تلاش"], ["unreleased", "نتیجهٔ منتشرنشده"], ["released", "نتیجهٔ منتشرشده"],
 ];
-const pageSize = 20;
+const pageSize = 10;
 
 function localizedStatus(row) {
   if (row.result_status === "needs_review") return ["در انتظار بازبینی", "warning"];
@@ -115,13 +115,19 @@ export default function TeacherAssessmentCenter() {
       <StatCard label="تلاش آزمون در انتظار تصحیح" value={numberFa.format(summary.pending_exam_reviews || 0)} icon={<PublishedWithChangesOutlined />} note={`${numberFa.format(summary.released_exam_results || 0)} آزمون با نتیجهٔ منتشرشده`} tone="success" />
     </div>}
     <nav className="teacher-assessment-tabs" aria-label="نمایش‌های مرکز ارزیابی">{views.map(([key, label]) => <button type="button" key={key} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{label}</button>)}</nav>
-    <form className="teacher-assessment-filter" onSubmit={submitSearch}>
+    <form className="teacher-assessment-search-form" onSubmit={submitSearch}>
       <label className="teacher-assessment-search">جست‌وجو<input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} placeholder="عنوان تکلیف، آزمون، دوره یا کلاس" /></label>
-      <label>نوع کلاس<select value={ownership} onChange={(event) => update({ ownership: event.target.value })}><option value="all">همهٔ کلاس‌ها</option><option value="owned">کلاس مستقل</option><option value="assigned">کلاس واگذارشده</option></select></label>
-      <label>وضعیت<select value={status} onChange={(event) => update({ status: event.target.value })}>{statusOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
       <button className="al-button" type="submit">جست‌وجو</button>
-      {(search || ownership !== "all" || status !== "all" || classId) && <button className="al-button al-button-secondary" type="button" onClick={() => setParams(new URLSearchParams({ view }))}>پاک‌کردن فیلترها</button>}
     </form>
+    <details className="teacher-assessment-advanced" open={typeof window !== "undefined" && window.innerWidth > 700}>
+      <summary>فیلترهای پیشرفته</summary>
+      <div className="teacher-assessment-filter">
+        <label>نوع کلاس<select value={ownership} onChange={(event) => update({ ownership: event.target.value })}><option value="all">همهٔ کلاس‌ها</option><option value="owned">کلاس مستقل</option><option value="assigned">کلاس واگذارشده</option></select></label>
+        <label>وضعیت<select value={status} onChange={(event) => update({ status: event.target.value })}>{statusOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        {classId && <p className="teacher-assessment-class-filter">کلاس مشخص‌شده از پیوند بازبینی انتخاب شده است.</p>}
+        {(search || ownership !== "all" || status !== "all" || classId) && <button className="al-button al-button-secondary" type="button" onClick={() => setParams(new URLSearchParams({ view }))}>پاک‌کردن فیلترها</button>}
+      </div>
+    </details>
     <header className="teacher-assessment-results-heading"><h2>{title}</h2><span>{numberFa.format(data?.total || 0)} مورد</span></header>
     {state.loading && <Skeleton lines={4} label="در حال دریافت فعالیت‌های ارزیابی" />}
     {!state.loading && state.error && <ErrorState title="مرکز ارزیابی در دسترس نیست" description={state.error} onRetry={load} />}

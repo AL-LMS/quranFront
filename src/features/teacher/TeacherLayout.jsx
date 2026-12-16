@@ -5,6 +5,9 @@ import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
+import CampaignRounded from "@mui/icons-material/CampaignRounded";
+import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import TeacherLearningDashboard from "./TeacherLearningDashboard";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -59,7 +62,11 @@ export function TeacherLayout() {
     : location.pathname.includes("/courses/") ? "مدیریت دوره"
       : location.pathname.endsWith("/courses") ? "دوره‌های من"
         : location.pathname.endsWith("/schedule") ? "برنامهٔ تدریس"
-          : location.pathname.endsWith("/classes") ? "کلاس‌های من" : "نمای کلی";
+      : location.pathname.endsWith("/classes") ? "کلاس‌های من"
+        : location.pathname.endsWith("/assessments") ? "مرکز ارزیابی"
+          : location.pathname.endsWith("/reports") ? "گزارش‌ها"
+            : location.pathname.endsWith("/communication") ? "ارتباطات"
+              : location.pathname.endsWith("/profile") ? "پروفایل مربی" : "نمای کلی";
   const links = [
     { to: `${ROOT}/teacher`, label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { to: `${ROOT}/teacher/courses`, label: "دوره‌های من", icon: <SchoolOutlined />, end: false },
@@ -67,6 +74,9 @@ export function TeacherLayout() {
       activePaths: [`${ROOT}/teacher/workspace/classes/`] },
     { to: `${ROOT}/teacher/schedule`, label: "برنامهٔ تدریس", icon: <CalendarMonthRounded />, end: false },
     { to: `${ROOT}/teacher/assessments`, label: "تکلیف و آزمون", icon: <FactCheckOutlined />, end: false },
+    { to: `${ROOT}/teacher/reports`, label: "گزارش‌های آموزشی", icon: <QueryStatsRounded />, end: false },
+    { to: `${ROOT}/teacher/communication`, label: "ارتباطات", icon: <CampaignRounded />, end: false },
+    { to: `${ROOT}/teacher/profile`, label: "پروفایل مربی", icon: <PersonOutlineRounded />, end: false },
   ];
   const profileName = state.profile?.display_name || "حساب مربی";
 

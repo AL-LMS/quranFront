@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 
 const api = createGreenfield07HttpApi();
@@ -34,6 +35,8 @@ function ScoreProgress({ categories }) {
 
 export default function GradebookPanel({ audience, classId }) {
   const teacher = audience === "teacher";
+  const [searchParams] = useSearchParams();
+  const focusedStudentId = searchParams.get("student_id") || "";
   const state = useResource(() => teacher ? api.teacherClassGradebook(classId) : api.studentClassGradebook(classId), [teacher, classId]);
   const reports = useResource(() => teacher ? Promise.resolve(null) : api.studentReportCards(), [teacher]);
   const [weights, setWeights] = useState({ assignment:"70", exam:"30" });
@@ -41,7 +44,15 @@ export default function GradebookPanel({ audience, classId }) {
   const [busy, setBusy] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [report, setReport] = useState(null);
+  const [studentPage, setStudentPage] = useState(1);
+  const pageSize = 5;
+  const students = state.data?.students || [];
+  const targetIndex = focusedStudentId ? students.findIndex((student) => student.account_id === focusedStudentId) : -1;
+  const pageCount = Math.max(1, Math.ceil(students.length / pageSize));
+  const visibleStudents = students.slice((studentPage - 1) * pageSize, studentPage * pageSize);
   useEffect(()=>{ if(state.data?.weights) setWeights({assignment:state.data.weights.assignment,exam:state.data.weights.exam}); },[state.data?.weights]);
+  useEffect(() => { if (targetIndex >= 0) setStudentPage(Math.floor(targetIndex / pageSize) + 1); }, [targetIndex, pageSize]);
+  useEffect(() => { if (!focusedStudentId || targetIndex < 0 || !teacher) return; document.getElementById(`gradebook-student-${focusedStudentId}`)?.scrollIntoView?.({ block: "start" }); }, [focusedStudentId, targetIndex, studentPage, teacher]);
   async function saveWeights(event) {
     event.preventDefault(); setBusy("weights"); setMessage("");
     try { await api.teacherSetGradeWeights(classId, Number(weights.assignment), Number(weights.exam)); await state.refresh(); setMessage("وزن‌دهی ذخیره شد."); }
@@ -59,12 +70,13 @@ export default function GradebookPanel({ audience, classId }) {
     {state.loading && <p role="status">در حال دریافت دفتر نمره…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{message && <p role="status">{message}</p>}
     {teacher && <form className="gradebook-weights" onSubmit={saveWeights}><strong>وزن دسته‌ها (جمع ۱۰۰٪)</strong><label>تکلیف <input type="number" min="0" max="100" value={weights.assignment} onChange={(e)=>setWeights({...weights,assignment:e.target.value})}/></label><label>آزمون <input type="number" min="0" max="100" value={weights.exam} onChange={(e)=>setWeights({...weights,exam:e.target.value})}/></label><button className="g08-course-submit" disabled={busy!==""}>ذخیرهٔ وزن‌ها</button></form>}
     {state.data?.students?.length === 0 && <p className="learning-empty">هنوز قرآن‌آموز فعالی در این کلاس نیست.</p>}
-    {state.data?.students?.map((student,index)=><article className="gradebook-student" key={student.account_id || `${student.display_name}-${index}`}>
+    {visibleStudents.map((student,index)=><article id={`gradebook-student-${student.account_id}`} className="gradebook-student" key={student.account_id || `${student.display_name}-${index}`}>
       <header><h3>{student.display_name}</h3><span>{student.grade_status === "graded" ? `${student.academic_score_20} از ۲۰` : "نمرهٔ نهایی کامل نیست"}</span></header>
       <div className="gradebook-categories">{student.categories.map((cat)=><section key={cat.category}><h4>{cat.category === "assignment" ? "تکلیف‌ها" : "آزمون‌ها"} <small>{cat.mean_20 == null ? "—" : `${cat.mean_20} / ۲۰`}</small></h4>{cat.items.map((item)=><div className="gradebook-source" key={item.source_id}><span>{item.title}</span><span>{item.score_20 == null ? STATUS[item.status] || item.status : `${item.score_20} از ۲۰`}</span></div>)}</section>)}</div>
       <ScoreProgress categories={student.categories}/>
-      {teacher && <details className="gradebook-skills"><summary>ارزیابی مهارت‌های قرآنی و گزارش</summary><form onSubmit={(event)=>addSkill(event,student.account_id)}><label>مهارت<select name="skill">{SKILLS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>نمره از ۲۰ (اختیاری)<input name="score" type="number" min="0" max="20" step="0.25"/></label><label>بازخورد توصیفی<textarea name="feedback" maxLength="2000"/></label><button className="g08-course-submit" disabled={busy===student.account_id}>ثبت ارزیابی</button></form><SkillHistory classId={classId} studentId={student.account_id} refreshKey={refreshKey}/><button className="learning-secondary" disabled={busy===student.account_id} onClick={()=>generate(student.account_id)}>ساخت پیش‌نویس کارنامه</button><ReportHistory classId={classId} studentId={student.account_id} refreshKey={refreshKey} onSelect={setReport}/></details>}
+      {teacher && <details className="gradebook-skills" open={focusedStudentId === student.account_id}><summary>ارزیابی مهارت‌های قرآنی و گزارش</summary><form onSubmit={(event)=>addSkill(event,student.account_id)}><label>مهارت<select name="skill">{SKILLS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>نمره از ۲۰ (اختیاری)<input name="score" type="number" min="0" max="20" step="0.25"/></label><label>بازخورد توصیفی<textarea name="feedback" maxLength="2000"/></label><button className="g08-course-submit" disabled={busy===student.account_id}>ثبت ارزیابی</button></form><SkillHistory classId={classId} studentId={student.account_id} refreshKey={refreshKey}/><button className="learning-secondary" disabled={busy===student.account_id} onClick={()=>generate(student.account_id)}>ساخت پیش‌نویس کارنامه</button><ReportHistory classId={classId} studentId={student.account_id} refreshKey={refreshKey} onSelect={setReport}/></details>}
     </article>)}
+    {teacher && students.length > pageSize && <nav className="gradebook-student-pagination" aria-label="صفحه‌های قرآن‌آموزان"><span>{new Intl.NumberFormat("fa-IR").format((studentPage - 1) * pageSize + 1)}–{new Intl.NumberFormat("fa-IR").format(Math.min(studentPage * pageSize, students.length))} از {new Intl.NumberFormat("fa-IR").format(students.length)} قرآن‌آموز</span><button type="button" className="learning-secondary" disabled={studentPage <= 1} onClick={() => setStudentPage((page) => page - 1)}>قبلی</button><button type="button" className="learning-secondary" disabled={studentPage >= pageCount} onClick={() => setStudentPage((page) => page + 1)}>بعدی</button></nav>}
     {teacher && report && <aside className="gradebook-report-review"><h3>بازبینی کارنامهٔ نسخهٔ {report.version}</h3><p>این نسخه یک تصویر ثابت از داده‌های همین لحظه است.</p><pre>{JSON.stringify(report.snapshot,null,2)}</pre>{report.state === "draft" && <button className="g08-course-submit" disabled={busy!==""} onClick={publish}>بازبینی و انتشار کارنامه</button>}</aside>}
     {!teacher && reports.data?.items?.filter((item)=>item.class_id===classId).map((item)=><article className="gradebook-report-review" key={item.id}><h3>کارنامهٔ منتشرشده · نسخهٔ {item.version}</h3><p>نمرهٔ کلی: {item.snapshot.academic_score_20 ?? "کامل نشده"} از ۲۰</p>{item.snapshot.academic?.map((category)=><div key={category.category}><strong>{category.category === "assignment" ? "تکلیف‌ها" : "آزمون‌ها"}</strong> · {category.mean_20 ?? "—"} / ۲۰</div>)}{item.snapshot.skills?.map((skill,i)=><p key={i}>{SKILLS.find(([id])=>id===skill.skill)?.[1]} · {skill.score_20 ?? "توصیفی"} {skill.feedback}</p>)}</article>)}
   </section>;
