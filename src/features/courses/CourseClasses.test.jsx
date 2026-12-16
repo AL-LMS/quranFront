@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   teacherCourses: vi.fn(), teacherClasses: vi.fn(), teacherCourseClasses: vi.fn(), teacherCourseClass: vi.fn(),
   teacherCreateClass: vi.fn(), teacherUpdateClass: vi.fn(), adminCourseClasses: vi.fn(), adminCourseClass: vi.fn(),
   adminCreateClass: vi.fn(), adminUpdateClass: vi.fn(), adminScopedMembers: vi.fn(), adminCourse: vi.fn(),
+  adminInstitutionClassLearningWorkspace: vi.fn(), adminInstitutionAnalytics: vi.fn(),
   classEnrollmentRequests: vi.fn(), classStudents: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
@@ -37,6 +38,11 @@ function renderTeacherDetail() {
     <Routes><Route path="/__integration/g07-auth/teacher/courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} /></Routes>
   </MemoryRouter>);
 }
+function renderInstitutionDetail() {
+  return render(<MemoryRouter initialEntries={["/__integration/g07-auth/courses/course-a/classes/class-a?institution=institution-a"]}>
+    <Routes><Route path="/__integration/g07-auth/courses/:courseId/classes/:classId" element={<CourseClasses owner="institution" />} /></Routes>
+  </MemoryRouter>);
+}
 
 describe("course-owned class pages", () => {
   beforeEach(() => {
@@ -48,8 +54,20 @@ describe("course-owned class pages", () => {
     api.classStudents.mockResolvedValue({ items: [] });
     api.teacherCreateClass.mockResolvedValue(saved);
     api.adminCourseClasses.mockResolvedValue({ items: [] });
+    api.adminCourseClass.mockResolvedValue(saved);
     api.adminScopedMembers.mockResolvedValue({ items: [{ account_id: "teacher-a" }] });
     api.adminCourse.mockResolvedValue(course);
+    api.adminInstitutionClassLearningWorkspace.mockResolvedValue({
+      class: { class_id: "class-a", teacher_name: "مربی نمونه", course_title: course.title },
+      sessions: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2026-12-20T05:30:00Z", ends_at: "2026-12-20T06:30:00Z", status: "scheduled" }],
+      materials: [{ material_id: "material-a", title: "درس اول", kind: "text", session_title: "جلسهٔ اول" }],
+      assignments: [], exams: [],
+    });
+    api.adminInstitutionAnalytics.mockResolvedValue({ classes: [{
+      class_id: "class-a", attendance: { expected: 0, recorded: 0, present: 0, late: 0, absent: 0, excused: 0, unrecorded: 0 },
+      assignment_completion: { expected: 0, completed: 0, graded: 0, completion_percent: null },
+      educational_performance: { mean_score_20: null, graded_outcomes: 0 },
+    }] });
     api.adminCreateClass.mockResolvedValue({ ...saved, assigned_teacher_account_id: "teacher-a" });
   });
 
@@ -75,12 +93,20 @@ describe("course-owned class pages", () => {
     fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "16" } });
     fireEvent.change(screen.getByLabelText("تاریخ شروع"), { target: { value: "2026-12-20" } });
     fireEvent.change(screen.getByLabelText("تاریخ پایان"), { target: { value: "2027-01-20" } });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "teacher-a" } });
+    fireEvent.change(screen.getAllByRole("combobox").at(-1), { target: { value: "teacher-a" } });
     fireEvent.click(screen.getByRole("button", { name: "افزودن روز" }));
     fireEvent.click(screen.getByRole("button", { name: "ایجاد کلاس" }));
     await waitFor(() => expect(api.adminCreateClass).toHaveBeenCalledWith("institution-a", "course-a", expect.objectContaining({
       assigned_teacher_account_id: "teacher-a", capacity: 16,
     })));
+  });
+
+  it("shows authoritative class capacity, accepted registrations and lifecycle state", async () => {
+    api.adminCourseClasses.mockResolvedValue({ items: [{ ...saved, status: "scheduled", enrollment_count: 7 }] });
+    renderInstitution();
+    expect(await screen.findByText("کلاس نمونه")).toBeInTheDocument();
+    expect(screen.getByText(/ثبت‌نام ۷ \/ ظرفیت ۲۰/)).toBeInTheDocument();
+    expect(screen.getAllByText("برنامه‌ریزی‌شده").length).toBeGreaterThan(0);
   });
 
   it("shows a clear Persian error when capacity cannot cover the accepted roster", async () => {
@@ -90,5 +116,43 @@ describe("course-owned class pages", () => {
     fireEvent.change(screen.getByLabelText("ظرفیت"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره تغییرات" }));
     expect((await screen.findAllByText("ظرفیت کلاس نمی‌تواند کمتر از تعداد قرآن‌آموزان پذیرفته‌شده باشد.")).length).toBeGreaterThan(0);
+  });
+
+  it("organizes institution class learning oversight into navigable sections", async () => {
+    renderInstitutionDetail();
+    expect(await screen.findByText("فضای مدیریت کلاس")).toBeInTheDocument();
+    expect(await screen.findByText("مربی نمونه")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "جلسه‌ها" }));
+    expect(screen.getByRole("button", { name: "جلسه‌ها" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByText("جلسهٔ اول")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "محتوا" }));
+    expect(await screen.findByText("محتوای آموزشی منتشرشده")).toBeInTheDocument();
+    expect(await screen.findByText("درس اول")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "تنظیمات کلاس" }));
+    expect(await screen.findByText("مشخصات کلاس")).toBeInTheDocument();
+    expect(api.adminInstitutionClassLearningWorkspace).toHaveBeenCalledWith("institution-a", "class-a");
+    expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", { classId: "class-a" });
+  });
+
+  it("renders and edits persisted weekly schedules from the older field shape", async () => {
+    api.adminCourseClass.mockResolvedValue({
+      ...saved,
+      weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }],
+    });
+    renderInstitutionDetail();
+    expect(await screen.findByText(/شنبه، ۱۰:۰۰ تا ۱۱:۰۰/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "تنظیمات کلاس" }));
+    expect(await screen.findByLabelText("از ساعت")).toHaveValue("10:00");
+    expect(screen.getByLabelText("تا ساعت")).toHaveValue("11:00");
+  });
+
+  it("keeps institution learning oversight read-only and separate from teacher workspace APIs", async () => {
+    renderInstitutionDetail();
+    await screen.findByText("فضای مدیریت کلاس");
+    fireEvent.click(screen.getByRole("button", { name: "حضور و غیاب" }));
+    expect(await screen.findByText(/ثبت و اصلاح حضور همچنان در اختیار مربی مسئول است/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ثبت حضور/ })).not.toBeInTheDocument();
+    expect(api.teacherCourseClass).not.toHaveBeenCalled();
+    expect(api.adminCreateClass).not.toHaveBeenCalled();
   });
 });

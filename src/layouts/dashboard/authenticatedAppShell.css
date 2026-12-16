@@ -31,3 +31,5 @@
   .al-app-shell .al-shell-scrim{z-index:109}
   .al-app-shell .al-shell-mobile-drawer{z-index:110}
 }
+
+.al-shell-mobile-context{display:grid;gap:8px;margin-top:18px;padding:12px;border:1px solid var(--al-color-border);border-radius:13px;background:var(--al-color-surface-subtle)}

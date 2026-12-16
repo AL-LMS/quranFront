@@ -12,7 +12,8 @@ import "./authenticatedAppShell.css";
 
 /** Shared role-neutral authenticated shell. Access remains validated by each route and API. */
 export default function AuthenticatedAppShell({
-  root, homePath, role, roleLabel, navItems = [], accountLabel = "حساب کاربری", context, error,
+  root, homePath, role, roleLabel, navItems = [], accountLabel = "حساب کاربری", context,
+  sidebarContext, headerContext, mobileContext, institutionId, breadcrumbLabel, error,
   logoutBusy = false, onLogout, children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -21,7 +22,7 @@ export default function AuthenticatedAppShell({
   const drawerRef = useRef(null);
   const mobileButtonRef = useRef(null);
   const activeItem = navItems.find((item) => location.pathname === item.to || (!item.end && location.pathname.startsWith(`${item.to}/`)));
-  const crumb = activeItem?.label || "نمای کلی";
+  const crumb = breadcrumbLabel || activeItem?.label || "نمای کلی";
   const closeMobileNavigation = useCallback((restoreFocus = false) => {
     setMobileOpen(false);
     if (restoreFocus) window.setTimeout(() => mobileButtonRef.current?.focus(), 0);
@@ -68,7 +69,7 @@ export default function AuthenticatedAppShell({
       <div className="m3-sidebar-divider" />
       <div className="m3-sidebar-heading">{roleLabel}</div>
       {navigation()}
-      <div className="al-shell-context" role="group" aria-label={`${roleLabel} · ${accountLabel}`} title={`${roleLabel} · ${accountLabel}`}>{context || <><AccountCircleOutlined aria-hidden="true" /><span>{accountLabel}</span></>}</div>
+      <div className="al-shell-context" role="group" aria-label={`${roleLabel} · ${accountLabel}`} title={`${roleLabel} · ${accountLabel}`}>{sidebarContext || context || <><AccountCircleOutlined aria-hidden="true" /><span>{accountLabel}</span></>}</div>
       <div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side al-shell-logout" type="button" aria-label={logoutBusy ? "در حال خروج از حساب" : "خروج از حساب"} title="خروج از حساب" disabled={logoutBusy} onClick={onLogout}>
         <LogoutRounded aria-hidden="true" /><span>{logoutBusy ? "در حال خروج…" : "خروج از حساب"}</span>
       </button></div>
@@ -83,15 +84,16 @@ export default function AuthenticatedAppShell({
           <div className="m3-dashboard-breadcrumb al-shell-breadcrumb"><Link to={homePath || root}>{roleLabel}</Link><ChevronRightRounded aria-hidden="true" /><strong>{crumb}</strong></div>
         </div>
         <div className="m3-dashboard-header-actions al-shell-actions">
-          {context && <div className="al-shell-header-context">{context}</div>}
+          {(headerContext || context) && <div className="al-shell-header-context">{headerContext || context}</div>}
           <ThemeSwitcher compact />
-          <CommunicationCenter role={role} />
+          <CommunicationCenter role={role} institutionId={institutionId} />
           <details className="g08-profile-menu al-shell-profile"><summary aria-label="منوی حساب"><AccountCircleOutlined /><span>{accountLabel}</span></summary><div role="menu"><p>{roleLabel}</p><button role="menuitem" type="button" disabled={logoutBusy} onClick={onLogout}><LogoutRounded aria-hidden="true" />{logoutBusy ? "در حال خروج…" : "خروج از حساب"}</button></div></details>
         </div>
       </header>
       {mobileOpen && <aside id="al-shell-mobile-nav" ref={drawerRef} className="g08-mobile-drawer al-shell-mobile-drawer" role="dialog" aria-modal="true" aria-label="ناوبری سامانه">
         <div className="al-shell-mobile-drawer-head"><Link to={homePath || root} className="g08-layout-brand al-shell-brand" onClick={() => closeMobileNavigation()}><Brand /></Link><button type="button" aria-label="بستن منو" onClick={() => closeMobileNavigation(true)}><MenuOpenRounded /></button></div>
         <div className="m3-sidebar-heading">{roleLabel}</div>{navigation(true)}
+        {mobileContext && <div className="al-shell-mobile-context">{mobileContext}</div>}
         <button className="m3-side-link m3-logout-side al-shell-logout" type="button" disabled={logoutBusy} onClick={onLogout}><LogoutRounded aria-hidden="true" /><span>خروج از حساب</span></button>
       </aside>}
       {error && <p role="alert" className="g08-admin-alert al-shell-error">{error}</p>}

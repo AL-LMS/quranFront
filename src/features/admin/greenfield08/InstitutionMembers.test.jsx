@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import InstitutionMembers, { adminIntegrationRoot, adminMutationErrorMessage, canChangeMembership, invitationAcceptancePath, isG08AdminMutationModeEnabled, isG08AdministratorSuccessionEnabled } from "./InstitutionMembers";
+import InstitutionMembers, { InstitutionDetails, InstitutionInvitations, InstitutionRoleManagement, adminIntegrationRoot, adminMutationErrorMessage, canChangeMembership, invitationAcceptancePath, isG08AdminMutationModeEnabled, isG08AdministratorSuccessionEnabled } from "./InstitutionMembers";
 import { InstitutionAdminLayout } from "./InstitutionAdminLayout";
 import adminContract from "./greenfield08-admin-api-v1.json";
 import adminMutationContract from "./greenfield08-admin-api-v2.json";
@@ -10,7 +10,9 @@ import { ThemeProvider } from "../../../design-system/ThemeProvider";
 
 const api = vi.hoisted(() => ({
   session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), adminSummary: vi.fn(),
-  adminMembers: vi.fn(), adminMember: vi.fn(),
+  adminMembers: vi.fn(), adminMember: vi.fn(), adminInstitution: vi.fn(), adminScopedInstitution: vi.fn(),
+  adminUpdateInstitution: vi.fn(), adminScopedMembers: vi.fn(), adminScopedMember: vi.fn(), adminInstitutions: vi.fn(), adminScopedSummary: vi.fn(),
+  adminSetMembership: vi.fn(), adminAssignRole: vi.fn(), adminRevokeRole: vi.fn(), adminCreateInvitation: vi.fn(), adminAcceptInvitation: vi.fn(),
 }));
 const MEMBER_ID = "00000000-0000-0000-0000-000000000022";
 vi.mock("../../authV2/greenfield07HttpApi", () => ({
@@ -19,7 +21,7 @@ vi.mock("../../authV2/greenfield07HttpApi", () => ({
 }));
 
 function renderAt(path) {
-  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route element={<InstitutionAdminLayout />}><Route path="members" element={<InstitutionMembers />} /><Route path="members/:accountId" element={<InstitutionMembers />} /></Route></Routes>} /></Routes></MemoryRouter></ThemeProvider>);
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/__integration/g07-auth/*" element={<Routes><Route element={<InstitutionAdminLayout />}><Route path="members" element={<InstitutionMembers />} /><Route path="members/invitations" element={<InstitutionInvitations />} /><Route path="members/roles" element={<InstitutionRoleManagement />} /><Route path="members/:accountId" element={<InstitutionMembers />} /><Route path="institution" element={<InstitutionDetails />} /></Route></Routes>} /></Routes></MemoryRouter></ThemeProvider>);
 }
 
 describe("GREENFIELD-08 institution member screens", () => {
@@ -79,8 +81,8 @@ describe("GREENFIELD-08 institution member screens", () => {
     api.adminMember.mockResolvedValue({ account_id: MEMBER_ID, account_status: "active", membership_status: "active", institution_role: "member", appointment_revision: 3, joined_at: "2026-01-01T00:00:00Z" });
     renderAt(`/__integration/g07-auth/members/${MEMBER_ID}`);
     expect(await screen.findByRole("heading", { name: "اطلاعات عضو" })).toBeInTheDocument();
-    expect(await screen.findByText("وضعیت عضویت")).toBeInTheDocument();
-    expect(screen.getByText("جانشینی مدیر در نسخهٔ جاری غیرفعال است.")).toBeInTheDocument();
+    expect(await screen.findAllByText("وضعیت عضویت")).not.toHaveLength(0);
+    expect(await screen.findByText("تغییر وضعیت عضویت و وابستگی‌های آموزشی در این حالت غیرفعال است.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "انتقال مسئولیت مدیریت به این عضو" })).not.toBeInTheDocument();
   });
 
@@ -111,26 +113,47 @@ describe("GREENFIELD-08 institution member screens", () => {
     expect((await screen.findAllByRole("row")).length).toBe(2);
     expect(screen.getByRole("row", { name: /فعال/ })).toBeInTheDocument();
     expect(screen.queryByText(MEMBER_ID)).not.toBeInTheDocument();
-    expect(api.adminMembers).toHaveBeenCalledWith({ page: 1, pageSize: 25, status: undefined, role: undefined, search: undefined });
-    fireEvent.click(screen.getByRole("link", { name: "مشاهده" }));
-    expect(await screen.findByRole("button", { name: /تغییر وضعیت عضویت/ })).toBeDisabled();
+    expect(api.adminMembers).toHaveBeenCalledWith({ page: 1, pageSize: 25, status: undefined, role: undefined, search: undefined, sort: "joined_at", direction: "desc" });
+    fireEvent.click(screen.getByRole("link", { name: "جزئیات", exact: true }));
+    expect(await screen.findByText("تغییر وضعیت عضویت و وابستگی‌های آموزشی در این حالت غیرفعال است.")).toBeInTheDocument();
   });
 
   it("applies bounded search and status filters and pages through server results", async () => {
     renderAt("/__integration/g07-auth/members");
-    await screen.findByText("عضو ۱");
-    fireEvent.change(screen.getByLabelText("جست‌وجوی کد عضو"), { target: { value: "abcd" } });
+    expect(await screen.findAllByText("عضو ۱")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("جست‌وجوی کد حساب"), { target: { value: "abcd" } });
     fireEvent.change(screen.getByLabelText("وضعیت عضویت"), { target: { value: "suspended" } });
     fireEvent.change(screen.getByLabelText("نقش مؤسسه"), { target: { value: "member" } });
-    fireEvent.click(screen.getByRole("button", { name: "جست‌وجو" }));
-    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "suspended", role: "member", search: "abcd" }));
+    fireEvent.click(screen.getByRole("button", { name: "اعمال فیلترها" }));
+    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "suspended", role: "member", search: "abcd", sort: "joined_at", direction: "desc" }));
+  });
+
+  it("keeps member tabs, filters and sorting in the URL", async () => {
+    renderAt("/__integration/g07-auth/members?view=teachers&status=active&sort=status&direction=asc");
+    expect(await screen.findByRole("heading", { name: "مربیان مؤسسه" })).toBeInTheDocument();
+    await waitFor(() => expect(api.adminMembers).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: "active", role: "teacher", search: undefined, sort: "status", direction: "asc" }));
+    expect(screen.getByRole("tab", { name: "مربیان" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("makes the lack of invitation delivery explicit", async () => {
+    renderAt("/__integration/g07-auth/members/invitations");
+    expect(await screen.findByRole("heading", { name: "دعوت عضو موجود" })).toBeInTheDocument();
+    expect(screen.getByText(/سامانه برای دعوت، پیامک یا ایمیل ارسال نمی‌کند/)).toBeInTheDocument();
+  });
+
+  it("does not present unsupported institution fields for editing", async () => {
+    api.adminInstitution.mockResolvedValue({ institution_id: "institution-a", name: "مؤسسه A", code: "A", status: "active", updated_at: "2026-01-01T00:00:00Z" });
+    renderAt("/__integration/g07-auth/institution");
+    expect(await screen.findByRole("heading", { name: "اطلاعات مؤسسه" })).toBeInTheDocument();
+    expect(await screen.findByText("ویرایش نام فقط در محیط توسعهٔ صریحاً مجاز فعال است.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("کد مؤسسه")).not.toBeInTheDocument();
   });
 
   it("loads a member detail only after session and authority verification", async () => {
     renderAt(`/__integration/g07-auth/members/${MEMBER_ID}`);
     expect(await screen.findByRole("heading", { name: "اطلاعات عضو" })).toBeInTheDocument();
     expect(api.adminMember).toHaveBeenCalledWith(MEMBER_ID);
-    expect(screen.getByText("وضعیت عضویت")).toBeInTheDocument();
+    expect(screen.getAllByText("وضعیت عضویت").length).toBeGreaterThan(0);
   });
 
   it("does not request member data when institution authority is denied", async () => {

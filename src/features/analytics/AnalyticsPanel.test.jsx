@@ -16,7 +16,8 @@ vi.mock("../authV2/greenfield07HttpApi", () => ({
 vi.mock("react-apexcharts", () => ({ default: ({ options, series }) => <div data-testid="apex-chart" data-chart-type={options.chart.type} data-series={JSON.stringify(series)} data-labels={JSON.stringify(options.labels || [])} data-colors={JSON.stringify(options.colors || [])} data-legend={String(options.legend?.show ?? false)} /> }));
 
 function renderAnalytics(role, props = {}) {
-  return render(<ThemeProvider><MemoryRouter><AnalyticsPanel role={role} {...props} /></MemoryRouter></ThemeProvider>);
+  const { initialEntries = ["/"], ...panelProps } = props;
+  return render(<ThemeProvider><MemoryRouter initialEntries={initialEntries}><AnalyticsPanel role={role} {...panelProps} /></MemoryRouter></ThemeProvider>);
 }
 
 describe("role-scoped analytics dashboards", () => {
@@ -167,7 +168,7 @@ describe("role-scoped analytics dashboards", () => {
     await screen.findByText("شاخص‌های کلاس");
     expect(screen.getByText("میانگین تکلیف‌های نمره‌دار")).toBeTruthy();
     expect(screen.getByText("میانگین نتایج آزمون")).toBeTruthy();
-    expect(screen.getAllByText("۰/۲۰").length).toBe(2);
+    expect(screen.getAllByText((_, element) => element?.classList.contains("analytics-score-value") && element.textContent === "۰از۲۰")).toHaveLength(2);
     expect(await screen.findByText("قرآن‌آموز نمونه")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("کلاس"), { target: { value: "class-a" } });
     await waitFor(() => expect(api.teacherAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ classId: "class-a" })));
@@ -183,8 +184,69 @@ describe("role-scoped analytics dashboards", () => {
   });
 
   it("loads institution reports only with the server-resolved institution scope", async () => {
-    renderAnalytics("institution", { institutionId: "institution-a" });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true });
     await waitFor(() => expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", expect.any(Object)));
+    expect(screen.getByRole("tab", { name: "ثبت‌نام" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "عملکرد کلاس‌ها" })).toBeInTheDocument();
+    expect(screen.getByText("فیلترهای گزارش")).toBeInTheDocument();
+  });
+
+  it("keeps institution report tabs in the URL and shows real attendance semantics", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 1, active_teacher_count: 1, enrolled: 2, capacity: 4, capacity_percent: 50, attendance: { expected: 4, recorded: 3, unrecorded: 1, present: 2, late: 0, absent: 1, attendance_rate_percent: 66.7 }, assignment_completion: {} },
+      classes: [], enrollment_trend: [],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true, initialEntries: ["/?tab=attendance"] });
+    expect(await screen.findByText("نرخ حضور به‌موقع یا حاضر")).toBeInTheDocument();
+    expect(screen.getByText("۶۶٫۷٪")).toBeInTheDocument();
+  });
+
+  it("renders a single enrollment datapoint as a compact metric and formats Persian percentages", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 1, active_teacher_count: 1, enrolled: 2, capacity: 4, capacity_percent: 50, attendance: {}, assignment_completion: {} },
+      classes: [], enrollment_trend: [{ date: "2026-12-10", value: 1 }],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a" });
+    expect(await screen.findByText("۵۰٪")).toBeInTheDocument();
+    expect(screen.getByText("یک دادهٔ ثبت‌شده در این بازه")).toBeInTheDocument();
+    expect(screen.queryByTestId("apex-chart")).not.toBeInTheDocument();
+  });
+
+  it("progressively reveals class-performance rows without changing report totals or CSV filters", async () => {
+    const classTitles = ["آلفا", "بتا", "گاما", "دلتا", "اپسیلون", "زتا", "اتا"];
+    api.adminInstitutionAnalyticsCsvUrl.mockReturnValue("/institution-report.csv");
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 7, active_teacher_count: 2, enrolled: 8, capacity: 20, capacity_percent: 40, attendance: {}, assignment_completion: {} },
+      classes: Array.from({ length: 7 }, (_, index) => ({
+        class_id: `class-${index + 1}`, class_title: classTitles[index], course_title: "قرائت",
+        enrolled: index, capacity: 5, attendance: {}, assignment_completion: {}, educational_performance: {},
+      })),
+      enrollment_trend: [],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true, initialEntries: ["/?tab=class-performance"] });
+    expect(await screen.findByRole("row", { name: /آلفا/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /اپسیلون/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /زتا/ })).not.toBeInTheDocument();
+    expect(screen.getByText("۵ از ۷ کلاس")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /نمایش ۲ کلاس دیگر/ }));
+    expect(await screen.findByRole("row", { name: /زتا/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /اتا/ })).toBeInTheDocument();
+    expect(screen.getByText("۷ از ۷ کلاس")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "دریافت CSV" })).toBeInTheDocument();
+    expect(api.adminInstitutionAnalyticsCsvUrl).toHaveBeenCalledWith("institution-a", expect.any(Object));
+  });
+
+  it("keeps missing trend values distinct from a recorded zero", async () => {
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution", metrics: { class_count: 0, active_teacher_count: 0, enrolled: 0, capacity: 0, capacity_percent: null, attendance: {}, assignment_completion: {} },
+      classes: [], enrollment_trend: [{ date: "2026-12-10", value: null }, { date: "2026-12-11", value: 0 }],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a" });
+    expect(await screen.findByRole("button", { name: /داده ثبت نشده/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2026-12-11: ۰/ })).toBeInTheDocument();
   });
 });
 

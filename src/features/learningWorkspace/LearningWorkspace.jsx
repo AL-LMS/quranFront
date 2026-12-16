@@ -10,6 +10,7 @@ import AnalyticsPanel from "../analytics/AnalyticsPanel";
 import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
+const persianNumber = new Intl.NumberFormat("fa-IR");
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 
 function useResource(loader, dependencies = []) {
@@ -87,8 +88,8 @@ const STATUS_LABELS = { present: "حاضر", absent: "غایب", late: "با ت�
 function AttendanceSummary({ summary }) {
   if (!summary) return null;
   return <div className="attendance-summary" aria-label="خلاصهٔ حضور و غیاب">
-    {["present", "absent", "late", "excused", "unrecorded"].map((status) => <span key={status} className={`attendance-stat attendance-${status}`}><strong>{summary[status] ?? 0}</strong>{STATUS_LABELS[status]}</span>)}
-    {Number.isInteger(summary.enrolled) && <span className="attendance-total">از {summary.enrolled} قرآن‌آموز</span>}
+    {["present", "absent", "late", "excused", "unrecorded"].map((status) => <span key={status} className={`attendance-stat attendance-${status}`}><strong>{persianNumber.format(summary[status] ?? 0)}</strong>{STATUS_LABELS[status]}</span>)}
+    {Number.isInteger(summary.enrolled) && <span className="attendance-total">از {persianNumber.format(summary.enrolled)} قرآن‌آموز</span>}
   </div>;
 }
 
@@ -108,15 +109,16 @@ function TeacherAttendancePanel({ classId, session }) {
   const [busy, setBusy] = useState(false);
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (!state.data) return;
-    setValues(Object.fromEntries(state.data.items.map((row) => [row.enrollment_id, { status: row.attendance_status, note: row.note || "" }])));
-  }, [state.data]);
   const changed = (state.data?.items || []).filter((row) => {
     const value = values[row.enrollment_id];
-    return value && (value.status !== row.attendance_status || value.note !== (row.note || ""));
+    return value && (value.status !== row.attendance_status || (value.note ?? row.note ?? "") !== (row.note || ""));
   });
-  function update(id, field, value) { setValues((current) => ({ ...current, [id]: { ...current[id], [field]: value } })); }
+  function update(row, field, value) {
+    setValues((current) => {
+      const previous = current[row.enrollment_id] || { status: row.attendance_status, note: row.note || "" };
+      return { ...current, [row.enrollment_id]: { ...previous, [field]: value } };
+    });
+  }
   async function save() {
     if (!changed.length || busy) return;
     setBusy(true); setError("");
@@ -127,6 +129,7 @@ function TeacherAttendancePanel({ classId, session }) {
         note: values[row.enrollment_id].note.trim() || null,
         expected_revision: row.revision ?? null,
       })));
+      setValues({});
       await state.refresh();
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setBusy(false); }
@@ -139,19 +142,20 @@ function TeacherAttendancePanel({ classId, session }) {
       await api.teacherRecordAttendance(classId, session.session_id, row.enrollment_id, {
         status: value.status, note: value.note.trim() || null, expected_revision: row.revision ?? null,
       });
+      setValues((current) => { const next = { ...current }; delete next[row.enrollment_id]; return next; });
       await state.refresh();
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setSavingId(""); }
   }
   return <section className="attendance-panel" aria-label={`حضور و غیاب ${session.title}`}>
-    <header><div><h3>حضور و غیاب</h3><span>{state.data?.items.length ?? 0} قرآن‌آموز</span></div>{changed.length > 0 && <button className="g08-course-submit" type="button" disabled={busy || !state.data?.can_record} onClick={save}>{busy ? "در حال ذخیره…" : `ذخیرهٔ ${changed.length} تغییر`}</button>}</header>
+    <header><div><h3>حضور و غیاب</h3><span>{persianNumber.format(state.data?.items.length ?? 0)} قرآن‌آموز</span></div>{changed.length > 0 && <button className="g08-course-submit" type="button" disabled={busy || !state.data?.can_record} onClick={save}>{busy ? "در حال ذخیره…" : `ذخیرهٔ ${persianNumber.format(changed.length)} تغییر`}</button>}</header>
     {state.loading && <p role="status">در حال دریافت فهرست حضور…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{error && <p role="alert" className="learning-error-text">{error}</p>}
     {state.data && <><AttendanceSummary summary={state.data.summary} />
       {!state.data.items.length ? <p className="learning-material-empty">برای این جلسه قرآن‌آموز ثبت‌نام‌شده‌ای نیست.</p> : <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>قرآن‌آموز</th><th>وضعیت و ثبت</th><th>یادداشت</th><th>تاریخچه</th></tr></thead><tbody>{state.data.items.map((row) => <tr key={row.enrollment_id}>
         <td>{row.student_name}</td>
-        <td><select aria-label={`وضعیت ${row.student_name}`} value={values[row.enrollment_id]?.status || row.attendance_status} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row.enrollment_id, "status", event.target.value)}><option value="unrecorded">ثبت‌نشده</option>{Object.entries(STATUS_LABELS).filter(([key]) => key !== "unrecorded").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{changed.some((item) => item.enrollment_id === row.enrollment_id) && <button className="attendance-save-row" type="button" disabled={!state.data.can_record || busy || savingId !== ""} onClick={() => saveOne(row)}>{savingId === row.enrollment_id ? "…" : "ثبت این مورد"}</button>}</td>
-        <td><input aria-label={`یادداشت ${row.student_name}`} maxLength={500} value={values[row.enrollment_id]?.note || ""} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row.enrollment_id, "note", event.target.value)} placeholder="اختیاری" /></td>
-        <td><details><summary>{row.history.length} تغییر</summary><ol>{row.history.map((event) => <li key={event.revision}>{event.event_type === "recorded" ? "ثبت" : "اصلاح"}: {STATUS_LABELS[event.new_status]} · {new Date(event.changed_at).toLocaleString("fa-IR")}</li>)}</ol></details></td>
+        <td><select aria-label={`وضعیت ${row.student_name}`} value={values[row.enrollment_id]?.status ?? row.attendance_status} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row, "status", event.target.value)}><option value="unrecorded">ثبت‌نشده</option>{Object.entries(STATUS_LABELS).filter(([key]) => key !== "unrecorded").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{changed.some((item) => item.enrollment_id === row.enrollment_id) && <button className="attendance-save-row" type="button" disabled={!state.data.can_record || busy || savingId !== ""} onClick={() => saveOne(row)}>{savingId === row.enrollment_id ? "…" : "ثبت این مورد"}</button>}</td>
+        <td><input aria-label={`یادداشت ${row.student_name}`} maxLength={500} value={values[row.enrollment_id]?.note ?? row.note ?? ""} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row, "note", event.target.value)} placeholder="اختیاری" /></td>
+        <td><details><summary>{persianNumber.format(row.history.length)} تغییر</summary><ol>{row.history.map((event) => <li key={event.revision}>{event.event_type === "recorded" ? "ثبت" : "اصلاح"}: {STATUS_LABELS[event.new_status]} · {new Date(event.changed_at).toLocaleString("fa-IR")}</li>)}</ol></details></td>
       </tr>)}</tbody></table></div>}
       {!state.data.can_record && <p className="learning-material-empty">برای جلسهٔ لغوشده امکان ثبت حضور وجود ندارد.</p>}
     </>}
