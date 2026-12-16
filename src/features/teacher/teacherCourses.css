@@ -4,3 +4,13 @@
 .g08-teacher-home-link{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:12px 18px;border-radius:12px;background:#5146C5;color:#fff;text-decoration:none}
 .g08-teacher-logout{width:100%;border:0;background:transparent;text-align:right;font:inherit;cursor:pointer}
 .g08-teacher-logout:disabled{opacity:.6;cursor:wait}
+.teacher-courses-page{max-width:1260px;margin-inline:auto}
+.teacher-course-filters{display:grid;grid-template-columns:minmax(220px,1fr) minmax(190px,260px) auto;align-items:end;gap:12px;padding:16px;border:1px solid var(--al-border,#e6e2f5);border-radius:16px;background:var(--al-surface,#fff);color:var(--al-text-primary,#20264d)}
+.teacher-course-filters label{display:grid;gap:6px;font-weight:650}.teacher-course-filters input,.teacher-course-filters select{min-height:44px;padding:9px 12px;border:1px solid var(--al-border,#d7d2ef);border-radius:10px;background:var(--al-surface,#fff);color:var(--al-text-primary,#20264d);font:inherit}
+.teacher-course-filters>span{padding:10px;color:var(--al-text-secondary,#565d79);white-space:nowrap}
+.teacher-course-card{display:grid;gap:0;overflow:hidden;border:1px solid var(--al-border,#e8e7f2);border-radius:16px;background:var(--al-surface,#fff)}
+.teacher-course-card .g08-course-row{border:0;border-radius:0;box-shadow:none}.teacher-course-publication-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px 14px;border-top:1px solid var(--al-border,#eeecf5)}
+.teacher-course-publication-summary small{flex-basis:100%;color:var(--al-text-secondary,#565d79)}.teacher-course-publication-summary a{color:var(--al-purple,#5146c5);font-weight:700;text-decoration:none}
+.teacher-course-pagination,.teacher-class-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding-block:12px;color:var(--al-text-secondary,#565d79)}
+.teacher-course-detail-description{margin:0;color:var(--al-text-secondary,#565d79);line-height:1.9}
+@media(max-width:680px){.teacher-course-filters{grid-template-columns:1fr}.teacher-course-filters>span{padding:0}.teacher-course-card .g08-course-row{display:grid;grid-template-columns:auto minmax(0,1fr)}.teacher-course-card .g08-course-row>*:nth-child(n+3){grid-column:2}.teacher-course-publication-summary{align-items:flex-start}.teacher-course-pagination,.teacher-class-pagination{flex-wrap:wrap}}

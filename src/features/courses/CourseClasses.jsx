@@ -53,7 +53,9 @@ export default function CourseClasses({ owner = "institution" }) {
   const institutionId = owner === "institution" ? context.institutionId : null;
   const query = owner === "institution" ? context.query || "" : "";
   const [items, setItems] = useState([]);
+  const [classTotal, setClassTotal] = useState(0);
   const [courses, setCourses] = useState([]);
+  const [courseTotal, setCourseTotal] = useState(0);
   const [teachers, setTeachers] = useState([]);
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState(blank);
@@ -71,6 +73,11 @@ export default function CourseClasses({ owner = "institution" }) {
   const [learningAnalytics, setLearningAnalytics] = useState(null);
   const requestedWorkspaceTab = searchParams.get("workspace") || "overview";
   const workspaceTab = WORKSPACE_TABS.some(([value]) => value === requestedWorkspaceTab) ? requestedWorkspaceTab : "overview";
+  const classSearch = searchParams.get("class_search") || "";
+  const classStatus = searchParams.get("class_status") || "";
+  const classScope = ["all", "owned", "assigned"].includes(searchParams.get("scope")) ? searchParams.get("scope") : "all";
+  const classPage = Math.max(1, Number(searchParams.get("page") || 1));
+  const classPageSize = 12;
 
   useEffect(() => {
     let active = true;
@@ -78,12 +85,12 @@ export default function CourseClasses({ owner = "institution" }) {
     (async () => {
       try {
         if (owner === "teacher") {
-          const courseResponse = await api.teacherCourses();
+          const courseResponse = await api.teacherCourses({ page: 1, pageSize: 100 });
           const courseRows = Array.isArray(courseResponse?.items) ? courseResponse.items : [];
-          if (active) setCourses(courseRows);
+          if (active) { setCourses(courseRows); setCourseTotal(Number(courseResponse.total ?? courseRows.length)); }
           if (!courseId) {
-            const response = await api.teacherClasses();
-            if (active) setItems(response.items || []);
+            const response = await api.teacherClasses({ scope: classScope, status: classStatus || undefined, search: classSearch, page: classPage, pageSize: classPageSize });
+            if (active) { setItems(response.items || []); setClassTotal(Number(response.total ?? response.items?.length ?? 0)); }
           } else if (classId) {
             const [value, requestResponse, rosterResponse] = await Promise.all([
               api.teacherCourseClass(courseId, classId), api.classEnrollmentRequests(classId), api.classStudents(classId),
@@ -91,7 +98,7 @@ export default function CourseClasses({ owner = "institution" }) {
             if (active) { setDetail(value); setForm(value); setSchedule(normalizeWeeklySchedule(value.weekly_schedule)); setEnrollmentRequests(requestResponse.items || []); setRoster(rosterResponse.items || []); }
           } else {
             const response = await api.teacherCourseClasses(courseId);
-            if (active) setItems(response.items || []);
+            if (active) { setItems(response.items || []); setClassTotal(Number(response.total ?? response.items?.length ?? 0)); }
           }
         } else if (institutionId && courseId) {
           const responses = await Promise.all([
@@ -111,15 +118,14 @@ export default function CourseClasses({ owner = "institution" }) {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [owner, institutionId, courseId, classId]);
+  }, [owner, institutionId, courseId, classId, classScope, classStatus, classSearch, classPage]);
 
   const courseTitles = useMemo(() => new Map(courses.map((course) => [course.id, course.title])), [courses]);
-  const classSearch = searchParams.get("class_search") || "";
-  const classStatus = searchParams.get("class_status") || "";
   const visibleClasses = useMemo(() => items.filter((row) => {
+    if (owner === "teacher" && !courseId) return true;
     const matchesSearch = !classSearch || `${row.title} ${courseTitles.get(row.course_id) || ""} ${row.assigned_teacher_account_id || ""}`.toLocaleLowerCase().includes(classSearch.toLocaleLowerCase());
     return matchesSearch && (!classStatus || row.status === classStatus);
-  }), [items, classSearch, classStatus, courseTitles]);
+  }), [items, classSearch, classStatus, courseTitles, owner, courseId]);
   const classTotals = useMemo(() => ({
     capacity: items.reduce((sum, row) => sum + Number(row.capacity || 0), 0),
     registrations: items.every((row) => Number.isFinite(Number(row.enrollment_count)))
@@ -137,8 +143,17 @@ export default function CourseClasses({ owner = "institution" }) {
     setSearchParams(next, { replace: true });
   }
   const detailPath = (row) => owner === "teacher"
-    ? `${ROOT}/teacher/courses/${encodeURIComponent(row.course_id)}/classes/${encodeURIComponent(row.id)}`
+    ? row.owner_type === "institution"
+      ? `${ROOT}/teacher/workspace/classes/${encodeURIComponent(row.id)}`
+      : `${ROOT}/teacher/courses/${encodeURIComponent(row.course_id)}/classes/${encodeURIComponent(row.id)}`
     : `${ROOT}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(row.id)}${query}`;
+
+  function setClassFilter(key, value) {
+    const next = new URLSearchParams(searchParams);
+    value ? next.set(key, value) : next.delete(key);
+    if (key !== "page") next.delete("page");
+    setSearchParams(next, { replace: true });
+  }
 
   function addScheduleEntry() {
     const used = new Set(schedule.map((entry) => entry.day_of_week));
@@ -220,14 +235,16 @@ export default function CourseClasses({ owner = "institution" }) {
     <header className="g08-courses-heading"><div><span className="g08-kicker">{owner === "teacher" ? "فضای یادگیری مربی" : "فضای یادگیری مؤسسه"}</span>
       <h1>{classId && owner === "institution" ? "فضای مدیریت کلاس" : classId ? "ویرایش کلاس" : owner === "teacher" && !courseId ? "کلاس‌های من" : "مدیریت کلاس‌ها"}</h1>
       <p>{courseId ? (courseTitles.get(courseId) || "کلاس‌های دورهٔ انتخاب‌شده") : "کلاس‌های دوره‌های تحت مالکیت شما"}</p></div>
-      {!classId && <span className="g08-course-count"><SchoolOutlined /> {new Intl.NumberFormat("fa-IR").format(items.length)} کلاس</span>}
+      {!classId && <span className="g08-course-count"><SchoolOutlined /> {new Intl.NumberFormat("fa-IR").format(owner === "teacher" && !courseId ? classTotal : items.length)} کلاس</span>}
     </header>
     {error && <p className="g08-courses-alert" role="alert">{error}</p>}
     {notice && <p className="g08-courses-success" role="status">{notice}</p>}
-    {owner === "teacher" && !courseId && <section className="g08-course-form g08-class-course-picker">
-      <label>دوره برای ایجاد کلاس<select value="" onChange={(event) => event.target.value && navigate(`${ROOT}/teacher/courses/${encodeURIComponent(event.target.value)}/classes`)}>
+    {owner === "teacher" && !courseId && <section className="g08-class-course-picker teacher-class-course-picker">
+      <div><h2>ایجاد کلاس مستقل</h2><p>برای ساخت کلاس، یکی از دوره‌های مستقلی را که مالک آن هستید باز کنید.</p></div>
+      {courses.length ? <label>دوره برای ایجاد کلاس<select value="" onChange={(event) => event.target.value && navigate(`${ROOT}/teacher/courses/${encodeURIComponent(event.target.value)}/classes`)}>
         <option value="">انتخاب دورهٔ خود</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
-      </select></label>
+      </select></label> : <Link className="al-button" to={`${ROOT}/teacher/courses`}>ایجاد دورهٔ مستقل</Link>}
+      {courseTotal > courses.length && <small>برای انتخاب دوره‌های دیگر از فهرست دوره‌ها استفاده کنید؛ این انتخاب فقط {new Intl.NumberFormat("fa-IR").format(courses.length)} دورهٔ نخست را نمایش می‌دهد.</small>}
     </section>}
     {!classId && <>
       {courseId && <div className="g08-course-stats">
@@ -236,16 +253,20 @@ export default function CourseClasses({ owner = "institution" }) {
         <article className="al-stat-card al-stat-positive"><span className="al-stat-label">ثبت‌نام‌های پذیرفته‌شده</span><strong>{classTotals.registrations == null ? "—" : new Intl.NumberFormat("fa-IR").format(classTotals.registrations)}</strong><small>ثبت‌نام، نه افراد یکتا</small></article>
       </div>}
       <section className="g08-course-directory" aria-label="فهرست کلاس‌ها">
-        <form className="g08-course-search" onSubmit={(event) => event.preventDefault()}><label htmlFor="class-search">جست‌وجوی کلاس</label><div><SearchRounded aria-hidden="true" /><input id="class-search" value={classSearch} onChange={(event) => { const next = new URLSearchParams(searchParams); event.target.value ? next.set("class_search", event.target.value) : next.delete("class_search"); setSearchParams(next, { replace: true }); }} placeholder="نام کلاس، دوره یا شناسهٔ مربی" /></div></form>
-        <details className="g08-course-filters"><summary>فیلتر وضعیت</summary><div className="g08-course-filter-grid"><label>وضعیت کلاس<select value={classStatus} onChange={(event) => { const next = new URLSearchParams(searchParams); event.target.value ? next.set("class_status", event.target.value) : next.delete("class_status"); setSearchParams(next); }}><option value="">همه</option><option value="draft">پیش‌نویس</option><option value="scheduled">برنامه‌ریزی‌شده</option><option value="cancelled">لغوشده</option></select></label></div></details>
-        <div className="g08-course-list-heading"><h2>{items.length ? "کلاس‌های ثبت‌شده" : "فهرست کلاس‌ها"}</h2><span>{new Intl.NumberFormat("fa-IR").format(visibleClasses.length)} مورد</span></div>
+        {owner === "teacher" && !courseId && <nav className="teacher-class-scopes" aria-label="محدودهٔ کلاس‌ها">{[["all", "همهٔ کلاس‌ها"], ["owned", "کلاس‌های مستقل من"], ["assigned", "کلاس‌های واگذارشده"]].map(([value, label]) => <button key={value} type="button" className={classScope === value ? "is-active" : ""} aria-pressed={classScope === value} onClick={() => setClassFilter("scope", value === "all" ? "" : value)}>{label}</button>)}</nav>}
+        <form className="g08-course-search" onSubmit={(event) => event.preventDefault()}><label htmlFor="class-search">جست‌وجوی کلاس</label><div><SearchRounded aria-hidden="true" /><input id="class-search" value={classSearch} onChange={(event) => setClassFilter("class_search", event.target.value)} placeholder="نام کلاس، دوره یا مؤسسه" /></div></form>
+        <details className="g08-course-filters"><summary>فیلتر وضعیت</summary><div className="g08-course-filter-grid"><label>وضعیت کلاس<select value={classStatus} onChange={(event) => setClassFilter("class_status", event.target.value)}><option value="">همه</option><option value="draft">پیش‌نویس</option><option value="scheduled">برنامه‌ریزی‌شده</option><option value="cancelled">لغوشده</option></select></label></div></details>
+        <div className="g08-course-list-heading"><h2>{items.length ? "کلاس‌های ثبت‌شده" : "فهرست کلاس‌ها"}</h2><span>{new Intl.NumberFormat("fa-IR").format(owner === "teacher" && !courseId ? classTotal : visibleClasses.length)} مورد</span></div>
         {!visibleClasses.length ? <EmptyState title={items.length ? "کلاسی با این مشخصات پیدا نشد" : "هنوز کلاسی ثبت نشده است"} description={items.length ? "فیلترها را تغییر دهید." : owner === "teacher" && !courseId ? "برای ایجاد کلاس، ابتدا یکی از دوره‌های خود را انتخاب کنید." : "برای شروع، مشخصات کلاس را وارد کنید."} /> : <section className="g08-course-list">
-        {visibleClasses.map((row) => <Link className="g08-course-row g08-class-row" key={row.id} to={detailPath(row)}>
-          <span className="g08-course-row-icon"><SchoolOutlined /></span><span className="g08-course-row-body"><strong>{row.title}</strong><small>{courseTitles.get(row.course_id) || "دورهٔ انتخاب‌شده"} · {new Intl.DateTimeFormat("fa-IR").format(new Date(`${row.start_date}T00:00:00`))} تا {new Intl.DateTimeFormat("fa-IR").format(new Date(`${row.end_date}T00:00:00`))}</small>
-            <small>{row.assigned_teacher_display_name ? `مربی مسئول · ${row.assigned_teacher_display_name}` : row.assigned_teacher_account_id ? "مربی مسئول تعیین شده" : "مربی تعیین نشده"}</small></span>
-          <StatusBadge tone={row.status === "scheduled" ? "positive" : row.status === "cancelled" ? "danger" : "neutral"}>{({ scheduled: "برنامه‌ریزی‌شده", cancelled: "لغوشده", draft: "پیش‌نویس" })[row.status] || "نامشخص"}</StatusBadge>
+        {visibleClasses.map((row) => <article className="g08-course-row g08-class-row teacher-class-card" key={row.id}>
+          <span className="g08-course-row-icon"><SchoolOutlined /></span><span className="g08-course-row-body"><strong>{row.title}</strong><small>{row.course_title || courseTitles.get(row.course_id) || "دورهٔ انتخاب‌شده"} · {formatIsoDatePersian(row.start_date)} تا {formatIsoDatePersian(row.end_date)}</small>
+            <small>{row.owner_type === "institution" ? `کلاس واگذارشدهٔ ${row.institution_name || "مؤسسه"}` : "کلاس مستقل شما"}{row.assigned_teacher_display_name ? ` · ${row.assigned_teacher_display_name}` : ""}</small>
+            <small>{formatWeeklySchedule(row.weekly_schedule)}</small></span>
+          <StatusBadge tone={row.status === "scheduled" ? "positive" : row.status === "cancelled" ? "danger" : "neutral"}>{CLASS_STATUS[row.status] || "نامشخص"}</StatusBadge>
           <span className="g08-course-revision">ثبت‌نام {row.enrollment_count == null ? "—" : new Intl.NumberFormat("fa-IR").format(row.enrollment_count)} / ظرفیت {new Intl.NumberFormat("fa-IR").format(row.capacity)}</span>
-        </Link>)}</section>}
+          <Link className="teacher-class-card-action" to={detailPath(row)}>{row.owner_type === "institution" ? "ورود به فضای تدریس" : "مدیریت کلاس"}</Link>
+        </article>)}</section>}
+        {owner === "teacher" && !courseId && Math.ceil(classTotal / classPageSize) > 1 && <nav className="teacher-class-pagination" aria-label="صفحه‌های کلاس‌ها"><button type="button" className="al-button al-button-secondary" disabled={classPage <= 1} onClick={() => setClassFilter("page", String(classPage - 1))}>پیشین</button><span>صفحهٔ {new Intl.NumberFormat("fa-IR").format(classPage)} از {new Intl.NumberFormat("fa-IR").format(Math.ceil(classTotal / classPageSize))}</span><button type="button" className="al-button al-button-secondary" disabled={classPage >= Math.ceil(classTotal / classPageSize)} onClick={() => setClassFilter("page", String(classPage + 1))}>بعدی</button></nav>}
       </section>
     </>}
     {(!courseId && owner === "institution") && <p className="g08-unavailable-note">برای مدیریت کلاس، از صفحهٔ یکی از دوره‌های مؤسسه وارد شوید.</p>}

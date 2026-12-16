@@ -100,7 +100,7 @@ describe("Learning Workspace screens", () => {
     api.teacherSetSessionStatus.mockResolvedValue({});
     renderAt("/teacher/workspace/classes/class-a", null);
     await screen.findByRole("heading", { name: "روخوانی" });
-    expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، 10:00 تا 11:00"))).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، ۱۰:۰۰ تا ۱۱:۰۰"))).toBeInTheDocument();
     expect(screen.getByText("آوا")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "افزودن جلسه" }));
     fireEvent.change(screen.getByLabelText("عنوان جلسه"), { target: { value: "جلسهٔ دوم" } });
@@ -111,6 +111,13 @@ describe("Learning Workspace screens", () => {
     await waitFor(() => expect(api.teacherWorkspaceSessions).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: "ثبت برگزاری" }));
     await waitFor(() => expect(api.teacherSetSessionStatus).toHaveBeenCalledWith("class-a", "session-a", "completed", 1));
+  });
+
+  it("formats current weekly schedules with numeric weekday and Persian 24-hour time", async () => {
+    api.teacherWorkspaceClass.mockResolvedValueOnce({ ...classRow, capacity: 12, weekly_schedule: [{ day_of_week: 0, starts_at: "09:30", ends_at: "10:45" }], institution_name: null });
+    renderAt("/teacher/workspace/classes/class-a", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، ۰۹:۳۰ تا ۱۰:۴۵"))).toBeInTheDocument();
   });
 
   it("shows an enrolled student's schedule without exposing the class roster", async () => {

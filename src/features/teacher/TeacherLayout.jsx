@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
+import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import TeacherLearningDashboard from "./TeacherLearningDashboard";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -56,12 +57,14 @@ export function TeacherLayout() {
   const crumb = location.pathname.includes("/workspace/classes/") ? "فضای کلاس"
     : location.pathname.includes("/courses/") ? "مدیریت دوره"
       : location.pathname.endsWith("/courses") ? "دوره‌های من"
-        : location.pathname.endsWith("/classes") ? "کلاس‌های من" : "نمای کلی";
+        : location.pathname.endsWith("/schedule") ? "برنامهٔ تدریس"
+          : location.pathname.endsWith("/classes") ? "کلاس‌های من" : "نمای کلی";
   const links = [
     { to: `${ROOT}/teacher`, label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { to: `${ROOT}/teacher/courses`, label: "دوره‌های من", icon: <SchoolOutlined />, end: false },
     { to: `${ROOT}/teacher/classes`, label: "کلاس‌های من", icon: <EventNoteRounded />, end: false,
       activePaths: [`${ROOT}/teacher/workspace/classes/`] },
+    { to: `${ROOT}/teacher/schedule`, label: "برنامهٔ تدریس", icon: <CalendarMonthRounded />, end: false },
   ];
   const profileName = state.profile?.display_name || "حساب مربی";
 

@@ -153,8 +153,23 @@ function toLocal(value) { if (!value) return ""; const date = new Date(value); d
 function toIso(value) { return value ? new Date(value).toISOString() : ""; }
 function formatWeeklySchedule(value) {
   if (!Array.isArray(value) || !value.length) return "ثبت نشده";
-  const days = { saturday: "شنبه", sunday: "یکشنبه", monday: "دوشنبه", tuesday: "سه‌شنبه", wednesday: "چهارشنبه", thursday: "پنجشنبه", friday: "جمعه" };
-  return value.map(({ day, start, end }) => `${days[day] || day}، ${start} تا ${end}`).join(" · ");
+  const dayNames = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+  const days = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };
+  const clock = new Intl.NumberFormat("fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
+  const time = (entry, current, legacy) => {
+    const raw = entry?.[current] ?? entry?.[legacy];
+    if (typeof raw !== "string" || !/^\d{2}:\d{2}(?::\d{2})?$/.test(raw)) return "";
+    const [hour, minute] = raw.slice(0, 5).split(":").map(Number);
+    return `${clock.format(hour)}:${clock.format(minute)}`;
+  };
+  return value.map((entry) => {
+    const index = Number.isInteger(entry.day_of_week) ? entry.day_of_week : days[String(entry.day || "").toLowerCase()];
+    const weekday = dayNames[index] || "روز نامشخص";
+    const start = time(entry, "starts_at", "start");
+    const end = time(entry, "ends_at", "end");
+    const range = start && end ? `${start} تا ${end}` : start || end || "زمان ثبت نشده";
+    return `${weekday}، ${range}`;
+  }).join(" · ");
 }
 function SessionEditor({ classId, session, onSaved, onCancel }) {
   const [title, setTitle] = useState(session?.title || "");

@@ -133,6 +133,10 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentEnrollmentRequests() { return request("/enrollment-requests", { basePath: "/api/v2/student" }); },
     async studentClasses() { return request("/classes", { basePath: "/api/v2/student" }); },
     async teacherWorkspace() { return request("/workspace", { basePath: "/api/v2/teacher" }); },
+    async teacherSchedule({ from, to, scope = "all", page = 1, pageSize = 50 } = {}) {
+      const query = new URLSearchParams({ from, to, scope, page: String(page), page_size: String(pageSize) });
+      return request(`/schedule?${query}`, { basePath: "/api/v2/teacher" });
+    },
     async teacherWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/teacher" }); },
     async teacherWorkspaceRoster(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/teacher" }); },
     async teacherWorkspaceSessions(classId) { return request(`/classes/${encodeURIComponent(classId)}/sessions`, { basePath: "/api/v2/teacher" }); },
@@ -424,9 +428,14 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
         body: { title, description, status, expected_revision: expectedRevision },
       });
     },
-    async teacherCourses({ status } = {}) {
+    async teacherCourses({ status, search, sort, direction, page, pageSize } = {}) {
       const query = new URLSearchParams();
       if (status) query.set("status", status);
+      if (search) query.set("search", search);
+      if (sort) query.set("sort", sort);
+      if (direction) query.set("direction", direction);
+      if (page) query.set("page", String(page));
+      if (pageSize) query.set("page_size", String(pageSize));
       return request(`/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
     },
     async teacherCourse(courseId) {
@@ -456,7 +465,13 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminUpdateClass(institutionId, courseId, classId, { expectedRevision, ...payload }) {
       return request(`/institutions/${encodeURIComponent(institutionId)}/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { method: "PUT", basePath: "/api/v2/admin", body: { ...payload, expected_revision: expectedRevision } });
     },
-    async teacherClasses() { return request("/classes", { basePath: "/api/v2/teacher" }); },
+    async teacherClasses({ scope, status, search, sort, direction, page, pageSize } = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries({ scope, status, search, sort, direction })) if (value) query.set(key, value);
+      if (page) query.set("page", String(page));
+      if (pageSize) query.set("page_size", String(pageSize));
+      return request(`/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
+    },
     async teacherCourseClasses(courseId) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { basePath: "/api/v2/teacher" }); },
     async teacherCourseClass(courseId, classId) { return request(`/courses/${encodeURIComponent(courseId)}/classes/${encodeURIComponent(classId)}`, { basePath: "/api/v2/teacher" }); },
     async teacherCreateClass(courseId, payload) { return request(`/courses/${encodeURIComponent(courseId)}/classes`, { method: "POST", basePath: "/api/v2/teacher", body: payload }); },

@@ -86,8 +86,9 @@ export function TeacherLearningDashboard({ profile }) {
         <StatCard label="تلاش آزمون در انتظار تصحیح" value={numberText(data.pending_exam_reviews)} icon={<QuizOutlined />} note="تلاش‌های ارسال‌شده برای تصحیح" tone="gold" />
       </section>
 
+      <div className="teacher-overview-work-grid">
       <section className="teacher-overview-section" aria-labelledby="teacher-upcoming-title">
-        <header><div><span className="teacher-overview-eyebrow">برنامهٔ واقعی کلاس‌ها</span><h2 id="teacher-upcoming-title">جلسه‌های پیش‌رو</h2></div></header>
+        <header><div><span className="teacher-overview-eyebrow">برنامهٔ واقعی کلاس‌ها</span><h2 id="teacher-upcoming-title">جلسه‌های پیش‌رو</h2></div><Link to={`${ROOT}/teacher/schedule`}>دیدن برنامهٔ کامل</Link></header>
         {data.upcoming_sessions?.length ? <div className="teacher-schedule-list">{data.upcoming_sessions.map((item) => <ScheduleItem key={item.session_id} item={item} />)}</div>
           : <EmptyState title="جلسهٔ آینده‌ای ثبت نشده است" description="با زمان‌بندی یک جلسه در فضای کلاس، برنامهٔ پیش‌رو در اینجا نمایش داده می‌شود." />}
       </section>
@@ -97,6 +98,7 @@ export function TeacherLearningDashboard({ profile }) {
         {reviewItems.length ? <div className="teacher-review-list">{reviewItems.map(({ row, kind, count }) => <ReviewItem key={`${row.class_id}:${kind}`} row={row} kind={kind} count={count} />)}</div>
           : <EmptyState title="موردی برای بازبینی ندارید" description="وقتی پاسخ تکلیف یا تلاش آزمونی برای بررسی ارسال شود، پیوند مستقیم به کلاس در این بخش می‌آید." />}
       </section>
+      </div>
 
       <section className="teacher-overview-section" aria-labelledby="teacher-classes-title">
         <header><div><span className="teacher-overview-eyebrow">مالکیت و واگذاری روشن</span><h2 id="teacher-classes-title">کلاس‌های در اختیار شما</h2></div><Link className="al-button al-button-secondary" to={`${ROOT}/teacher/classes`}>مدیریت کلاس‌ها</Link></header>
