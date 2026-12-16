@@ -119,7 +119,7 @@ describe("Learning Workspace screens", () => {
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
     expect(api.teacherQuestionBanks).not.toHaveBeenCalled();
-    expect(api.studentClassExams).toHaveBeenCalledWith("class-a");
+    await waitFor(() => expect(api.studentClassExams).toHaveBeenCalledWith("class-a"));
   });
 
   it("keeps unrecorded attendance distinct and saves a correction through the bulk API", async () => {
@@ -128,7 +128,8 @@ describe("Learning Workspace screens", () => {
     await screen.findByRole("heading", { name: "روخوانی" });
     expect(await screen.findByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("unrecorded");
     fireEvent.change(screen.getByLabelText("وضعیت آوا"), { target: { value: "present" } });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ 1 تغییر" }));
+    await waitFor(() => expect(screen.getByLabelText("وضعیت آوا")).toHaveValue("present"));
+    fireEvent.click(await screen.findByRole("button", { name: "ذخیرهٔ ۱ تغییر" }));
     await waitFor(() => expect(api.teacherRecordAttendanceBulk).toHaveBeenCalledWith("class-a", "session-a", [
       { enrollment_id: "enrollment-a", status: "present", note: null, expected_revision: null },
     ]));
@@ -223,7 +224,8 @@ describe("Learning Workspace screens", () => {
     renderAt("/teacher/workspace/classes/class-a", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     fireEvent.change(await screen.findByRole("combobox", { name: "وضعیت آوا" }), { target: { value: "late" } });
-    fireEvent.click(screen.getByRole("button", { name: "ثبت این مورد" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("late"));
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت این مورد" }));
     await waitFor(() => expect(api.teacherRecordAttendance).toHaveBeenCalledWith("class-a", "session-a", "enrollment-a", {
       status: "late", note: null, expected_revision: null,
     }));

@@ -15,6 +15,7 @@ import "./courseClasses.css";
 const api = createGreenfield07HttpApi();
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const WEEKDAY_INDEX = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };
 const WORKSPACE_TABS = [
   ["overview", "نمای کلی"], ["settings", "تنظیمات کلاس"], ["sessions", "جلسه‌ها"],
   ["attendance", "حضور و غیاب"], ["materials", "محتوا"], ["assignments", "تکلیف‌ها"],
@@ -27,8 +28,18 @@ const formatNumber = (value) => Number.isFinite(Number(value)) ? new Intl.Number
 const formatDecimal = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(Number(value)) : "—";
 const formatTehran = (value) => formatIsoDateTimePersian(value);
 const formatFaDigits = (value) => String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
-const formatWeeklySchedule = (schedule) => (schedule || []).slice().sort((a, b) => a.day_of_week - b.day_of_week)
-  .map((entry) => `${DAYS[entry.day_of_week] || "روز نامشخص"}، ${formatFaDigits(entry.starts_at)} تا ${formatFaDigits(entry.ends_at)}`).join(" · ");
+const normalizeWeeklySchedule = (schedule) => (Array.isArray(schedule) ? schedule : []).map((entry) => ({
+  day_of_week: Number.isInteger(entry.day_of_week) ? entry.day_of_week : WEEKDAY_INDEX[String(entry.day || "").toLowerCase()],
+  starts_at: entry.starts_at || entry.start,
+  ends_at: entry.ends_at || entry.end,
+})).filter((entry) => Number.isInteger(entry.day_of_week) && DAYS[entry.day_of_week] &&
+  typeof entry.starts_at === "string" && /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(entry.starts_at) &&
+  typeof entry.ends_at === "string" && /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(entry.ends_at));
+const formatWeeklySchedule = (schedule) => {
+  const rows = normalizeWeeklySchedule(schedule).sort((a, b) => a.day_of_week - b.day_of_week);
+  if (!rows.length) return schedule?.length ? "برنامهٔ هفتگی ثبت‌شده قابل نمایش نیست." : "برنامه‌ای برای این کلاس ثبت نشده است.";
+  return rows.map((entry) => `${DAYS[entry.day_of_week]}، ${formatFaDigits(entry.starts_at.slice(0, 5))} تا ${formatFaDigits(entry.ends_at.slice(0, 5))}`).join(" · ");
+};
 const blank = () => ({ title: "", capacity: "", start_date: "", end_date: "", status: "draft", assigned_teacher_account_id: "" });
 const message = (error) => error?.code === "class_capacity_below_enrollment_count"
   ? "ظرفیت کلاس نمی‌تواند کمتر از تعداد قرآن‌آموزان پذیرفته‌شده باشد."
@@ -77,7 +88,7 @@ export default function CourseClasses({ owner = "institution" }) {
             const [value, requestResponse, rosterResponse] = await Promise.all([
               api.teacherCourseClass(courseId, classId), api.classEnrollmentRequests(classId), api.classStudents(classId),
             ]);
-            if (active) { setDetail(value); setForm(value); setSchedule(value.weekly_schedule || []); setEnrollmentRequests(requestResponse.items || []); setRoster(rosterResponse.items || []); }
+            if (active) { setDetail(value); setForm(value); setSchedule(normalizeWeeklySchedule(value.weekly_schedule)); setEnrollmentRequests(requestResponse.items || []); setRoster(rosterResponse.items || []); }
           } else {
             const response = await api.teacherCourseClasses(courseId);
             if (active) setItems(response.items || []);
@@ -93,7 +104,7 @@ export default function CourseClasses({ owner = "institution" }) {
           const memberRows = Array.isArray(responses[1]?.items) ? responses[1].items : [];
           if (active) { setTeachers(memberRows); setCourses([responses[2]]); }
           if (classId) {
-            if (active) { setDetail(responses[0]); setForm(responses[0]); setSchedule(responses[0].weekly_schedule || []); setEnrollmentRequests(responses[3]?.items || []); setRoster(responses[4]?.items || []); setWorkspaceData(responses[5]); setLearningAnalytics(responses[6]); }
+            if (active) { setDetail(responses[0]); setForm(responses[0]); setSchedule(normalizeWeeklySchedule(responses[0].weekly_schedule)); setEnrollmentRequests(responses[3]?.items || []); setRoster(responses[4]?.items || []); setWorkspaceData(responses[5]); setLearningAnalytics(responses[6]); }
           } else if (active) setItems(responses[0]?.items || []);
         }
       } catch (failure) { if (active) setError(message(failure)); }
@@ -159,7 +170,7 @@ export default function CourseClasses({ owner = "institution" }) {
         saved = owner === "teacher"
           ? await api.teacherUpdateClass(courseId, classId, { ...payload, expectedRevision: detail.revision })
           : await api.adminUpdateClass(institutionId, courseId, classId, { ...payload, expectedRevision: detail.revision });
-        setDetail(saved); setForm(saved); setSchedule(saved.weekly_schedule || []); setNotice("تغییرات کلاس ذخیره شد.");
+        setDetail(saved); setForm(saved); setSchedule(normalizeWeeklySchedule(saved.weekly_schedule)); setNotice("تغییرات کلاس ذخیره شد.");
       } else {
         saved = owner === "teacher"
           ? await api.teacherCreateClass(courseId, payload)

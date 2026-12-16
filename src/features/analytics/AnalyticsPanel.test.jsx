@@ -214,6 +214,31 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.queryByTestId("apex-chart")).not.toBeInTheDocument();
   });
 
+  it("progressively reveals class-performance rows without changing report totals or CSV filters", async () => {
+    const classTitles = ["آلفا", "بتا", "گاما", "دلتا", "اپسیلون", "زتا", "اتا"];
+    api.adminInstitutionAnalyticsCsvUrl.mockReturnValue("/institution-report.csv");
+    api.adminInstitutionAnalytics.mockResolvedValueOnce({
+      scope: "institution",
+      metrics: { class_count: 7, active_teacher_count: 2, enrolled: 8, capacity: 20, capacity_percent: 40, attendance: {}, assignment_completion: {} },
+      classes: Array.from({ length: 7 }, (_, index) => ({
+        class_id: `class-${index + 1}`, class_title: classTitles[index], course_title: "قرائت",
+        enrolled: index, capacity: 5, attendance: {}, assignment_completion: {}, educational_performance: {},
+      })),
+      enrollment_trend: [],
+    });
+    renderAnalytics("institution", { institutionId: "institution-a", reportMode: true, initialEntries: ["/?tab=class-performance"] });
+    expect(await screen.findByRole("row", { name: /آلفا/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /اپسیلون/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /زتا/ })).not.toBeInTheDocument();
+    expect(screen.getByText("۵ از ۷ کلاس")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /نمایش ۲ کلاس دیگر/ }));
+    expect(await screen.findByRole("row", { name: /زتا/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /اتا/ })).toBeInTheDocument();
+    expect(screen.getByText("۷ از ۷ کلاس")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "دریافت CSV" })).toBeInTheDocument();
+    expect(api.adminInstitutionAnalyticsCsvUrl).toHaveBeenCalledWith("institution-a", expect.any(Object));
+  });
+
   it("keeps missing trend values distinct from a recorded zero", async () => {
     api.adminInstitutionAnalytics.mockResolvedValueOnce({
       scope: "institution", metrics: { class_count: 0, active_teacher_count: 0, enrolled: 0, capacity: 0, capacity_percent: null, attendance: {}, assignment_completion: {} },

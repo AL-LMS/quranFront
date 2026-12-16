@@ -134,6 +134,18 @@ describe("course-owned class pages", () => {
     expect(api.adminInstitutionAnalytics).toHaveBeenCalledWith("institution-a", { classId: "class-a" });
   });
 
+  it("renders and edits persisted weekly schedules from the older field shape", async () => {
+    api.adminCourseClass.mockResolvedValue({
+      ...saved,
+      weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }],
+    });
+    renderInstitutionDetail();
+    expect(await screen.findByText(/شنبه، ۱۰:۰۰ تا ۱۱:۰۰/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "تنظیمات کلاس" }));
+    expect(await screen.findByLabelText("از ساعت")).toHaveValue("10:00");
+    expect(screen.getByLabelText("تا ساعت")).toHaveValue("11:00");
+  });
+
   it("keeps institution learning oversight read-only and separate from teacher workspace APIs", async () => {
     renderInstitutionDetail();
     await screen.findByText("فضای مدیریت کلاس");

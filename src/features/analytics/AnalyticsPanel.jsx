@@ -132,6 +132,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   const [draftRange, setDraftRange] = useState(() => ({ from: isoDateToJalaliDay(earlier(today(), 29)), to: isoDateToJalaliDay(today()) }));
   const [courseId, setCourseId] = useState("");
   const [classId, setClassId] = useState("");
+  const [visibleClassRows, setVisibleClassRows] = useState(5);
   const [options, setOptions] = useState([]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -150,6 +151,8 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   const activeReportTabRef = useRef(null);
   const filters = useMemo(() => ({ dateFrom: start, dateTo: end, courseId: courseId || undefined, classId: classId || undefined }), [start, end, courseId, classId]);
   const activeQuickRange = [7, 30, 90].find((days) => start === earlier(end, days - 1)) || null;
+
+  useEffect(() => { setVisibleClassRows(5); }, [reportTab, start, end, courseId, classId]);
 
   const load = useCallback(async (nextFilters = filters) => {
     setLoading(true); setError("");
@@ -184,6 +187,8 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
     : role === "institution" ? api.adminInstitutionAnalyticsCsvUrl(institutionId, filters)
       : role === "teacher" ? api.teacherAnalyticsCsvUrl(filters) : "";
   const tableRows = role === "student" ? data?.classes || [] : data?.classes || [];
+  const classPerformanceRows = data?.classes || [];
+  const visibleClassPerformanceRows = classPerformanceRows.slice(0, visibleClassRows);
 
   async function submit(event) {
     event.preventDefault();
@@ -315,7 +320,9 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
         </section>}
         {reportTab === "class-performance" && <section><header><h3>عملکرد به تفکیک کلاس</h3><p>مقایسه بر پایهٔ داده‌های واقعی هر کلاس و نتیجه‌های منتشرشده است.</p></header>
           {!data.classes?.length && <EmptyState title="کلاسی با این فیلتر پیدا نشد" />}
-          {data.classes?.length > 0 && <div className="analytics-card analytics-table-wrap"><table className="analytics-table"><thead><tr><th>کلاس</th><th>دوره</th><th>ثبت‌نام</th><th>ظرفیت</th><th>حضور</th><th>تکمیل تکلیف</th><th>میانگین منتشرشده</th></tr></thead><tbody>{data.classes.map((row) => <tr key={row.class_id}><td data-label="کلاس">{row.class_title}</td><td data-label="دوره">{row.course_title}</td><td data-label="ثبت‌نام">{valueText(row.enrolled)}</td><td data-label="ظرفیت">{valueText(row.capacity)}</td><td data-label="حضور">{valueText(row.attendance?.attendance_rate_percent, "%")}</td><td data-label="تکمیل تکلیف">{valueText(row.assignment_completion?.completion_percent, "%")}</td><td data-label="میانگین منتشرشده">{scoreText(row.educational_performance?.mean_score_20)}</td></tr>)}</tbody></table></div>}
+          {classPerformanceRows.length > 0 && <div className="analytics-card analytics-table-wrap institution-class-performance-wrap"><table id="institution-class-performance-table" className="analytics-table"><thead><tr><th>کلاس</th><th>دوره</th><th>ثبت‌نام</th><th>ظرفیت</th><th>حضور</th><th>تکمیل تکلیف</th><th>میانگین منتشرشده</th></tr></thead><tbody>{visibleClassPerformanceRows.map((row) => <tr key={row.class_id}><td data-label="کلاس">{row.class_title}</td><td data-label="دوره">{row.course_title}</td><td data-label="ثبت‌نام">{valueText(row.enrolled)}</td><td data-label="ظرفیت">{valueText(row.capacity)}</td><td data-label="حضور">{valueText(row.attendance?.attendance_rate_percent, "%")}</td><td data-label="تکمیل تکلیف">{valueText(row.assignment_completion?.completion_percent, "%")}</td><td data-label="میانگین منتشرشده">{scoreText(row.educational_performance?.mean_score_20)}</td></tr>)}</tbody></table>
+            {classPerformanceRows.length > 5 && <div className="analytics-progressive-controls" aria-controls="institution-class-performance-table"><span>{numberFa.format(visibleClassPerformanceRows.length)} از {numberFa.format(classPerformanceRows.length)} کلاس</span><div>{visibleClassPerformanceRows.length < classPerformanceRows.length && <button type="button" className="analytics-progressive-button" onClick={() => setVisibleClassRows((count) => Math.min(count + 5, classPerformanceRows.length))}>نمایش {numberFa.format(Math.min(5, classPerformanceRows.length - visibleClassPerformanceRows.length))} کلاس دیگر</button>}{visibleClassPerformanceRows.length > 5 && <button type="button" className="analytics-progressive-button analytics-progressive-secondary" onClick={() => setVisibleClassRows(5)}>نمایش کمتر</button>}</div></div>}
+          </div>}
         </section>}
       </div>}
       {role === "teacher" && <>
