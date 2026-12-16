@@ -44,17 +44,20 @@ describe("approved teacher course workspace", () => {
 
   it("keeps the purple teacher shell mounted with course navigation", async () => {
     renderAt("/__integration/g07-auth/teacher");
-    expect(await screen.findByRole("heading", { name: "کلاس‌های من" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "خوش آمدید، مربی" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /دوره‌های من/ })[0]).toHaveAttribute("href", expect.stringMatching(/\/teacher\/courses$/));
   });
 
   it("opens the responsive navigation drawer and keeps authenticated page content inside the shell", async () => {
     renderAt("/__integration/g07-auth/teacher");
-    await screen.findByRole("heading", { name: "کلاس‌های من" });
-    fireEvent.click(screen.getByRole("button", { name: "باز کردن ناوبری" }));
-    const mobileNav = screen.getByRole("navigation", { name: "ناوبری موبایل" });
-    fireEvent.click(within(mobileNav).getByRole("link", { name: "دوره‌های من" }));
+    await screen.findByRole("heading", { name: "خوش آمدید، مربی" });
+    await screen.findByText("جلسهٔ آینده‌ای ثبت نشده است");
+    const menuButton = screen.getByRole("button", { name: "باز کردن ناوبری" });
+    fireEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    const mobileDrawer = await screen.findByRole("dialog", { name: "ناوبری سامانه" });
+    fireEvent.click(within(mobileDrawer).getByRole("link", { name: "دوره‌های من" }));
     expect(await screen.findByRole("heading", { name: "دوره‌های من" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
   });

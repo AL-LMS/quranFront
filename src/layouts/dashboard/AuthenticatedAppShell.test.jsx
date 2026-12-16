@@ -24,6 +24,14 @@ describe("shared authenticated AppShell", () => {
     expect(screen.getByRole("button", { name: "باز کردن نوار کناری" })).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("supports role-specific workspace paths in active navigation", () => {
+    render(<MemoryRouter initialEntries={["/teacher/workspace/classes/class-a"]}><Routes><Route path="*" element={<AuthenticatedAppShell
+      root="/teacher" homePath="/teacher" role="teacher" roleLabel="فضای مربی" accountLabel="مربی"
+      navItems={[{ to: "/teacher/classes", label: "کلاس‌های من", icon: <span aria-hidden="true">◈</span>, end: false, activePaths: ["/teacher/workspace/classes/"] }]}
+      onLogout={() => {}}><h1>فضای کلاس</h1></AuthenticatedAppShell>} /></Routes></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "کلاس‌های من" })).toHaveClass("is-active");
+  });
+
   it("provides a keyboard-dismissible mobile drawer and restores focus", async () => {
     renderShell();
     const trigger = screen.getByRole("button", { name: "باز کردن ناوبری" });

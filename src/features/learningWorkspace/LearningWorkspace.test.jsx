@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
@@ -89,8 +89,10 @@ describe("Learning Workspace screens", () => {
   it("shows real teacher-owned or institution-assigned class data", async () => {
     render(<ThemeProvider><MemoryRouter><TeacherLearningDashboard /></MemoryRouter></ThemeProvider>);
     await screen.findByText("روخوانی");
-    expect(screen.getByText("2 قرآن‌آموز")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /روخوانی/ })).toHaveAttribute("href", "/__integration/g07-auth/teacher/workspace/classes/class-a");
+    const classLink = screen.getByRole("link", { name: /روخوانی/ });
+    expect(classLink).toHaveAttribute("href", "/__integration/g07-auth/teacher/workspace/classes/class-a");
+    expect(within(classLink).getByText("ثبت‌نام در این کلاس")).toBeInTheDocument();
+    expect(screen.getByText("کلاس مستقل شما")).toBeInTheDocument();
   });
 
   it("lets a currently authorized teacher schedule and complete a class session", async () => {

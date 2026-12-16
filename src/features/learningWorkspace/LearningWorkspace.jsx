@@ -47,20 +47,7 @@ function ClassCard({ row, audience }) {
   </Link>;
 }
 
-export function TeacherLearningDashboard() {
-  const state = useResource(() => api.teacherWorkspace(), []);
-  const assignments = useResource(() => api.teacherAssignmentSummary(), []);
-  const exams = useResource(() => api.teacherExamSummary(), []);
-  return <section className="learning-page" dir="rtl" lang="fa">
-    <span className="g08-kicker">فضای یادگیری</span><h1>کلاس‌های من</h1>
-    <p className="learning-intro">کلاس‌های مستقل و کلاس‌هایی که در مؤسسه به شما سپرده شده‌اند، در یک نما.</p>
-    <AnalyticsPanel role="teacher" />
-    <StatePanel state={state} empty="هنوز کلاسی به شما اختصاص نیافته است." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس فعال</span></article><article><strong>{state.data.enrolled_count}</strong><span>قرآن‌آموز ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.published ?? "—"}</strong><span>تکلیف منتشرشده</span></article><article><strong>{exams.data?.attempts_pending_review ?? "—"}</strong><span>آزمون در انتظار تصحیح</span></article></div>
-      {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="teacher" />)}</div>
-        : <div className="learning-panel">کلاسی با دسترسی آموزشی فعلی پیدا نشد.</div>}</>}
-  </section>;
-}
+export { TeacherLearningDashboard } from "../teacher/TeacherLearningDashboard";
 
 export function StudentLearningDashboard({ kind = "classes" }) {
   const state = useResource(() => api.studentWorkspace(), []);
