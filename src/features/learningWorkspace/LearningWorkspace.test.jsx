@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
+import { ThemeProvider } from "../../design-system/ThemeProvider";
 
 const api = vi.hoisted(() => ({
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
@@ -34,7 +35,7 @@ vi.mock("../authV2/greenfield07HttpApi", () => ({
 
 const classRow = { class_id: "class-a", class_title: "روخوانی", course_title: "قرآن", owner_type: "teacher", start_date: "۱۴۰۵/۰۹/۲۰", end_date: "۱۴۰۵/۱۰/۲۰", enrolled_count: 2, session_count: 1 };
 function renderAt(path, element) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/teacher/workspace/classes/:classId" element={<TeacherClassWorkspace />} /><Route path="/student/classes/:classId" element={<StudentClassWorkspace />} /></Routes>{element}</MemoryRouter>);
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/teacher/workspace/classes/:classId" element={<TeacherClassWorkspace />} /><Route path="/student/classes/:classId" element={<StudentClassWorkspace />} /></Routes>{element}</MemoryRouter></ThemeProvider>);
 }
 
 describe("Learning Workspace screens", () => {
@@ -86,7 +87,7 @@ describe("Learning Workspace screens", () => {
   });
 
   it("shows real teacher-owned or institution-assigned class data", async () => {
-    render(<MemoryRouter><TeacherLearningDashboard /></MemoryRouter>);
+    render(<ThemeProvider><MemoryRouter><TeacherLearningDashboard /></MemoryRouter></ThemeProvider>);
     await screen.findByText("روخوانی");
     expect(screen.getByText("2 قرآن‌آموز")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /روخوانی/ })).toHaveAttribute("href", "/__integration/g07-auth/teacher/workspace/classes/class-a");
@@ -138,7 +139,7 @@ describe("Learning Workspace screens", () => {
       items: [{ session_id: "session-a", class_title: "روخوانی", session_title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", attendance_status: "late" }],
       summary: { enrolled: 1, recorded: 1, present: 0, absent: 0, late: 1, excused: 0, unrecorded: 0 },
     });
-    render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
+    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
     expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
   });
 
@@ -229,7 +230,7 @@ describe("Learning Workspace screens", () => {
   });
 
   it("links the student dashboard to the dedicated profile completion page", async () => {
-    render(<MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter>);
+    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
     expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/profile");
     expect(api.studentDisplayName).toHaveBeenCalled();
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();

@@ -4,6 +4,75 @@ import { createGreenfield07HttpApi, Greenfield07ApiError, selectGreenfield07Tran
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 describe("GREENFIELD-07 HTTP authentication transport", () => {
+  it("requests bounded platform account filters and account details over same-origin cookies", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0, page: 1, page_size: 20, pages: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformAccounts({ search: "مربی", role: "teacher", status: "active", phone_state: "verified", approval_state: "approved", sort: "display_name", direction: "asc", page: 2, page_size: 10 });
+    await api.platformAccount("id / one");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/accounts?search=%D9%85%D8%B1%D8%A8%DB%8C&role=teacher&status=active&phone_state=verified&approval_state=approved&sort=display_name&direction=asc&page=2&page_size=10",
+      "/api/v2/platform/accounts/id%20%2F%20one",
+    ]);
+    expect(fetcher.mock.calls.every(([, options]) => options.credentials === "include" && options.method === "GET")).toBe(true);
+  });
+  it("requests platform institution and teacher projections with same-origin GETs", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0, page: 1, page_size: 20, pages: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformInstitutions({ search: "نور", status: "active", sort: "name", direction: "asc", page: 2, page_size: 10 });
+    await api.platformInstitution("institution / one");
+    await api.platformInstitutionTeachers("institution-a", { page: 1, page_size: 50 });
+    await api.platformTeachers({ search: "مربی", approval_state: "approved", page: 3 });
+    await api.platformTeacher("teacher-a");
+    await api.platformTeacherCourses("teacher-a", { page: 1, page_size: 50 });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/institutions?search=%D9%86%D9%88%D8%B1&status=active&sort=name&direction=asc&page=2&page_size=10",
+      "/api/v2/platform/institutions/institution%20%2F%20one",
+      "/api/v2/platform/institutions/institution-a/teachers?page=1&page_size=50",
+      "/api/v2/platform/teachers?search=%D9%85%D8%B1%D8%A8%DB%8C&approval_state=approved&page=3",
+      "/api/v2/platform/teachers/teacher-a",
+      "/api/v2/platform/teachers/teacher-a/courses?page=1&page_size=50",
+    ]);
+    expect(fetcher.mock.calls.every(([, options]) => options.method === "GET" && options.credentials === "include")).toBe(true);
+  });
+  it("uses the protected platform course and class projections and CSRF-protected review operations", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "review-csrf" }) : json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformCourses({ search: "نور", owner_type: "teacher", publication_status: "pending", page: 2 });
+    await api.platformCourse("course-a");
+    await api.platformClasses({ status: "scheduled", sort: "capacity" });
+    await api.platformClass("class-a");
+    await api.platformCoursePublications({ status: "pending" });
+    await api.reviewCoursePublication("course-a", "reject", "بازخورد", "stable-reject-key");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/platform/courses?search=%D9%86%D9%88%D8%B1&owner_type=teacher&publication_status=pending&page=2",
+      "/api/v2/platform/courses/course-a",
+      "/api/v2/platform/classes?status=scheduled&sort=capacity",
+      "/api/v2/platform/classes/class-a",
+      "/api/v2/platform/course-publications?status=pending",
+      "/api/v2/auth/csrf",
+      "/api/v2/platform/course-publications/course-a/reject",
+    ]);
+    const [, options] = fetcher.mock.calls.at(-1);
+    expect(options.method).toBe("POST");
+    expect(options.headers["X-CSRF-Token"]).toBe("review-csrf");
+    expect(options.headers["Idempotency-Key"]).toBe("stable-reject-key");
+    expect(JSON.parse(options.body)).toEqual({ feedback: "بازخورد" });
+  });
+  it("uses approve, reject and revoke actions with state-independent payloads and stable retry keys", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "review-csrf" }) : json({ event_type: "approved" }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.reviewCoursePublication("course-a", "approve", null, "approve-operation-key");
+    await api.reviewCoursePublication("course-a", "reject", "Reason", "reject-operation-key");
+    await api.reviewCoursePublication("course-a", "revoke", null, "revoke-operation-key");
+    await api.reviewCoursePublication("course-a", "revoke", null, "revoke-operation-key");
+    const actions = fetcher.mock.calls.filter(([url]) => url.includes("/platform/course-publications/course-a/"));
+    expect(actions.map(([url, options]) => [url, options.method, options.headers["Idempotency-Key"], JSON.parse(options.body)])).toEqual([
+      ["/api/v2/platform/course-publications/course-a/approve", "POST", "approve-operation-key", { feedback: null }],
+      ["/api/v2/platform/course-publications/course-a/reject", "POST", "reject-operation-key", { feedback: "Reason" }],
+      ["/api/v2/platform/course-publications/course-a/revoke", "POST", "revoke-operation-key", { feedback: null }],
+      ["/api/v2/platform/course-publications/course-a/revoke", "POST", "revoke-operation-key", { feedback: null }],
+    ]);
+  });
   it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })
       : path.endsWith("/enrollment/requests") ? json({ id: "request", status: "pending" }, 201)
@@ -38,6 +107,24 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(options).toMatchObject({ method: "POST", credentials: "include" });
     expect(options.headers["X-CSRF-Token"]).toBe("message-read-csrf");
     expect(JSON.parse(options.body)).toEqual({});
+  });
+  it("uses platform announcement management reads and CSRF-protected mutations", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "notice-csrf" }) : json({ id: "announcement-a", status: "draft" }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.platformAnnouncements({ search: "آموزشی", status: "draft", page: 2, page_size: 10 });
+    await api.platformAnnouncement("announcement/a");
+    await api.platformAnnouncementCandidates({ search: "نام", page: 1, page_size: 20 });
+    await api.createPlatformAnnouncement({ title: "خبر", body: "متن", category: "education", priority: "normal", audience_type: "roles", roles: ["student"], account_ids: [] });
+    await api.updatePlatformAnnouncement("announcement-a", { title: "خبر تازه", body: "متن", category: "general", priority: "important", audience_type: "all", roles: [], account_ids: [] });
+    await api.previewPlatformAnnouncement("announcement-a");
+    await api.publishPlatformAnnouncement("announcement-a");
+    await api.archivePlatformAnnouncement("announcement-a");
+    const paths = fetcher.mock.calls.map(([path]) => path);
+    expect(paths).toContain("/api/v2/platform/announcements?search=%D8%A2%D9%85%D9%88%D8%B2%D8%B4%DB%8C&status=draft&page=2&page_size=10");
+    expect(paths).toContain("/api/v2/platform/announcements/recipient-candidates?search=%D9%86%D8%A7%D9%85&page=1&page_size=20");
+    const writes = fetcher.mock.calls.filter(([path, options]) => options.method === "POST" || options.method === "PUT");
+    expect(writes.length).toBe(4);
+    expect(writes.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "notice-csrf")).toBe(true);
   });
   it("uses cookie credentials, obtains CSRF, never sends role or account identity, and accepts only no-bearer session responses", async () => {
     const fetcher = vi.fn(async (path) => {
@@ -226,13 +313,14 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     await api.myApplication();
     await api.updateMyApplication({ display_name: "متقاضی", summary: "معرفی نمونه" });
     await api.platformApplications("pending");
+    await api.platformApplications({ state: "all", role: "teacher", search: "مربی", page: 2, page_size: 10, sort: "display_name", direction: "asc" });
     await api.platformApplication("applicant/one");
     await api.approvePlatformApplication("applicant");
     await api.rejectPlatformApplication("applicant", "نیازمند اصلاح");
     const mutations = fetcher.mock.calls.filter(([, options]) => options.method && options.method !== "GET");
     expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
       "/api/v2/applications/me", "/api/v2/auth/csrf", "/api/v2/applications/me",
-      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications/applicant%2Fone",
+      "/api/v2/platform/applications?state=pending", "/api/v2/platform/applications?state=all&role=teacher&search=%D9%85%D8%B1%D8%A8%DB%8C&page=2&page_size=10&sort=display_name&direction=asc", "/api/v2/platform/applications/applicant%2Fone",
       "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/approve",
       "/api/v2/auth/csrf", "/api/v2/platform/applications/applicant/reject",
     ]);
@@ -408,5 +496,36 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(xhr.withCredentials).toBe(true);
     expect(xhr.setRequestHeader).toHaveBeenCalledWith("X-CSRF-Token", "exam-csrf");
     expect(fetcher.mock.calls.filter(([path]) => path.includes("/exams/") || path.includes("question-banks")).every(([path]) => path.startsWith("/api/v2/"))).toBe(true);
+  });
+});
+
+describe("Phase 9 administrator security and activity APIs", () => {
+  it("loads self-only security data and revokes a session through CSRF-protected same-origin requests", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "session-csrf" })
+      : path.endsWith("/security/profile") ? json({ account_id: "account-a", phone_verified: true })
+        : path.endsWith("/security/sessions") ? json({ items: [] })
+          : json({ revoked: true }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.securityProfile();
+    await api.ownSessions({ page: 2, page_size: 5 });
+    await api.revokeOwnSession("session / one");
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/auth/security/profile", "/api/v2/auth/security/sessions?page=2&page_size=5", "/api/v2/auth/csrf",
+      "/api/v2/auth/security/sessions/session%20%2F%20one",
+    ]);
+    expect(fetcher.mock.calls[0][1].method).toBe("GET");
+    expect(fetcher.mock.calls[1][1].method).toBe("GET");
+    expect(fetcher.mock.calls.at(-1)[1].method).toBe("DELETE");
+    expect(fetcher.mock.calls.at(-1)[1].headers["X-CSRF-Token"]).toBe("session-csrf");
+  });
+
+  it("sends bounded activity filters and exports with the exact same query semantics", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    const filters = { date_from: "2026-12-01", date_to: "2026-12-15", q: "account-a", event_type: "session_revoked", outcome: "success", sort: "event_type", direction: "asc", page: 2, page_size: 25 };
+    await api.platformActivity(filters);
+    const expected = new URLSearchParams(filters).toString();
+    expect(fetcher.mock.calls[0][0]).toBe(`/api/v2/platform/activity?${expected}`);
+    expect(api.platformActivityCsvUrl(filters)).toBe(`/api/v2/platform/activity/export.csv?${expected}`);
   });
 });

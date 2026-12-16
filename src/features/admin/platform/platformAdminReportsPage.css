@@ -1,0 +1,12 @@
+.platform-admin-reports-page{display:grid;gap:14px;min-width:0;padding:20px 24px 32px}
+.analytics-report-mode{display:grid;gap:18px}
+.analytics-report-sections{display:grid;gap:24px}
+.analytics-report-sections>section{display:grid;gap:13px;min-width:0}
+.analytics-report-sections>section>header{display:grid;gap:3px}
+.analytics-report-sections>section>header h3{margin:0;color:var(--al-color-text);font-size:18px;font-weight:850}
+.analytics-report-sections>section>header p{margin:0;color:var(--al-color-muted);font-size:13px;line-height:1.75}
+.analytics-report-mode .analytics-kpi-grid .al-stat-card{min-height:110px}
+.analytics-report-mode .analytics-platform-charts{align-items:stretch}
+.analytics-report-mode .al-chart-card{min-width:0}
+@media(max-width:900px){.platform-admin-reports-page{padding:16px 16px 28px}.analytics-report-sections{gap:20px}}
+@media(max-width:650px){.platform-admin-reports-page{gap:11px;padding:13px 10px 24px}.analytics-report-sections>section>header h3{font-size:16px}.analytics-report-sections>section>header p{font-size:12px}.analytics-report-mode .analytics-platform-charts{grid-template-columns:minmax(0,1fr)}}

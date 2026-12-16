@@ -120,6 +120,13 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async signinOtp(challengeId, code) { return signedIn(await request("/signin/otp/verify", { method: "POST", body: { challenge_id: challengeId, code } })); },
     async session() { return request("/session"); },
     async profile() { return request("/me"); },
+    async securityProfile() { return request("/security/profile"); },
+    async ownSessions(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/security/sessions${query.size ? `?${query}` : ""}`);
+    },
+    async revokeOwnSession(sessionId) { return request(`/security/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }); },
     async requestClassEnrollment(classId) {
       return request("/requests", { method: "POST", basePath: "/api/v2/enrollment", body: { class_id: classId } });
     },
@@ -174,6 +181,16 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentClassGradebook(classId) { return request(`/classes/${encodeURIComponent(classId)}/gradebook`, { basePath: "/api/v2/student" }); },
     async platformAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/platform" }); },
     platformAnalyticsCsvUrl(filters = {}) { return analyticsCsvUrl("/platform/analytics", filters); },
+    async platformActivity(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/activity${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/platform" });
+    },
+    platformActivityCsvUrl(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return `/api/v2/platform/activity/export.csv${query.size ? `?${query}` : ""}`;
+    },
     async adminInstitutionAnalytics(institutionId, filters = {}) { const query = analyticsQuery(filters); return request(`/institutions/${encodeURIComponent(institutionId)}/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/admin" }); },
     adminInstitutionAnalyticsCsvUrl(institutionId, filters = {}) { return analyticsCsvUrl(`/admin/institutions/${encodeURIComponent(institutionId)}/analytics`, filters); },
     async teacherAnalytics(filters = {}) { const query = analyticsQuery(filters); return request(`/analytics${query ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" }); },
@@ -263,8 +280,94 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     },
     async myApplication() { return request("/applications/me", { basePath: "/api/v2" }); },
     async updateMyApplication(fields) { return request("/applications/me", { method: "PUT", basePath: "/api/v2", body: fields }); },
-    async platformApplications(state = "pending") { return request(`/platform/applications?state=${encodeURIComponent(state)}`, { basePath: "/api/v2" }); },
+    async platformApplications(filters = {}) {
+      const query = new URLSearchParams();
+      const values = typeof filters === "string" ? { state: filters } : filters;
+      for (const [key, value] of Object.entries(values || {})) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/applications${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
     async platformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformAccounts(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/accounts${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformAccount(id) { return request(`/platform/accounts/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformInstitutions(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitution(id) { return request(`/platform/institutions/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformInstitutionTeachers(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/teachers${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitutionCourses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformInstitutionClasses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/institutions/${encodeURIComponent(id)}/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeachers(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacher(id) { return request(`/platform/teachers/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformTeacherInstitutions(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/institutions${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacherCourses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformTeacherClasses(id, filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/teachers/${encodeURIComponent(id)}/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformCourses(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/courses${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformCourse(id) { return request(`/platform/courses/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformClasses(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformClass(id) { return request(`/platform/classes/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformCoursePublications(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/course-publications${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformCoursePublication(id) { return request(`/platform/course-publications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async reviewCoursePublication(id, decision, feedback = null, idempotencyKey = null) {
+      if (!["approve", "reject", "revoke"].includes(decision)) throw new Greenfield07ApiError(400, "invalid_request");
+      return request(`/platform/course-publications/${encodeURIComponent(id)}/${decision}`, {
+        method: "POST", basePath: "/api/v2", body: { feedback },
+        extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() },
+      });
+    },
+    async teacherCoursePublication(id) { return request(`/teacher/courses/${encodeURIComponent(id)}/publication`, { basePath: "/api/v2" }); },
+    async submitTeacherCoursePublication(id, payload) {
+      return request(`/teacher/courses/${encodeURIComponent(id)}/publication`, { method: "POST", basePath: "/api/v2", body: payload, extraHeaders: { "Idempotency-Key": newIdempotencyKey() } });
+    },
+    async adminCoursePublication(id) { return request(`/admin/courses/${encodeURIComponent(id)}/publication`, { basePath: "/api/v2" }); },
+    async submitAdminCoursePublication(id, payload) {
+      return request(`/admin/courses/${encodeURIComponent(id)}/publication`, { method: "POST", basePath: "/api/v2", body: payload, extraHeaders: { "Idempotency-Key": newIdempotencyKey() } });
+    },
     async approvePlatformApplication(id) { return request(`/platform/applications/${encodeURIComponent(id)}/approve`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async rejectPlatformApplication(id, reason) { return request(`/platform/applications/${encodeURIComponent(id)}/reject`, { method: "POST", basePath: "/api/v2", body: { reason } }); },
     async institutionAuthority() { return request("/institution-authority"); },
@@ -383,16 +486,33 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       const query = peerId ? `?peer_id=${encodeURIComponent(peerId)}` : "";
       return request(`/classes/${encodeURIComponent(classId)}/messages${query}`, { method: "POST", basePath: "/api/v2", body: { body } });
     },
-    async notifications({ page = 1, pageSize = 15 } = {}) {
-      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    async notifications({ page = 1, pageSize = 15, category = "all" } = {}) {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize), category });
       return request(`/notifications?${query}`, { basePath: "/api/v2/communication" });
     },
+    async notification(id) { return request(`/notifications/${encodeURIComponent(id)}`, { basePath: "/api/v2/communication" }); },
     async notificationUnreadCount() { return request("/notifications/unread-count", { basePath: "/api/v2/communication" }); },
     async markNotificationRead(notificationId) { return request(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: "POST", basePath: "/api/v2/communication", body: {} }); },
     async markAllNotificationsRead() { return request("/notifications/read-all", { method: "POST", basePath: "/api/v2/communication", body: {} }); },
     async createAnnouncement({ scope_type, scope_id, title, body, idempotency_key = newIdempotencyKey() }) {
       return request("/announcements", { method: "POST", basePath: "/api/v2/communication", body: { scope_type, scope_id: scope_id || null, idempotency_key, title, body } });
     },
+    async platformAnnouncements(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/announcements${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async platformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
+    async platformAnnouncementCandidates(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/platform/announcements/recipient-candidates${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
+    },
+    async createPlatformAnnouncement(payload) { return request("/platform/announcements", { method: "POST", basePath: "/api/v2", body: { ...payload, idempotency_key: payload.idempotency_key || newIdempotencyKey() } }); },
+    async updatePlatformAnnouncement(id, payload) { return request(`/platform/announcements/${encodeURIComponent(id)}`, { method: "PUT", basePath: "/api/v2", body: payload }); },
+    async previewPlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/recipient-preview`, { basePath: "/api/v2" }); },
+    async publishPlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/publish`, { method: "POST", basePath: "/api/v2", body: {} }); },
+    async archivePlatformAnnouncement(id) { return request(`/platform/announcements/${encodeURIComponent(id)}/archive`, { method: "POST", basePath: "/api/v2", body: {} }); },
     async csrf() {
       const payload = await request("/csrf");
       if (typeof payload?.csrf_token !== "string" || !payload.csrf_token) throw new Greenfield07ApiError(502, "invalid_response");

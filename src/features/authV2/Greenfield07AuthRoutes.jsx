@@ -4,15 +4,29 @@ import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
+import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
+import CampaignRounded from "@mui/icons-material/CampaignRounded";
 import SchoolRounded from "@mui/icons-material/SchoolRounded";
+import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import InstitutionMembers, { InstitutionDetails, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
 import InstitutionCourses from "../admin/greenfield08/InstitutionCourses";
 import PlatformAdminPages from "../admin/platform/PlatformAdminPages";
+import PlatformAccountsPage from "../admin/platform/PlatformAccountsPage";
+import PlatformEntityManagementPage from "../admin/platform/PlatformEntityManagementPage";
+import PlatformCourseClassManagementPage from "../admin/platform/PlatformCourseClassManagementPage";
+import PlatformAnnouncementManagementPage from "../admin/platform/PlatformAnnouncementManagementPage";
+import PlatformAdminReportsPage from "../admin/platform/PlatformAdminReportsPage";
+import PlatformSettingsPage from "../admin/platform/PlatformSettingsPage";
+import PlatformActivityPage from "../admin/platform/PlatformActivityPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
 import TeacherCourses from "../teacher/TeacherCourses";
 import CourseClasses from "../courses/CourseClasses";
@@ -28,6 +42,8 @@ import "../../design-system/alLmsDesignSystem.css";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { CommunicationCenter } from "../communication/CommunicationCenter";
 import AnalyticsPanel from "../analytics/AnalyticsPanel";
+import PlatformAdminDashboard from "../admin/platform/PlatformAdminDashboard";
+import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import "./V2PreviewExperience.css";
 import "./greenfield07Premium.css";
@@ -275,7 +291,7 @@ function landingFor(profile) {
   if (!profile) throw new Error("وضعیت نقش حساب معتبر نیست.");
   if (["pending", "rejected"].includes(profile.approval_state) && ["teacher", "institution"].includes(profile.primary_role)) return `${ROOT}/application`;
   if (!["approved", "not_required"].includes(profile.approval_state)) throw new Error("وضعیت نقش حساب معتبر نیست.");
-  return ({ institution: `${ROOT}/dashboard`, teacher: `${ROOT}/teacher`, student: `${ROOT}/student`, platform_admin: `${ROOT}/platform` })[profile.primary_role] || `${ROOT}/login`;
+  return ({ institution: `${ROOT}/dashboard`, teacher: `${ROOT}/teacher`, student: `${ROOT}/student`, platform_admin: `${ROOT}/platform/overview` })[profile.primary_role] || `${ROOT}/login`;
 }
 
 function Signup() {
@@ -566,7 +582,7 @@ function ApplicantApplicationPage() {
 
 function PlatformAdminLayout() {
   const [valid, setValid] = useState(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  const navigate = useNavigate(); const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => { let active = true; Promise.all([API.session(), API.profile()]).then(([session, profile]) => {
     const ok = session?.authenticated && profile?.account_id === session.account_id && profile?.primary_role === "platform_admin" && profile?.approval_state === "approved";
     if (active) setValid(Boolean(ok));
@@ -574,10 +590,11 @@ function PlatformAdminLayout() {
   async function logout() { setBusy(true); setError(""); try { await API.logout(); navigate(`${ROOT}/login`, { replace: true }); } catch (failure) { setError(greenfield07ErrorMessage(failure)); } finally { setBusy(false); } }
   if (valid === null) return <main className="g08-layout-gate" role="status">در حال بررسی دسترسی مدیریت سامانه…</main>;
   if (!valid) return <Navigate to={`${ROOT}/login`} replace />;
-  return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
-    <aside className="m3-dashboard-sidebar g08-persistent-sidebar"><Link to={`${ROOT}/platform`} className="g08-layout-brand"><Brand /></Link><div className="m3-sidebar-divider"/><div className="m3-sidebar-heading">مدیریت سامانه</div><nav className="g08-layout-links"><Link className={`m3-side-link${location.pathname.endsWith("/platform") ? " m3-side-active" : ""}`} to={`${ROOT}/platform`}><AccountCircleOutlined/><span>درخواست‌ها</span></Link></nav><div className="m3-sidebar-bottom"><button className="m3-side-link m3-logout-side" disabled={busy} onClick={logout}>خروج از حساب</button></div></aside>
-    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header"><div className="m3-dashboard-breadcrumb"><strong>مدیریت سامانه</strong></div><div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><CommunicationCenter role="platform_admin" /><span className="m3-preview-chip">مدیر سامانه</span></div></header>{error && <p role="alert" className="g08-admin-alert">{error}</p>}<div className="g08-layout-content"><Outlet /></div></div>
-  </div>;
+  const overviewPath = `${ROOT}/platform/overview`;
+  return <AuthenticatedAppShell root={ROOT} homePath={overviewPath} role="platform_admin" roleLabel="مدیر سامانه" accountLabel="مدیر سامانه" error={error} logoutBusy={busy} onLogout={logout}
+    navItems={[{ to: overviewPath, label: "نمای کلی", icon: <AccountCircleOutlined />, end: true }, { to: `${ROOT}/platform/reports`, label: "آمار و گزارش‌ها", icon: <QueryStatsRounded />, end: false }, { to: `${ROOT}/platform`, label: "درخواست‌ها", icon: <FactCheckOutlined />, end: true }, { to: `${ROOT}/platform/accounts`, label: "مدیریت کاربران", icon: <PeopleAltOutlined />, end: false }, { to: `${ROOT}/platform/institutions`, label: "مدیریت مؤسسه‌ها", icon: <AccountBalanceOutlined />, end: false }, { to: `${ROOT}/platform/teachers`, label: "مدیریت مربیان", icon: <SchoolRounded />, end: false }, { to: `${ROOT}/platform/courses`, label: "مدیریت دوره‌ها", icon: <MenuBookRounded />, end: false }, { to: `${ROOT}/platform/classes`, label: "مدیریت کلاس‌ها", icon: <EventNoteRounded />, end: false }, { to: `${ROOT}/platform/announcements`, label: "مدیریت اطلاعیه‌ها", icon: <CampaignRounded />, end: false }, { to: `${ROOT}/platform/activity`, label: "سوابق فعالیت", icon: <HistoryRounded />, end: false }, { to: `${ROOT}/platform/settings`, label: "تنظیمات", icon: <SettingsOutlined />, end: false }] }>
+    <Outlet />
+  </AuthenticatedAppShell>;
 }
 
 function InstitutionSummary({ institution }) {
@@ -678,7 +695,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
     <Route path="application" element={<ApplicantLayout />}><Route index element={<ApplicantApplicationPage />} /></Route>
-    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /></Route>
+    <Route path="platform" element={<PlatformAdminLayout />}><Route index element={<PlatformAdminPages />} /><Route path="overview" element={<PlatformAdminDashboard />} /><Route path="reports" element={<PlatformAdminReportsPage />} /><Route path="accounts" element={<PlatformAccountsPage />} /><Route path="institutions" element={<PlatformEntityManagementPage entity="institution" />} /><Route path="teachers" element={<PlatformEntityManagementPage entity="teacher" />} /><Route path="courses" element={<PlatformCourseClassManagementPage kind="courses" />} /><Route path="classes" element={<PlatformCourseClassManagementPage kind="classes" />} /><Route path="announcements" element={<PlatformAnnouncementManagementPage />} /><Route path="activity" element={<PlatformActivityPage />} /><Route path="settings" element={<PlatformSettingsPage />} /></Route>
     <Route element={<InstitutionAdminLayout />}>
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="institution" element={<InstitutionDetails />} />

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import AddRounded from "@mui/icons-material/AddRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
+import CoursePublicationPanel from "../../courses/CoursePublicationPanel";
 import { useInstitutionAdminContext } from "./InstitutionAdminLayout";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV2/greenfield07HttpApi";
 import "./institutionCourses.css";
@@ -90,14 +91,17 @@ export default function InstitutionCourses() {
         </Link>)}
       </section>
     </>}
-    {courseId && course && <form className="g08-course-form g08-course-editor" onSubmit={submit}>
+    {courseId && course && <section className="g08-course-editor-stack">
       <div className="g08-course-editor-top"><h2>{course.title}</h2><span className={`g08-course-status g08-course-status-${course.status}`}>{course.status === "published" ? "منتشرشده در مؤسسه" : "پیش‌نویس"}</span></div>
       <Link className="g08-course-classes-link" to={`${ROOT}/courses/${encodeURIComponent(courseId)}/classes${query}`}><EventNoteRounded /> مدیریت کلاس‌های این دوره</Link>
+      <form className="g08-course-form g08-course-editor" onSubmit={submit}>
       <label>عنوان دوره<input name="title" required maxLength="160" defaultValue={course.title} /></label>
       <label>توضیحات<textarea name="description" maxLength="4000" rows="5" defaultValue={course.description} /></label>
       <label>وضعیت دوره<select name="status" defaultValue={course.status}><option value="draft">پیش‌نویس</option><option value="published">منتشرشده در مؤسسه</option></select></label>
       <p className="g08-course-hint">انتشار در این بخش فقط وضعیت دوره را در مؤسسه تغییر می‌دهد و آن را به فهرست عمومی یا ثبت‌نام متصل نمی‌کند.</p>
       <div className="g08-course-form-actions"><Link to={`${ROOT}/courses${query}`}>بازگشت</Link><button type="submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره تغییرات"}</button></div>
-    </form>}
+      </form>
+      <CoursePublicationPanel course={course} owner="admin" />
+    </section>}
   </main>;
 }

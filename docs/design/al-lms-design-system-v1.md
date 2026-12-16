@@ -1,5 +1,43 @@
 # AL-LMS Design System v1.0
 
+## Authenticated administration foundation
+
+The authenticated management experience reuses the semantic `--al-color-*`
+palette for both Light and Dark. Keep the approved purple identity, Yekan Bakh,
+Persian RTL and gold as a restrained supporting accent. `AuthenticatedAppShell`
+is the role-neutral shell for authenticated layouts: desktop Sidebar, Navbar,
+breadcrumbs, account controls, theme/notification actions, a collapsible
+Sidebar and an accessible mobile drawer. Page navigation changes its content
+outlet; it must not replace the authenticated shell. Its navigation items are
+passed by the role layout and must only name capabilities that the corresponding
+server APIs actually authorize.
+
+`adminComponents.jsx` provides reusable `PageHeader`, `StatCard`, `DataTable`,
+`FilterBar`, `StatusBadge`, `ChartCard`, `DetailDrawer`, `ConfirmDialog`,
+`FormField`, `Skeleton`, `EmptyState` and `ErrorState` primitives. These are
+presentation components intended for platform, institution, teacher and student
+features. Continue to show real API values, distinguish missing data from zero,
+keep keyboard focus visible, and style disabled controls with an explicit state.
+
+Platform administration has a separate overview at
+`/__integration/g08-admin/platform/overview`; the existing applicant review
+workflow remains at `.../platform`. The overview's six account/institution/
+teacher/course/class/enrollment KPIs are lifetime totals, with creation counts
+for the selected Jalali date range shown separately where the API supplies
+them. Pending applications and application-status distribution are current
+totals, not date-filtered counts. Use the existing analytics API and authorized
+CSV endpoint; do not infer or fabricate trend values.
+
+The overview uses ApexCharts, already installed in the frontend, for the
+API-backed account-creation series and role/application distributions. Charts
+show observed counts only; semantic purple/blue/gold identify roles while
+success/warning/rejection colors identify application states. Dashboard actions
+use the high-contrast action token in both themes. Jalali quick ranges (7, 30,
+90 days) stay within the API's supported range and are applied to both the
+report request and CSV export. At tablet widths the shared authenticated shell
+keeps its persistent Sidebar as an icon rail with accessible names and titles;
+mobile continues to use the keyboard-accessible drawer.
+
 ## Approved visual source
 
 The product visual baseline is the M3 premium authentication experience from

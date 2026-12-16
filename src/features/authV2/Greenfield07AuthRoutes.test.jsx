@@ -219,11 +219,13 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.platformApplication.mockResolvedValue({ account_id: "applicant-1", primary_role: "institution", approval_state: "pending", display_name: "نمایندهٔ آموزشگاه", organization_name: "آموزشگاه آزمایشی", organization_code: "demo-school", summary: "معرفی" });
     api.platformApplications.mockResolvedValue({ items: [{ account_id: "applicant-1", primary_role: "institution", approval_state: "pending", display_name: "نمایندهٔ آموزشگاه", organization_name: "آموزشگاه آزمایشی", organization_code: "demo-school", summary: "معرفی" }] });
     renderAt("/__integration/g07-auth/platform");
-    await screen.findByRole("heading", { name: "مدیریت متقاضیان" });
-    expect(screen.getAllByText("مدیریت سامانه")).toHaveLength(2);
-    fireEvent.click(await screen.findByRole("button", { name: /نمایندهٔ آموزشگاه/ }));
+    await screen.findByRole("heading", { name: "بررسی درخواست‌ها" });
+    expect(screen.getAllByText("مدیر سامانه").length).toBeGreaterThanOrEqual(2);
+    fireEvent.click((await screen.findAllByRole("button", { name: /نمایندهٔ آموزشگاه/ }))[0]);
     await screen.findByRole("heading", { name: "نمایندهٔ آموزشگاه" });
     fireEvent.click(screen.getByRole("button", { name: "تأیید و ایجاد مؤسسه" }));
+    await screen.findByRole("heading", { name: "تأیید این درخواست؟" });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید درخواست" }));
     await waitFor(() => expect(api.approvePlatformApplication).toHaveBeenCalledWith("applicant-1"));
   });
 
