@@ -5,7 +5,7 @@ import PlatformCourseClassManagementPage from "./PlatformCourseClassManagementPa
 
 const api = vi.hoisted(() => ({
   platformCourses: vi.fn(), platformCourse: vi.fn(), platformClasses: vi.fn(), platformClass: vi.fn(),
-  platformCoursePublications: vi.fn(), platformCoursePublication: vi.fn(), reviewCoursePublication: vi.fn(),
+  platformCoursePublications: vi.fn(), platformCoursePublication: vi.fn(), reviewCoursePublication: vi.fn(), profile: vi.fn(),
 }));
 vi.mock("../../authV2/greenfield07HttpApi", () => ({ createGreenfield07HttpApi: () => api, greenfield07ErrorMessage: () => "خطای دریافت اطلاعات" }));
 
@@ -15,6 +15,7 @@ const classRow={id:"class-a",course_id:"course-a",title:"کلاس مقدماتی
 describe("platform course and class management",()=>{
   beforeEach(()=>{
     vi.clearAllMocks();
+    api.profile.mockResolvedValue({ account_id: "platform-admin-a" });
     api.platformCourses.mockResolvedValue({items:[course],total:1,pages:1,summary:{total:10,draft:2,published:8,pending_review:1,publicly_visible:4}});
     api.platformCourse.mockResolvedValue({...course,classes:[{...classRow}],publication_history:[]});
     api.platformClasses.mockResolvedValue({items:[classRow],total:1,pages:1,summary:{total:4,scheduled:3,draft:1,cancelled:0,capacity:70,enrollments:30}});
@@ -59,7 +60,29 @@ describe("platform course and class management",()=>{
     fireEvent.change(feedback,{target:{value:"معرفی عمومی را اصلاح کنید"}});
     fireEvent.click(reject);
     fireEvent.click(screen.getByRole("button",{name:"ثبت رد"}));
-    await waitFor(()=>expect(api.reviewCoursePublication).toHaveBeenCalledWith("course-a","rejected","معرفی عمومی را اصلاح کنید"));
+    await waitFor(()=>expect(api.reviewCoursePublication).toHaveBeenCalledWith("course-a","reject","معرفی عمومی را اصلاح کنید",expect.any(String)));
+  });
+
+  it("reuses the same actor/course/decision/payload key after an uncertain committed response",async()=>{
+    api.platformCoursePublications.mockResolvedValue({items:[{...course,course_id:course.id,event_id:"event-a",course_status:"published",event_type:"rejected"}],total:1,pages:1,summary:{pending:1,approved:0,rejected:0,revoked:0}});
+    api.platformCoursePublication.mockResolvedValue({...course,publication_status:"pending",revision:2,publication_history:[{id:"event-a",course_revision:2,event_type:"submitted",category:"تجوید",created_at:"2026-12-01T10:00:00Z"}]});
+    api.reviewCoursePublication.mockRejectedValueOnce({status:0,code:"network_error"}).mockResolvedValueOnce({event_type:"rejected"});
+    render(<MemoryRouter initialEntries={["/__integration/g08-admin/platform/courses?view=review"]}><PlatformCourseClassManagementPage kind="courses"/></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole("button",{name:"آموزش تجوید"}))[0]);
+    await screen.findByRole("dialog",{name:"جزئیات دوره"});
+    fireEvent.change(screen.getByLabelText("بازخورد بررسی"),{target:{value:"  معرفی را اصلاح کنید  "}});
+    fireEvent.click(screen.getByRole("button",{name:"رد با بازخورد"}));
+    fireEvent.click(screen.getByRole("button",{name:"ثبت رد"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("خطای دریافت اطلاعات");
+    let retry;
+    await waitFor(()=>{ retry=screen.getByRole("button",{name:"ثبت رد"}); expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(()=>expect(api.reviewCoursePublication).toHaveBeenCalledTimes(2));
+    const first = api.reviewCoursePublication.mock.calls[0];
+    const second = api.reviewCoursePublication.mock.calls[1];
+    expect(first.slice(0,3)).toEqual(["course-a","reject","معرفی را اصلاح کنید"]);
+    expect(second.slice(0,3)).toEqual(first.slice(0,3));
+    expect(second[3]).toBe(first[3]);
   });
 
   it("shows server errors with a retry instead of substituting synthetic records",async()=>{

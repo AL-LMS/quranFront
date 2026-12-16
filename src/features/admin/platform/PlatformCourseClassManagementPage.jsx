@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
@@ -36,6 +36,7 @@ export default function PlatformCourseClassManagementPage({ kind }) {
   const [detail, setDetail] = useState(null); const [detailLoading, setDetailLoading] = useState(false); const [detailError, setDetailError] = useState("");
   const [tab, setTab] = useState("overview"); const [advancedOpen, setAdvancedOpen] = useState(false);
   const [feedback, setFeedback] = useState(""); const [decision, setDecision] = useState(""); const [busy, setBusy] = useState(false); const [actionError, setActionError] = useState(""); const [notice, setNotice] = useState("");
+  const busyRef = useRef(false); const reviewOperationRef = useRef(null);
   const updateQuery = useCallback((updates, reset = true) => { const next = new URLSearchParams(key); Object.entries(updates).forEach(([k,v]) => !v ? next.delete(k) : next.set(k,String(v))); if (reset && !Object.hasOwn(updates,"page")) next.delete("page"); setParams(next,{replace:true}); },[key,setParams]);
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -58,14 +59,26 @@ export default function PlatformCourseClassManagementPage({ kind }) {
   const change = (field,value) => updateQuery({[field]:value,page:"1"},false);
   const submitSearch = (event) => {event.preventDefault();change("search",draftSearch.trim());};
   async function applyDecision() {
-    if (!decision || busy || (decision === "reject" && !feedback.trim())) return;
-    setBusy(true);setActionError("");setNotice("");
+    const normalizedFeedback = feedback.trim();
+    if (!decision || busyRef.current || (decision === "reject" && !normalizedFeedback)) return;
+    busyRef.current = true; setBusy(true);setActionError("");setNotice("");
     try {
-      const operation = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "revoked";
-      await api.reviewCoursePublication(itemId,operation,decision === "reject" ? feedback.trim() : feedback.trim() || null);
+      const { account_id: actorId } = await api.profile();
+      if (typeof actorId !== "string" || !actorId) throw new Error("شناسهٔ حساب تأیید نشد.");
+      const payload = { feedback: normalizedFeedback || null };
+      const signature = JSON.stringify([actorId, itemId, decision, payload]);
+      if (reviewOperationRef.current?.signature !== signature) {
+        reviewOperationRef.current = { signature, key: crypto.randomUUID() };
+      }
+      await api.reviewCoursePublication(itemId, decision, payload.feedback, reviewOperationRef.current.key);
+      reviewOperationRef.current = null;
       setDecision("");setNotice("وضعیت انتشار ثبت شد.");await load();await loadDetail(itemId);
-    } catch (failure) {setActionError(failure?.status===409?"وضعیت دوره تغییر کرده است. جزئیات تازه‌سازی شد؛ تصمیم را دوباره بررسی کنید.":greenfield07ErrorMessage(failure));await loadDetail(itemId);}
-    finally {setBusy(false);}
+    } catch (failure) {
+      if (failure?.status && failure.status < 500 && failure.status !== 409) reviewOperationRef.current = null;
+      setActionError(failure?.status===409?"وضعیت دوره تغییر کرده است. وضعیت تازه بارگذاری شد؛ پیش از هر تلاش دوباره، تصمیم را بازبینی کنید.":greenfield07ErrorMessage(failure));
+      await load(); await loadDetail(itemId);
+    }
+    finally {busyRef.current = false;setBusy(false);}
   }
   const s=data?.summary||{};
   const cards = isCourse ? (reviewMode ? [["در انتظار بررسی",s.pending,<PublicRounded/>],["تأییدشده",s.approved,<MenuBookRounded/>],["نیازمند اصلاح",s.rejected,<GroupsOutlined/>],["انتشار لغوشده",s.revoked,<EventNoteRounded/>]] : [["مجموع دوره‌ها",s.total,<MenuBookRounded/>],["پیش‌نویس",s.draft,<EventNoteRounded/>],["وضعیت آموزشی منتشرشده",s.published,<GroupsOutlined/>],["نمایش عمومی فعلی",s.publicly_visible,<PublicRounded/>]]) : [["مجموع کلاس‌ها",s.total,<EventNoteRounded/>],["برنامه‌ریزی‌شده",s.scheduled,<GroupsOutlined/>],["ظرفیت کل",s.capacity,<MenuBookRounded/>],["ثبت‌نام‌های فعال",s.enrollments,<PublicRounded/>]];

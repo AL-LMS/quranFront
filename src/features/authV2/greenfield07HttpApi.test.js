@@ -42,7 +42,7 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     await api.platformClasses({ status: "scheduled", sort: "capacity" });
     await api.platformClass("class-a");
     await api.platformCoursePublications({ status: "pending" });
-    await api.reviewCoursePublication("course-a", "reject", "بازخورد");
+    await api.reviewCoursePublication("course-a", "reject", "بازخورد", "stable-reject-key");
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
       "/api/v2/platform/courses?search=%D9%86%D9%88%D8%B1&owner_type=teacher&publication_status=pending&page=2",
       "/api/v2/platform/courses/course-a",
@@ -55,8 +55,23 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     const [, options] = fetcher.mock.calls.at(-1);
     expect(options.method).toBe("POST");
     expect(options.headers["X-CSRF-Token"]).toBe("review-csrf");
-    expect(options.headers["Idempotency-Key"]).toMatch(/[0-9a-f-]{36}/i);
+    expect(options.headers["Idempotency-Key"]).toBe("stable-reject-key");
     expect(JSON.parse(options.body)).toEqual({ feedback: "بازخورد" });
+  });
+  it("uses approve, reject and revoke actions with state-independent payloads and stable retry keys", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "review-csrf" }) : json({ event_type: "approved" }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.reviewCoursePublication("course-a", "approve", null, "approve-operation-key");
+    await api.reviewCoursePublication("course-a", "reject", "Reason", "reject-operation-key");
+    await api.reviewCoursePublication("course-a", "revoke", null, "revoke-operation-key");
+    await api.reviewCoursePublication("course-a", "revoke", null, "revoke-operation-key");
+    const actions = fetcher.mock.calls.filter(([url]) => url.includes("/platform/course-publications/course-a/"));
+    expect(actions.map(([url, options]) => [url, options.method, options.headers["Idempotency-Key"], JSON.parse(options.body)])).toEqual([
+      ["/api/v2/platform/course-publications/course-a/approve", "POST", "approve-operation-key", { feedback: null }],
+      ["/api/v2/platform/course-publications/course-a/reject", "POST", "reject-operation-key", { feedback: "Reason" }],
+      ["/api/v2/platform/course-publications/course-a/revoke", "POST", "revoke-operation-key", { feedback: null }],
+      ["/api/v2/platform/course-publications/course-a/revoke", "POST", "revoke-operation-key", { feedback: null }],
+    ]);
   });
   it("uses the real enrollment endpoints with cookie credentials and CSRF on mutations", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "csrf" })

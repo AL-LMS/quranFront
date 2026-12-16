@@ -353,10 +353,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       return request(`/platform/course-publications${query.size ? `?${query}` : ""}`, { basePath: "/api/v2" });
     },
     async platformCoursePublication(id) { return request(`/platform/course-publications/${encodeURIComponent(id)}`, { basePath: "/api/v2" }); },
-    async reviewCoursePublication(id, decision, feedback = null) {
+    async reviewCoursePublication(id, decision, feedback = null, idempotencyKey = null) {
+      if (!["approve", "reject", "revoke"].includes(decision)) throw new Greenfield07ApiError(400, "invalid_request");
       return request(`/platform/course-publications/${encodeURIComponent(id)}/${decision}`, {
         method: "POST", basePath: "/api/v2", body: { feedback },
-        extraHeaders: { "Idempotency-Key": newIdempotencyKey() },
+        extraHeaders: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() },
       });
     },
     async teacherCoursePublication(id) { return request(`/teacher/courses/${encodeURIComponent(id)}/publication`, { basePath: "/api/v2" }); },

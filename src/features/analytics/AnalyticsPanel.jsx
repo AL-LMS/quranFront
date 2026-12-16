@@ -90,7 +90,7 @@ function DonutChartCard({ title, rows, descriptions, palette, totalLabel }) {
 function ParticipationChart({ assignment, exam, palette }) {
   const rows = [
     { label: "تکلیف", opportunities: Number(assignment?.opportunities || 0), participants: Number(assignment?.submissions || 0) },
-    { label: "آزمون", opportunities: Number(exam?.opportunities || 0), participants: Number(exam?.attempts || 0) },
+    { label: "آزمون", opportunities: Number(exam?.opportunities || 0), participants: exam?.participations == null ? null : Number(exam.participations) },
   ];
   if (!rows.some((row) => row.opportunities > 0)) {
     return <ChartCard title="مقایسهٔ مشارکت تکلیف و آزمون" description="فرصت‌های منتشرشده در بازهٔ انتخابی"><EmptyState title="فرصت آموزشی در این بازه ثبت نشده است" /></ChartCard>;
@@ -103,12 +103,12 @@ function ParticipationChart({ assignment, exam, palette }) {
     yaxis: { min: 0, forceNiceScale: true, decimalsInFloat: 0, labels: { formatter: (value) => numberFa.format(Math.round(value)), style: { fontFamily: chartFont, colors: [palette.muted] } } },
     grid: { borderColor: palette.grid, strokeDashArray: 4 },
     legend: { show: true, position: "top", horizontalAlign: "right", fontFamily: chartFont, labels: { colors: palette.muted } },
-    tooltip: { y: { formatter: (value) => `${numberFa.format(value)} مورد` } },
+    tooltip: { y: { formatter: (value) => value == null ? "داده در دسترس نیست" : `${numberFa.format(value)} مورد` } },
   };
-  return <ChartCard title="مقایسهٔ مشارکت تکلیف و آزمون" description="تعداد فرصت‌های منتشرشده در برابر ثبت تلاش در بازهٔ انتخابی" className="analytics-chart">
+  return <ChartCard title="مقایسهٔ مشارکت تکلیف و آزمون" description="فرصت‌های منتشرشده در برابر مشارکت‌های یکتای قرآن‌آموز-آزمون؛ تلاش‌های تکراری جداگانه شمرده می‌شوند." className="analytics-chart">
     <ReactApexChart type="bar" height={270} options={options} series={[
       { name: "فرصت‌ها", data: rows.map((row) => row.opportunities) },
-      { name: "مشارکت", data: rows.map((row) => row.participants) },
+      { name: "مشارکت یکتای قرآن‌آموز-آزمون", data: rows.map((row) => row.participants) },
     ]} />
   </ChartCard>;
 }
@@ -159,6 +159,7 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
   const courses = [...new Map(options.map((row) => [row.course_id, { id: row.course_id, title: row.course_title }])).values()];
   const classes = options.filter((row) => !courseId || row.course_id === courseId);
   const metrics = data?.metrics || {};
+  const examParticipationRate = metrics.exam_participations_in_period == null ? null : metrics.exam_participation_percent;
   const attendance = metrics.attendance || {};
   const exportUrl = role === "platform_admin" ? api.platformAnalyticsCsvUrl(filters)
     : role === "institution" ? api.adminInstitutionAnalyticsCsvUrl(institutionId, filters)
@@ -255,9 +256,10 @@ export default function AnalyticsPanel({ role, institutionId, reportMode = false
           </section>}
           {reportTab === "learning" && <section aria-labelledby="platform-report-participation"><header><h3 id="platform-report-participation">مشارکت آموزشی</h3><p>مقادیر این بخش فقط رکوردهای مشارکت را نشان می‌دهند؛ نبود داده صفرِ عملکرد محسوب نمی‌شود.</p></header>
             <div className="analytics-platform-charts"><DonutChartCard title="وضعیت‌های ثبت‌شدهٔ حضور" rows={data.attendance_status_in_period || []} descriptions={{ present: "حاضر", absent: "غایب", late: "با تأخیر", excused: "موجه" }} palette={{ ...palette, present: palette.success, absent: palette.danger, late: palette.warning, excused: palette.blue }} totalLabel={`علامت‌های به‌روزشده در بازه · ${valueText(metrics.attendance_marks_in_period)} ثبت`} />
-              <ParticipationChart assignment={{ opportunities: metrics.assignment_opportunities_in_period, submissions: metrics.assignment_submissions_in_period }} exam={{ opportunities: metrics.exam_opportunities_in_period, attempts: metrics.exam_attempts_in_period }} palette={palette} />
+              <ParticipationChart assignment={{ opportunities: metrics.assignment_opportunities_in_period, submissions: metrics.assignment_submissions_in_period }} exam={{ opportunities: metrics.exam_opportunities_in_period, participations: metrics.exam_participations_in_period }} palette={palette} />
               <MetricCard label="تکمیل تکلیف" value={valueText(metrics.assignment_participation_percent, "%")} note={`${valueText(metrics.assignment_submissions_in_period)} ارسال از ${valueText(metrics.assignment_opportunities_in_period)} فرصت`} />
-              <MetricCard label="مشارکت در آزمون" value={valueText(metrics.exam_participation_percent, "%")} note={`${valueText(metrics.exam_attempts_in_period)} تلاش از ${valueText(metrics.exam_opportunities_in_period)} فرصت`} />
+              <MetricCard label="مشارکت یکتای قرآن‌آموز در آزمون" value={valueText(examParticipationRate, "%")} note={`${valueText(metrics.exam_participations_in_period)} مشارکت یکتای قرآن‌آموز-آزمون از ${valueText(metrics.exam_opportunities_in_period)} فرصت`} />
+              <MetricCard label="مجموع تلاش‌های آزمون" value={valueText(metrics.exam_attempts_in_period)} note="تعداد کل تلاش‌ها؛ ممکن است یک قرآن‌آموز چند تلاش داشته باشد." />
             </div>
           </section>}
           {reportTab === "announcements" && <section aria-labelledby="platform-report-announcements"><header><h3 id="platform-report-announcements">تحویل اطلاعیه‌ها</h3><p>ارسال یعنی یک اعلان درون‌سامانه‌ای برای یک حساب؛ گیرندگان یکتا ممکن است در چند اطلاعیه تکرار شوند.</p></header>

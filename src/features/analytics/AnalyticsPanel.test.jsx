@@ -102,6 +102,42 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
+  it("charts unique learner-exam participation and reports total attempts separately", async () => {
+    api.platformAnalytics.mockResolvedValueOnce({
+      scope: "platform", period: { from: "2026-12-01", to: "2026-12-12" },
+      metrics: { accounts: 0, accounts_in_period: 0, institutions: 0, teachers: 0, courses: 0, classes: 0, enrollments: 0, exam_opportunities_in_period: 6, exam_participations_in_period: 4, exam_attempts_in_period: 9, exam_participation_percent: 66.7 },
+      role_distribution: [], application_status: [], account_growth: [], attendance_status_in_period: [],
+    });
+    renderAnalytics("platform_admin", { reportMode: true });
+    await screen.findByText("همهٔ حساب‌ها");
+    fireEvent.click(screen.getByRole("tab", { name: "عملکرد یادگیری" }));
+    await screen.findByRole("heading", { name: "مشارکت آموزشی" });
+    const chart = screen.getByTestId("apex-chart");
+    expect(JSON.parse(chart.dataset.series)[1].name).toBe("مشارکت یکتای قرآن‌آموز-آزمون");
+    expect(JSON.parse(chart.dataset.series)[1].data).toEqual([0, 4]);
+    expect(screen.getByText("مجموع تلاش‌های آزمون")).toBeInTheDocument();
+    expect(screen.getByText("۹")).toBeInTheDocument();
+    expect(screen.getByText(/۴ مشارکت یکتای قرآن‌آموز-آزمون از ۶ فرصت/)).toBeInTheDocument();
+  });
+
+  it("does not substitute total exam attempts when unique participation is missing", async () => {
+    api.platformAnalytics.mockResolvedValueOnce({
+      scope: "platform", period: { from: "2026-12-01", to: "2026-12-12" },
+      metrics: { accounts: 0, accounts_in_period: 0, institutions: 0, teachers: 0, courses: 0, classes: 0, enrollments: 0, exam_opportunities_in_period: 6, exam_participations_in_period: null, exam_attempts_in_period: 9, exam_participation_percent: 88.9 },
+      role_distribution: [], application_status: [], account_growth: [], attendance_status_in_period: [],
+    });
+    renderAnalytics("platform_admin", { reportMode: true });
+    await screen.findByText("همهٔ حساب‌ها");
+    fireEvent.click(screen.getByRole("tab", { name: "عملکرد یادگیری" }));
+    await screen.findByRole("heading", { name: "مشارکت آموزشی" });
+    expect(JSON.parse(screen.getByTestId("apex-chart").dataset.series)[1].data).toEqual([0, null]);
+    expect(screen.getByText("مجموع تلاش‌های آزمون")).toBeInTheDocument();
+    expect(screen.getByText("۹")).toBeInTheDocument();
+    expect(screen.getByText(/— مشارکت یکتای قرآن‌آموز-آزمون از ۶ فرصت/)).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.queryByText("۸۸٫۹٪")).toBeNull();
+  });
+
   it("applies a real seven-day range and uses it for the CSV link", async () => {
     renderAnalytics("platform_admin");
     await screen.findByText("شاخص‌های سامانه");
