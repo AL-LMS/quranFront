@@ -1,0 +1,43 @@
+.teacher-assessment-page { display: grid; gap: 1.15rem; min-width: 0; color: var(--al-color-text, #20264d); }
+.teacher-assessment-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
+.teacher-assessment-tabs { display: flex; gap: .45rem; overflow-x: auto; padding: .25rem 0 .45rem; border-bottom: 1px solid var(--al-color-border, #e2e5f2); scrollbar-width: thin; }
+.teacher-assessment-tabs button { flex: 0 0 auto; border: 1px solid transparent; border-radius: 999px; padding: .6rem 1rem; background: transparent; color: var(--al-color-muted, #59617d); font: inherit; font-weight: 650; cursor: pointer; }
+.teacher-assessment-tabs button[aria-current="page"] { color: var(--al-color-primary, #5146c5); border-color: color-mix(in srgb, var(--al-color-primary, #5146c5) 25%, transparent); background: color-mix(in srgb, var(--al-color-primary, #5146c5) 10%, var(--al-color-surface, #fff)); }
+.teacher-assessment-filter { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) minmax(170px, 1fr) auto auto; align-items: end; gap: .7rem; padding: .9rem; border: 1px solid var(--al-color-border, #e2e5f2); border-radius: 1rem; background: var(--al-color-surface, #fff); }
+.teacher-assessment-filter label { display: grid; gap: .35rem; min-width: 0; color: var(--al-color-muted, #59617d); font-size: .88rem; font-weight: 600; }
+.teacher-assessment-filter input, .teacher-assessment-filter select { width: 100%; min-width: 0; min-height: 2.8rem; border: 1px solid var(--al-color-border, #e2e5f2); border-radius: .65rem; padding: .5rem .7rem; color: var(--al-color-text, #20264d); background: var(--al-color-surface-subtle, #fafafe); font: inherit; }
+.teacher-assessment-filter :focus-visible, .teacher-assessment-tabs button:focus-visible, .teacher-assessment-pagination button:focus-visible { outline: 3px solid color-mix(in srgb, var(--al-color-primary, #5146c5) 38%, transparent); outline-offset: 2px; }
+.teacher-assessment-results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.teacher-assessment-results-heading h2 { margin: 0; font-size: 1.15rem; }
+.teacher-assessment-results-heading span { color: var(--al-color-muted, #59617d); font-size: .9rem; }
+.teacher-assessment-list { display: grid; gap: .8rem; }
+.teacher-assessment-card { display: grid; gap: .75rem; min-width: 0; padding: 1rem 1.1rem; border: 1px solid var(--al-color-border, #e2e5f2); border-radius: 1rem; background: var(--al-color-surface, #fff); box-shadow: 0 8px 26px rgb(34 24 83 / 5%); }
+.teacher-assessment-card-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+.teacher-assessment-type-icon { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: .85rem; color: var(--al-color-primary, #5146c5); background: color-mix(in srgb, var(--al-color-primary, #5146c5) 11%, var(--al-color-surface, #fff)); }
+.teacher-assessment-type-icon svg { width: 1.4rem; height: 1.4rem; }
+.teacher-assessment-card-heading h2 { overflow-wrap: anywhere; margin: .2rem 0 0; font-size: 1.08rem; }
+.teacher-assessment-context, .teacher-assessment-ownership { color: var(--al-color-muted, #59617d); font-size: .86rem; }
+.teacher-assessment-ownership { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.teacher-assessment-metrics { display: flex; flex-wrap: wrap; gap: .55rem; }
+.teacher-assessment-metrics span { display: inline-flex; align-items: baseline; gap: .28rem; padding: .42rem .65rem; border-radius: .65rem; color: var(--al-color-muted, #59617d); background: var(--al-color-surface-subtle, #fafafe); font-size: .86rem; }
+.teacher-assessment-metrics strong { color: var(--al-color-text, #20264d); font-size: .97rem; }
+.teacher-assessment-card footer { display: flex; justify-content: flex-start; }
+.teacher-assessment-pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; padding: .5rem; color: var(--al-color-muted, #59617d); }
+@media (max-width: 1000px) {
+  .teacher-assessment-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-assessment-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-assessment-search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .teacher-assessment-page { gap: .85rem; }
+  .teacher-assessment-summary { gap: .55rem; }
+  .teacher-assessment-tabs { margin-inline: -.35rem; padding-inline: .35rem; }
+  .teacher-assessment-filter { grid-template-columns: 1fr; gap: .6rem; padding: .75rem; }
+  .teacher-assessment-search { grid-column: auto; }
+  .teacher-assessment-card { padding: .85rem; }
+  .teacher-assessment-card-heading { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .teacher-assessment-card-heading .al-status-badge { grid-column: 2; justify-self: start; }
+  .teacher-assessment-ownership { display: grid; }
+  .teacher-assessment-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-assessment-metrics span { display: grid; align-content: start; min-height: 3.2rem; }
+}

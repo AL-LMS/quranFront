@@ -433,6 +433,13 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/institutions/institution-a/members?page=1&page_size=10&status=active&role=teacher&name=%D9%85%D8%B1%D8%A8%DB%8C+%D9%86%D9%85%D9%88%D9%86%D9%87&sort=joined_at&direction=desc");
   });
 
+  it("maps the bounded teacher assessment center filters to the authenticated API", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherAssessmentCenter({ view: "queue", search: "روخوانی", ownership: "assigned", status: "needs_review", page: 2, page_size: 30, class_id: "class/a" });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/teacher/assessments?view=queue&search=%D8%B1%D9%88%D8%AE%D9%88%D8%A7%D9%86%DB%8C&ownership=assigned&status=needs_review&page=2&page_size=30&class_id=class%2Fa");
+  });
+
   it("maps learning workspace reads and session mutations to same-origin cookie APIs", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "learning-csrf" }) : json({ items: [] }));
     const api = createGreenfield07HttpApi({ fetcher });

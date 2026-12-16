@@ -132,6 +132,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     },
     async studentEnrollmentRequests() { return request("/enrollment-requests", { basePath: "/api/v2/student" }); },
     async studentClasses() { return request("/classes", { basePath: "/api/v2/student" }); },
+    async teacherAssessmentCenter(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/assessments${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/teacher" });
+    },
     async teacherWorkspace() { return request("/workspace", { basePath: "/api/v2/teacher" }); },
     async teacherSchedule({ from, to, scope = "all", page = 1, pageSize = 50 } = {}) {
       const query = new URLSearchParams({ from, to, scope, page: String(page), page_size: String(pageSize) });

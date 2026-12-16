@@ -55,7 +55,7 @@ function ScheduleItem({ item }) {
 
 function ReviewItem({ row, kind, count }) {
   const assignment = kind === "assignment";
-  return <Link className="teacher-review-item" to={`${ROOT}/teacher/workspace/classes/${encodeURIComponent(row.class_id)}`}>
+  return <Link className="teacher-review-item" to={`${ROOT}/teacher/assessments?view=queue&class_id=${encodeURIComponent(row.class_id)}`}>
     <span className="teacher-review-icon" aria-hidden="true">{assignment ? <AssignmentTurnedInOutlined /> : <QuizOutlined />}</span>
     <span><strong>{assignment ? "بازبینی تکلیف" : "تصحیح آزمون"}</strong><small>{row.course_title} · {row.class_title}</small></span>
     <StatusBadge tone="warning">{numberText(count)} مورد</StatusBadge>
@@ -94,7 +94,7 @@ export function TeacherLearningDashboard({ profile }) {
       </section>
 
       <section className="teacher-overview-section" aria-labelledby="teacher-review-title">
-        <header><div><span className="teacher-overview-eyebrow">اقدام‌های آموزشی</span><h2 id="teacher-review-title">صف بازبینی</h2></div></header>
+        <header><div><span className="teacher-overview-eyebrow">اقدام‌های آموزشی</span><h2 id="teacher-review-title">صف بازبینی</h2></div><Link to={`${ROOT}/teacher/assessments?view=queue`}>مرکز ارزیابی</Link></header>
         {reviewItems.length ? <div className="teacher-review-list">{reviewItems.map(({ row, kind, count }) => <ReviewItem key={`${row.class_id}:${kind}`} row={row} kind={kind} count={count} />)}</div>
           : <EmptyState title="موردی برای بازبینی ندارید" description="وقتی پاسخ تکلیف یا تلاش آزمونی برای بررسی ارسال شود، پیوند مستقیم به کلاس در این بخش می‌آید." />}
       </section>

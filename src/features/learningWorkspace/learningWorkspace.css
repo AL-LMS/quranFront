@@ -102,3 +102,6 @@
 .learning-attendance-search{display:grid;max-width:460px;gap:6px;color:var(--al-color-muted);font-size:13px}
 .learning-attendance-search input{box-sizing:border-box;width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--al-color-border);border-radius:10px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
 .learning-attendance-notice{margin:0;padding:9px 12px;border-radius:10px;background:var(--al-color-success-soft);color:var(--al-color-success)}
+.teacher-assessment-focus{scroll-margin-block:110px;border-color:var(--al-color-primary)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--al-color-primary) 16%,transparent)}
+.exam-authoring-dialog{max-height:min(92vh,980px);overflow:auto;width:min(820px,100%)}.exam-authoring-dialog>header{position:sticky;top:-16px;z-index:2;padding:8px 0;background:var(--al-color-surface)}.exam-result-summary{margin:0;color:var(--al-color-muted);font-size:.9rem}
+@media(max-width:700px){.exam-authoring-dialog{max-height:96vh;width:100%}.exam-authoring-dialog>header{top:-14px}}

@@ -4,6 +4,7 @@ import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
+import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import TeacherLearningDashboard from "./TeacherLearningDashboard";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -65,6 +66,7 @@ export function TeacherLayout() {
     { to: `${ROOT}/teacher/classes`, label: "کلاس‌های من", icon: <EventNoteRounded />, end: false,
       activePaths: [`${ROOT}/teacher/workspace/classes/`] },
     { to: `${ROOT}/teacher/schedule`, label: "برنامهٔ تدریس", icon: <CalendarMonthRounded />, end: false },
+    { to: `${ROOT}/teacher/assessments`, label: "تکلیف و آزمون", icon: <FactCheckOutlined />, end: false },
   ];
   const profileName = state.profile?.display_name || "حساب مربی";
 

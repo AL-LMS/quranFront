@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
   teacherPublishAssignment: vi.fn(), teacherCreateAssignment: vi.fn(), teacherUpdateAssignment: vi.fn(),
   studentAssignmentSubmission: vi.fn(), studentSubmitAssignmentText: vi.fn(), studentUploadAssignment: vi.fn(),
   teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
-  teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), studentClassExams: vi.fn(),
+  teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), teacherExamAttempts: vi.fn(), teacherExamAttempt: vi.fn(), teacherExamAudioUrl: vi.fn(), studentClassExams: vi.fn(),
   teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
   classMessages: vi.fn(), sendClassMessage: vi.fn(), notifications: vi.fn(), notificationUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(),
@@ -59,6 +59,9 @@ describe("Learning Workspace screens", () => {
     api.studentAssignmentSubmission.mockResolvedValue({ attempts: [] });
     api.teacherQuestionBanks.mockResolvedValue({ items: [] });
     api.teacherClassExams.mockResolvedValue({ items: [] });
+    api.teacherExamAttempts.mockResolvedValue({ items: [] });
+    api.teacherExamAttempt.mockResolvedValue({ attempt: {}, questions: [] });
+    api.teacherExamAudioUrl.mockImplementation((classId, examId, attemptId, questionId) => `/teacher/${classId}/${examId}/${attemptId}/${questionId}`);
     api.studentClassExams.mockResolvedValue({ items: [] });
     api.teacherExamSummary.mockResolvedValue({ draft: 0, published: 0, attempts_pending_review: 0 });
     api.studentExamSummary.mockResolvedValue({ available: 0, results: 0 });
@@ -200,6 +203,28 @@ describe("Learning Workspace screens", () => {
     });
     render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
     expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
+  });
+
+  it("shows a reviewable audio response without rendering a null answer and uses the scoped audio route", async () => {
+    api.teacherClassExams.mockResolvedValue({ items: [{
+      id: "exam-a", title: "آزمون روخوانی", status: "published", results_published: true,
+      opens_at: "2027-01-01T10:00:00Z", closes_at: "2027-01-02T10:00:00Z", duration_minutes: 20,
+      attempt_count: 1, pending_review_count: 0, graded_attempt_count: 1, question_count: 1,
+    }] });
+    api.teacherExamAttempts.mockResolvedValue({ items: [{ attempt_id: "attempt-a", status: "graded", total_score: "4" }] });
+    api.teacherExamAttempt.mockResolvedValue({
+      attempt: { attempt_id: "attempt-a", exam_title: "آزمون روخوانی", status: "graded" },
+      questions: [{ question_id: "question-a", prompt: "آیه را بخوانید", kind: "audio_recitation", answer: null, answer_id: "answer-a", points: "5" }],
+    });
+    renderAt("/teacher/workspace/classes/class-a?tab=exams", null);
+    await screen.findByRole("heading", { name: "آزمون‌ها" });
+    fireEvent.click(await screen.findByRole("button", { name: "بررسی پاسخ" }));
+    expect(await screen.findByRole("dialog", { name: "بررسی پاسخ‌ها" })).toBeInTheDocument();
+    expect(screen.getByText("پاسخ: پاسخ صوتی برای بازبینی")).toBeInTheDocument();
+    expect(screen.queryByText("پاسخ: null")).not.toBeInTheDocument();
+    const audio = screen.getByLabelText("پاسخ صوتی قرآن‌آموز");
+    expect(audio).toHaveAttribute("src", "/teacher/class-a/exam-a/attempt-a/question-a");
+    expect(api.teacherExamAudioUrl).toHaveBeenCalledWith("class-a", "exam-a", "attempt-a", "question-a");
   });
 
   it("creates and publishes a class assignment through the real API adapter", async () => {

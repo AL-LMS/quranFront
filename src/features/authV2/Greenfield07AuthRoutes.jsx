@@ -27,6 +27,7 @@ import PlatformAdminReportsPage from "../admin/platform/PlatformAdminReportsPage
 import PlatformSettingsPage from "../admin/platform/PlatformSettingsPage";
 import PlatformActivityPage from "../admin/platform/PlatformActivityPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
+import TeacherAssessmentCenter from "../teacher/TeacherAssessmentCenter";
 import TeacherCourses from "../teacher/TeacherCourses";
 import TeacherTeachingSchedule from "../teacher/TeacherTeachingSchedule";
 import CourseClasses from "../courses/CourseClasses";
@@ -623,6 +624,7 @@ export default function Greenfield07AuthRoutes() {
       <Route path="courses" element={<TeacherCourses />} />
       <Route path="courses/:courseId" element={<TeacherCourses />} />
       <Route path="schedule" element={<TeacherTeachingSchedule />} />
+      <Route path="assessments" element={<TeacherAssessmentCenter />} />
       <Route path="courses/:courseId/classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
