@@ -14,3 +14,20 @@
 .teacher-course-pagination,.teacher-class-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding-block:12px;color:var(--al-text-secondary,#565d79)}
 .teacher-course-detail-description{margin:0;color:var(--al-text-secondary,#565d79);line-height:1.9}
 @media(max-width:680px){.teacher-course-filters{grid-template-columns:1fr}.teacher-course-filters>span{padding:0}.teacher-course-card .g08-course-row{display:grid;grid-template-columns:auto minmax(0,1fr)}.teacher-course-card .g08-course-row>*:nth-child(n+3){grid-column:2}.teacher-course-publication-summary{align-items:flex-start}.teacher-course-pagination,.teacher-class-pagination{flex-wrap:wrap}}
+
+/* Use the active global theme tokens in teacher-owned course surfaces. */
+.teacher-courses-page .teacher-course-filters,.teacher-courses-page .teacher-course-filters input,.teacher-courses-page .teacher-course-filters select,.teacher-courses-page .teacher-course-card,.teacher-courses-page .g08-course-form,.teacher-courses-page .g08-course-editor-top,.teacher-courses-page .teacher-course-publication-summary{background:var(--al-color-surface);color:var(--al-color-text);border-color:var(--al-color-border)}
+.teacher-courses-page .teacher-course-filters>span,.teacher-courses-page .teacher-course-publication-summary small{color:var(--al-color-muted)}
+.teacher-create-course-trigger{justify-self:start;display:inline-flex;align-items:center;gap:8px}
+.teacher-create-course-dialog{width:min(620px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:var(--al-color-surface);color:var(--al-color-text)}
+.teacher-create-course-dialog .g08-course-form{display:grid;gap:14px;padding:0;border:0;box-shadow:none}
+.teacher-create-course-dialog .g08-course-form>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.teacher-create-course-dialog .g08-course-form>header h2{margin:0}
+.teacher-create-course-dialog .g08-course-form input,.teacher-create-course-dialog .g08-course-form textarea{background:var(--al-color-surface);color:var(--al-color-text);border-color:var(--al-color-border)}
+.teacher-courses-page .DatePicker__input{background:var(--al-color-surface);color:var(--al-color-text);border-color:var(--al-color-border)}
+.teacher-courses-page .Calendar{--cl-color-black:var(--al-color-text);--cl-color-disabled:var(--al-color-muted);background:var(--al-color-surface);color:var(--al-color-text)}
+.teacher-courses-page .DatePicker__calendarArrow{border-color:transparent transparent var(--al-color-surface) transparent}
+.teacher-courses-page .Calendar__monthSelector,.teacher-courses-page .Calendar__yearSelector{background:var(--al-color-surface)}
+.g08-teacher-home{background:var(--al-color-surface);border-color:var(--al-color-border);color:var(--al-color-text);box-shadow:var(--al-shadow-card)}
+.g08-teacher-home h1{color:var(--al-color-primary-dark)}
+.g08-teacher-home p{color:var(--al-color-muted)}

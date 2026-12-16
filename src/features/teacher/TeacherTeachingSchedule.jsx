@@ -58,6 +58,11 @@ export default function TeacherTeachingSchedule() {
   const page = Math.max(1, Number(params.get("page") || 1));
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const set = useCallback((key, value) => setParams((current) => { const next = new URLSearchParams(current); value ? next.set(key, String(value)) : next.delete(key); next.delete("page"); return next; }), [setParams]);
+  useEffect(() => {
+    if (!params.has("view") && window.matchMedia?.("(max-width: 720px)").matches) {
+      setParams((current) => { const next = new URLSearchParams(current); next.set("view", "agenda"); return next; }, { replace: true });
+    }
+  }, [params, setParams]);
   const refresh = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: "" }));
     try { setState({ loading: false, error: "", data: await api.teacherSchedule({ from, to, scope, page, pageSize: 50 }) }); }

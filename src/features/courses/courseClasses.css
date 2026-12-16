@@ -65,3 +65,8 @@
 .teacher-class-pagination{display:flex;justify-content:center;align-items:center;gap:12px;padding:12px;color:var(--al-color-muted)}
 :root[data-al-theme="dark"] .teacher-class-card{background:var(--al-color-surface);border-color:var(--al-color-border)}
 @media(max-width:700px){.teacher-class-course-picker{grid-template-columns:1fr}.teacher-class-card{grid-template-columns:auto minmax(0,1fr)}.teacher-class-card>:nth-child(n+3){grid-column:2}.teacher-class-card-action{justify-self:start}.teacher-class-scopes{margin-inline:-4px}}
+:root[data-al-theme="dark"] .g08-courses-page .g08-class-form,:root[data-al-theme="dark"] .g08-courses-page .g08-class-course-picker,:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-schedule{background:var(--al-color-surface);color:var(--al-color-text);border-color:var(--al-color-border)}
+:root[data-al-theme="dark"] .g08-courses-page .g08-class-form label small,:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-row label>span{color:var(--al-color-muted)}
+:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-row{border-color:var(--al-color-border)}
+:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-row select,:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-row input,:root[data-al-theme="dark"] .g08-courses-page .g08-schedule-add,:root[data-al-theme="dark"] .g08-courses-page .g08-schedule-remove{background:var(--al-color-surface-subtle);color:var(--al-color-text);border-color:var(--al-color-border)}
+:root[data-al-theme="dark"] .g08-courses-page .g08-weekly-schedule legend{color:var(--al-color-primary-dark)}

@@ -33,6 +33,7 @@ export default function TeacherCourses() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const pageSize = 12;
 
   useEffect(() => {
@@ -81,12 +82,13 @@ export default function TeacherCourses() {
     {error && <p className="g08-courses-alert" role="alert">{error}</p>}
     {success && <p className="g08-courses-success" role="status">{success}</p>}
     {!courseId && <>
-      <form className="g08-course-form" onSubmit={submit}><h2><AddRounded /> ایجاد دوره</h2>
+      <button className="g08-course-submit teacher-create-course-trigger" type="button" onClick={() => setCreateOpen(true)}><AddRounded /> ایجاد دوره</button>
+      {createOpen && <div className="al-dialog-layer"><button type="button" className="al-dialog-scrim" aria-label="بستن" onClick={() => setCreateOpen(false)} /><section className="al-confirm-dialog teacher-create-course-dialog" role="dialog" aria-modal="true" aria-labelledby="teacher-create-course-title"><form className="g08-course-form" onSubmit={submit}><header><h2 id="teacher-create-course-title"><AddRounded /> ایجاد دوره</h2><button className="learning-secondary" type="button" onClick={() => setCreateOpen(false)}>بستن</button></header>
         <label>عنوان دوره<input name="title" required maxLength="160" placeholder="برای نمونه: آموزش مقدماتی" /></label>
         <label>توضیحات<textarea name="description" maxLength="4000" rows="3" /></label>
         <p className="g08-course-hint">دورهٔ تازه به‌صورت پیش‌نویس و فقط برای حساب شما ذخیره می‌شود.</p>
         <button type="submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ایجاد پیش‌نویس"}</button>
-      </form>
+      </form></section></div>}
       <section className="teacher-course-directory" aria-label="فهرست دوره‌های من">
         <form className="teacher-course-filters" onSubmit={(event) => event.preventDefault()}><label>جست‌وجوی عنوان<input type="search" value={search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="نام دوره" /></label><label>چرخهٔ آموزشی<select value={status} onChange={(event) => updateFilter("status", event.target.value)}><option value="">همهٔ وضعیت‌ها</option><option value="draft">پیش‌نویس</option><option value="published">منتشرشده برای بازبینی</option></select></label><span>{fa.format(total)} مورد</span></form>
         {!items.length ? <EmptyState title={total ? "دوره‌ای در این صفحه نیست" : "هنوز دوره‌ای ثبت نشده است"} description={total ? "عبارت جست‌وجو یا فیلتر وضعیت را تغییر دهید." : "برای شروع، عنوان و توضیحات دوره را وارد کنید."} /> : <section className="g08-course-list">

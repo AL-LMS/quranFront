@@ -3,10 +3,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
+import { formatIsoDatePersian } from "../analytics/jalaliDateRange";
 
 const api = vi.hoisted(() => ({
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
   teacherCreateSession: vi.fn(), teacherUpdateSession: vi.fn(), teacherSetSessionStatus: vi.fn(),
+  classEnrollmentRequests: vi.fn(), reviewEnrollmentRequest: vi.fn(),
   teacherSessionMaterials: vi.fn(), studentSessionMaterials: vi.fn(), teacherCreateMaterial: vi.fn(), teacherUploadMaterial: vi.fn(),
   teacherSetMaterialStatus: vi.fn(), teacherReorderMaterials: vi.fn(), teacherUpdateMaterial: vi.fn(),
   studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
@@ -45,6 +47,7 @@ describe("Learning Workspace screens", () => {
     api.teacherWorkspaceClass.mockResolvedValue({ ...classRow, capacity: 12, weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }], institution_name: null });
     api.teacherWorkspaceRoster.mockResolvedValue({ items: [{ account_id: "private-id", display_name: "آوا" }], total: 1 });
     api.teacherWorkspaceSessions.mockResolvedValue({ items: [{ session_id: "session-a", title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", status: "scheduled", revision: 1 }] });
+    api.classEnrollmentRequests.mockResolvedValue({ items: [] }); api.reviewEnrollmentRequest.mockResolvedValue({ status: "approved" });
     api.teacherSessionMaterials.mockResolvedValue({ items: [] });
     api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
@@ -95,17 +98,32 @@ describe("Learning Workspace screens", () => {
     expect(screen.getByText("کلاس مستقل شما")).toBeInTheDocument();
   });
 
+  it("formats ISO class-range dates in the Persian calendar", async () => {
+    api.teacherWorkspaceClass.mockResolvedValueOnce({ ...classRow, start_date: "2026-12-20", end_date: "2027-02-20" });
+    renderAt("/teacher/workspace/classes/class-a?tab=overview", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
+    expect(screen.getByText(`بازهٔ کلاس: ${formatIsoDatePersian("2026-12-20")} تا ${formatIsoDatePersian("2027-02-20")}`)).toBeInTheDocument();
+  });
+
   it("lets a currently authorized teacher schedule and complete a class session", async () => {
     api.teacherCreateSession.mockResolvedValue({});
     api.teacherSetSessionStatus.mockResolvedValue({});
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=overview", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، ۱۰:۰۰ تا ۱۱:۰۰"))).toBeInTheDocument();
-    expect(screen.getByText("آوا")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "جلسه‌ها" }));
     fireEvent.click(screen.getByRole("button", { name: "افزودن جلسه" }));
     fireEvent.change(screen.getByLabelText("عنوان جلسه"), { target: { value: "جلسهٔ دوم" } });
-    fireEvent.change(screen.getByLabelText("شروع"), { target: { value: "2027-01-02T10:00" } });
-    fireEvent.change(screen.getByLabelText("پایان"), { target: { value: "2027-01-02T11:00" } });
+    const selectCalendarDay = async (input) => {
+      fireEvent.focus(input);
+      const calendar = await screen.findByTestId("calendar-container");
+      const day = within(calendar).getAllByRole("gridcell").find((cell) => cell.getAttribute("aria-disabled") !== "true");
+      fireEvent.click(day);
+    };
+    await selectCalendarDay(screen.getAllByTestId("datepicker-input")[0]);
+    fireEvent.change(screen.getByLabelText("ساعت شروع (تهران)"), { target: { value: "۱۰:۰۰" } });
+    await selectCalendarDay(screen.getAllByTestId("datepicker-input")[1]);
+    fireEvent.change(screen.getByLabelText("ساعت پایان (تهران)"), { target: { value: "۱۱:۰۰" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ جلسه" }));
     await waitFor(() => expect(api.teacherCreateSession).toHaveBeenCalledWith("class-a", expect.objectContaining({ title: "جلسهٔ دوم" })));
     await waitFor(() => expect(api.teacherWorkspaceSessions).toHaveBeenCalledTimes(2));
@@ -115,25 +133,56 @@ describe("Learning Workspace screens", () => {
 
   it("formats current weekly schedules with numeric weekday and Persian 24-hour time", async () => {
     api.teacherWorkspaceClass.mockResolvedValueOnce({ ...classRow, capacity: 12, weekly_schedule: [{ day_of_week: 0, starts_at: "09:30", ends_at: "10:45" }], institution_name: null });
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=overview", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     expect(screen.getByText((_, element) => element.tagName === "P" && element.textContent.includes("شنبه، ۰۹:۳۰ تا ۱۰:۴۵"))).toBeInTheDocument();
   });
 
-  it("shows an enrolled student's schedule without exposing the class roster", async () => {
-    renderAt("/student/classes/class-a", null);
+  it("keeps enrollment review available only on an independently owned teacher class", async () => {
+    api.classEnrollmentRequests.mockResolvedValue({ items: [{ id: "request-a", status: "pending", student_display_name: "آوا", submitted_at: "2026-12-16T08:00:00Z" }] });
+    const { unmount } = renderAt("/teacher/workspace/classes/class-a?tab=enrollments", null);
     await screen.findByRole("heading", { name: "روخوانی" });
-    await screen.findByRole("heading", { name: "آزمون‌ها" });
+    expect(await screen.findByText("آوا")).toBeInTheDocument();
+    expect(api.classEnrollmentRequests).toHaveBeenCalledWith("class-a");
+    fireEvent.click(screen.getByRole("button", { name: "پذیرش" }));
+    expect(await screen.findByRole("dialog", { name: "پذیرش درخواست ثبت‌نام؟" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "تأیید پذیرش" }));
+    await waitFor(() => expect(api.reviewEnrollmentRequest).toHaveBeenCalledWith("request-a", "approve", undefined));
+    await screen.findByText("درخواست ثبت‌نام پذیرفته شد.");
+    unmount();
+    const requestCalls = api.classEnrollmentRequests.mock.calls.length;
+    api.teacherWorkspaceClass.mockResolvedValueOnce({ ...classRow, owner_type: "institution", institution_name: "مؤسسهٔ نمونه" });
+    const view = renderAt("/teacher/workspace/classes/class-a?tab=enrollments", null);
+    await within(view.container).findByRole("heading", { name: "روخوانی" });
+    expect(within(view.container).queryByRole("heading", { name: "درخواست‌های ثبت‌نام" })).not.toBeInTheDocument();
+    expect(api.classEnrollmentRequests).toHaveBeenCalledTimes(requestCalls);
+    view.unmount();
+  });
+
+  it("preserves unsaved attendance edits and marks them before refresh", async () => {
+    renderAt("/teacher/workspace/classes/class-a?tab=attendance", null);
+    fireEvent.change(await screen.findByRole("combobox", { name: "وضعیت آوا" }), { target: { value: "present" } });
+    await screen.findByText("۱ تغییر ذخیره‌نشده");
+    expect(screen.getByText("۱ تغییر ذخیره‌نشده")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "تازه‌سازی" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("present");
+  });
+
+  it("shows an enrolled student's schedule without exposing the class roster", async () => {
+    renderAt("/student/classes/class-a?tab=sessions", null);
+    await screen.findByRole("heading", { name: "روخوانی" });
     expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
     expect(api.teacherQuestionBanks).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "آزمون‌ها" }));
+    await screen.findByRole("heading", { name: "آزمون‌ها" });
     await waitFor(() => expect(api.studentClassExams).toHaveBeenCalledWith("class-a"));
   });
 
   it("keeps unrecorded attendance distinct and saves a correction through the bulk API", async () => {
     api.teacherRecordAttendanceBulk.mockResolvedValue({ items: [] });
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=attendance", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     expect(await screen.findByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("unrecorded");
     fireEvent.change(screen.getByLabelText("وضعیت آوا"), { target: { value: "present" } });
@@ -160,7 +209,7 @@ describe("Learning Workspace screens", () => {
       deadline: "2027-01-03T10:00:00Z", max_score: "20", status: "draft", revision: 1,
     }] });
     api.teacherPublishAssignment.mockResolvedValue({ status: "published" });
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=assignments", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     fireEvent.click(await screen.findByRole("button", { name: "افزودن تکلیف" }));
     fireEvent.change(screen.getAllByLabelText("عنوان").at(-1), { target: { value: "تمرین صوتی" } });
@@ -179,7 +228,7 @@ describe("Learning Workspace screens", () => {
     }] });
     api.studentAssignmentSubmission.mockResolvedValue({ attempts: [{ submission_id: "submission-a", attempt_number: 1, kind: "text", text_response: "پاسخ اول", status: "revision_requested", feedback: "دوباره بخوانید" }] });
     api.studentSubmitAssignmentText.mockResolvedValue({ attempt_number: 2 });
-    renderAt("/student/classes/class-a", null);
+    renderAt("/student/classes/class-a?tab=assignments", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
     expect(await screen.findByText("بازخورد مربی: دوباره بخوانید")).toBeInTheDocument();
@@ -194,7 +243,7 @@ describe("Learning Workspace screens", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
     vi.stubGlobal("MediaRecorder", undefined);
     try {
-      renderAt("/student/classes/class-a", null);
+      renderAt("/student/classes/class-a?tab=assignments", null);
       await screen.findByRole("heading", { name: "روخوانی" });
       fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
       fireEvent.change(await screen.findByLabelText("نوع پاسخ"), { target: { value: "audio" } });
@@ -214,7 +263,7 @@ describe("Learning Workspace screens", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" })) } });
     vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return false; } });
     try {
-      renderAt("/student/classes/class-a", null);
+      renderAt("/student/classes/class-a?tab=assignments", null);
       await screen.findByRole("heading", { name: "روخوانی" });
       fireEvent.click(await screen.findByRole("button", { name: "پاسخ و تاریخچه" }));
       fireEvent.change(await screen.findByLabelText("نوع پاسخ"), { target: { value: "audio" } });
@@ -230,7 +279,7 @@ describe("Learning Workspace screens", () => {
 
   it("supports saving one student's attendance independently", async () => {
     api.teacherRecordAttendance.mockResolvedValue({ revision: 1 });
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=attendance", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     fireEvent.change(await screen.findByRole("combobox", { name: "وضعیت آوا" }), { target: { value: "late" } });
     await waitFor(() => expect(screen.getByRole("combobox", { name: "وضعیت آوا" })).toHaveValue("late"));
@@ -249,7 +298,7 @@ describe("Learning Workspace screens", () => {
 
   it("creates text content as a draft and only exposes published content to students", async () => {
     api.teacherCreateMaterial.mockResolvedValue({});
-    renderAt("/teacher/workspace/classes/class-a", null);
+    renderAt("/teacher/workspace/classes/class-a?tab=materials", null);
     await screen.findByRole("heading", { name: "روخوانی" });
     fireEvent.change(screen.getByLabelText("نوع محتوا"), { target: { value: "text" } });
     fireEvent.change(screen.getByLabelText("عنوان", { selector: "input" }), { target: { value: "قاعدهٔ تجوید" } });
@@ -257,7 +306,7 @@ describe("Learning Workspace screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "ذخیره به‌صورت پیش‌نویس" }));
     await waitFor(() => expect(api.teacherCreateMaterial).toHaveBeenCalledWith("class-a", "session-a", expect.objectContaining({ kind: "text", body: "نمونهٔ متن" })));
     api.studentSessionMaterials.mockResolvedValue({ items: [{ material_id: "material-a", title: "متن منتشرشده", kind: "text", body: "متن" , status: "published", sort_order: 0}] });
-    renderAt("/student/classes/class-a", null);
+    renderAt("/student/classes/class-a?tab=materials", null);
     await screen.findByText("متن منتشرشده");
     expect(api.studentSessionMaterials).toHaveBeenCalledWith("class-a", "session-a");
   });

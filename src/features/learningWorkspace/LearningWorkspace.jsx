@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
+import { isoDateToJalaliDay, jalaliDayToIsoDate, formatIsoDatePersian, formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
+import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import ExamPanel from "./ExamPanel";
 import GradebookPanel, { StudentReportCards } from "./GradebookPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -12,6 +15,7 @@ import "./learningWorkspace.css";
 const api = createGreenfield07HttpApi();
 const persianNumber = new Intl.NumberFormat("fa-IR");
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const displayClassDate = (value) => String(value || "").includes("-") ? formatIsoDatePersian(value) : value;
 
 function useResource(loader, dependencies = []) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
@@ -96,6 +100,8 @@ function TeacherAttendancePanel({ classId, session }) {
   const [busy, setBusy] = useState(false);
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
   const changed = (state.data?.items || []).filter((row) => {
     const value = values[row.enrollment_id];
     return value && (value.status !== row.attendance_status || (value.note ?? row.note ?? "") !== (row.note || ""));
@@ -116,7 +122,7 @@ function TeacherAttendancePanel({ classId, session }) {
         note: values[row.enrollment_id].note.trim() || null,
         expected_revision: row.revision ?? null,
       })));
-      setValues({});
+      setValues({}); setNotice("تغییرهای حضور ذخیره شد.");
       await state.refresh();
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setBusy(false); }
@@ -130,27 +136,40 @@ function TeacherAttendancePanel({ classId, session }) {
         status: value.status, note: value.note.trim() || null, expected_revision: row.revision ?? null,
       });
       setValues((current) => { const next = { ...current }; delete next[row.enrollment_id]; return next; });
+      setNotice("وضعیت حضور ذخیره شد.");
       await state.refresh();
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setSavingId(""); }
   }
+  const visibleRows = (state.data?.items || []).filter((row) => String(row.student_name || "").includes(search.trim()));
   return <section className="attendance-panel" aria-label={`حضور و غیاب ${session.title}`}>
-    <header><div><h3>حضور و غیاب</h3><span>{persianNumber.format(state.data?.items.length ?? 0)} قرآن‌آموز</span></div>{changed.length > 0 && <button className="g08-course-submit" type="button" disabled={busy || !state.data?.can_record} onClick={save}>{busy ? "در حال ذخیره…" : `ذخیرهٔ ${persianNumber.format(changed.length)} تغییر`}</button>}</header>
-    {state.loading && <p role="status">در حال دریافت فهرست حضور…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{error && <p role="alert" className="learning-error-text">{error}</p>}
+    <header><div><h3>حضور و غیاب</h3><span>{persianNumber.format(state.data?.items.length ?? 0)} قرآن‌آموز</span>{changed.length > 0 && <span className="learning-unsaved-indicator" role="status">{persianNumber.format(changed.length)} تغییر ذخیره‌نشده</span>}</div><div className="learning-actions"><button className="learning-secondary" type="button" disabled={state.loading || changed.length > 0} onClick={state.refresh}>تازه‌سازی</button>{changed.length > 0 && <button className="g08-course-submit" type="button" disabled={busy || !state.data?.can_record} onClick={save}>{busy ? "در حال ذخیره…" : `ذخیرهٔ ${persianNumber.format(changed.length)} تغییر`}</button>}</div></header>
+    {state.loading && <p role="status">در حال دریافت فهرست حضور…</p>}{state.error && <p role="alert" className="learning-error-text">{state.error}</p>}{error && <p role="alert" className="learning-error-text">{error}</p>}{notice && <p role="status" className="learning-attendance-notice">{notice}</p>}
     {state.data && <><AttendanceSummary summary={state.data.summary} />
-      {!state.data.items.length ? <p className="learning-material-empty">برای این جلسه قرآن‌آموز ثبت‌نام‌شده‌ای نیست.</p> : <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>قرآن‌آموز</th><th>وضعیت و ثبت</th><th>یادداشت</th><th>تاریخچه</th></tr></thead><tbody>{state.data.items.map((row) => <tr key={row.enrollment_id}>
+      {!state.data.items.length ? <p className="learning-material-empty">برای این جلسه قرآن‌آموز ثبت‌نام‌شده‌ای نیست.</p> : <><label className="learning-attendance-search">جست‌وجوی قرآن‌آموز<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="نام نمایشی" /></label>{!visibleRows.length ? <p className="learning-material-empty">قرآن‌آموزی با این نام پیدا نشد.</p> : <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>قرآن‌آموز</th><th>وضعیت و ثبت</th><th>یادداشت</th><th>تاریخچه</th></tr></thead><tbody>{visibleRows.map((row) => <tr key={row.enrollment_id}>
         <td>{row.student_name}</td>
         <td><select aria-label={`وضعیت ${row.student_name}`} value={values[row.enrollment_id]?.status ?? row.attendance_status} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row, "status", event.target.value)}><option value="unrecorded">ثبت‌نشده</option>{Object.entries(STATUS_LABELS).filter(([key]) => key !== "unrecorded").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{changed.some((item) => item.enrollment_id === row.enrollment_id) && <button className="attendance-save-row" type="button" disabled={!state.data.can_record || busy || savingId !== ""} onClick={() => saveOne(row)}>{savingId === row.enrollment_id ? "…" : "ثبت این مورد"}</button>}</td>
         <td><input aria-label={`یادداشت ${row.student_name}`} maxLength={500} value={values[row.enrollment_id]?.note ?? row.note ?? ""} disabled={!state.data.can_record || busy || savingId !== ""} onChange={(event) => update(row, "note", event.target.value)} placeholder="اختیاری" /></td>
-        <td><details><summary>{persianNumber.format(row.history.length)} تغییر</summary><ol>{row.history.map((event) => <li key={event.revision}>{event.event_type === "recorded" ? "ثبت" : "اصلاح"}: {STATUS_LABELS[event.new_status]} · {new Date(event.changed_at).toLocaleString("fa-IR")}</li>)}</ol></details></td>
-      </tr>)}</tbody></table></div>}
+        <td><details><summary>{persianNumber.format(row.history.length)} تغییر</summary><ol>{row.history.map((event) => <li key={event.revision}>{event.event_type === "recorded" ? "ثبت" : "اصلاح"}: {STATUS_LABELS[event.new_status]} · {formatIsoDateTimePersian(event.changed_at)}</li>)}</ol></details></td>
+      </tr>)}</tbody></table></div>}</>}
       {!state.data.can_record && <p className="learning-material-empty">برای جلسهٔ لغوشده امکان ثبت حضور وجود ندارد.</p>}
     </>}
   </section>;
 }
 
 function toLocal(value) { if (!value) return ""; const date = new Date(value); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16); }
-function toIso(value) { return value ? new Date(value).toISOString() : ""; }
+function normalizeDigits(value) { return value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) >= 0x660 && digit.charCodeAt(0) <= 0x669 ? digit.charCodeAt(0) - 0x660 : digit.charCodeAt(0) - 0x6f0)); }
+function tehranParts(value) {
+  if (!value) return { date: "", time: "" };
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(value));
+  const get = (key) => parts.find((part) => part.type === key)?.value || "";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+function toIso(date, time) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "";
+  // Iran uses UTC+03:30. Keep the entered Tehran wall-clock time in the API's canonical ISO instant.
+  return new Date(`${date}T${time}:00+03:30`).toISOString();
+}
 function formatWeeklySchedule(value) {
   if (!Array.isArray(value) || !value.length) return "ثبت نشده";
   const dayNames = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
@@ -173,14 +192,20 @@ function formatWeeklySchedule(value) {
 }
 function SessionEditor({ classId, session, onSaved, onCancel }) {
   const [title, setTitle] = useState(session?.title || "");
-  const [startsAt, setStartsAt] = useState(toLocal(session?.starts_at));
-  const [endsAt, setEndsAt] = useState(toLocal(session?.ends_at));
+  const start = tehranParts(session?.starts_at);
+  const end = tehranParts(session?.ends_at);
+  const [startDate, setStartDate] = useState(start.date);
+  const [startTime, setStartTime] = useState(start.time);
+  const [endDate, setEndDate] = useState(end.date);
+  const [endTime, setEndTime] = useState(end.time);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const payload = { title, startsAt: toIso(startsAt), endsAt: toIso(endsAt) };
+      const startsAt = toIso(startDate, startTime); const endsAt = toIso(endDate, endTime);
+      if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) throw new Error("تاریخ و ساعت پایان باید پس از شروع باشد.");
+      const payload = { title, startsAt, endsAt };
       if (session) await api.teacherUpdateSession(classId, session.session_id, { ...payload, expectedRevision: session.revision });
       else await api.teacherCreateSession(classId, payload);
       onSaved();
@@ -189,7 +214,7 @@ function SessionEditor({ classId, session, onSaved, onCancel }) {
   }
   return <form className="learning-panel learning-session-form" onSubmit={submit}><h3>{session ? "ویرایش جلسه" : "افزودن جلسه"}</h3>
     <label>عنوان جلسه<input required maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-    <div className="learning-form-row"><label>شروع<input required type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label>پایان<input required type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label></div>
+    <div className="learning-form-row learning-session-datetime"><label>تاریخ شروع (شمسی)<DatePicker value={isoDateToJalaliDay(startDate)} onChange={(value) => setStartDate(jalaliDayToIsoDate(value) || "")} locale="fa" calendarPopperPosition="auto" inputPlaceholder="انتخاب تاریخ شمسی" inputClassName="learning-session-date" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" /></label><label>ساعت شروع (تهران)<input required inputMode="numeric" placeholder="۱۰:۳۰" value={startTime} onChange={(event) => setStartTime(normalizeDigits(event.target.value))} /></label><label>تاریخ پایان (شمسی)<DatePicker value={isoDateToJalaliDay(endDate)} onChange={(value) => setEndDate(jalaliDayToIsoDate(value) || "")} locale="fa" calendarPopperPosition="auto" inputPlaceholder="انتخاب تاریخ شمسی" inputClassName="learning-session-date" colorPrimary="#5146C5" colorPrimaryLight="#EFEDFF" /></label><label>ساعت پایان (تهران)<input required inputMode="numeric" placeholder="۱۱:۳۰" value={endTime} onChange={(event) => setEndTime(normalizeDigits(event.target.value))} /></label></div>
     {error && <p className="learning-error-text" role="alert">{error}</p>}<div className="learning-actions"><button className="g08-course-submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ جلسه"}</button><button type="button" className="learning-secondary" onClick={onCancel}>انصراف</button></div>
   </form>;
 }
@@ -395,6 +420,9 @@ function TeacherAssignmentSubmissions({ api: assignmentApi, classId, item, versi
 
 function ClassWorkspace({ audience }) {
   const { classId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabStrip = useRef(null);
+  const requestedTab = searchParams.get("tab") || "overview";
   const state = useResource(() => audience === "teacher"
     ? Promise.all([api.teacherWorkspaceClass(classId), api.teacherWorkspaceRoster(classId), api.teacherWorkspaceSessions(classId)]).then(([detail, roster, sessions]) => ({ detail, roster, sessions }))
     : Promise.all([api.studentWorkspaceClass(classId), api.studentClassAttendance(classId)]).then(([detail, attendance]) => ({ detail: { ...detail, attendance } })), [classId, audience]);
@@ -403,6 +431,36 @@ function ClassWorkspace({ audience }) {
   const [busySession, setBusySession] = useState("");
   const [actionError, setActionError] = useState("");
   const isTeacher = audience === "teacher";
+  const detail = state.data?.detail;
+  const isIndependentOwner = isTeacher && detail?.owner_type === "teacher";
+  const teacherTabs = [
+    ["overview", "نمای کلی"], ["sessions", "جلسه‌ها"], ["roster", "فهرست قرآن‌آموزان"],
+    ...(isIndependentOwner ? [["enrollments", "درخواست‌های ثبت‌نام"]] : []),
+    ["attendance", "حضور و غیاب"], ["materials", "محتوای آموزشی"], ["assignments", "تکلیف‌ها"],
+    ["exams", "آزمون‌ها"], ["gradebook", "کارنامه و پیشرفت"], ["communication", "گفت‌وگوی کلاس"],
+  ];
+  const studentTabs = [["overview", "نمای کلی"], ["sessions", "جلسه‌ها"], ["attendance", "حضور من"], ["materials", "محتوای آموزشی"], ["assignments", "تکلیف‌ها"], ["exams", "آزمون‌ها"], ["gradebook", "کارنامه"], ["communication", "گفت‌وگوی کلاس"]];
+  const tabs = isTeacher ? teacherTabs : studentTabs;
+  const tab = tabs.some(([value]) => value === requestedTab) ? requestedTab : "overview";
+  const hasDetail = Boolean(detail);
+  const selectedSessionId = searchParams.get("session") || "";
+  function navigateTab(nextTab, sessionId = selectedSessionId) {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", nextTab);
+    if (sessionId) next.set("session", sessionId); else next.delete("session");
+    setSearchParams(next, { replace: false });
+  }
+  useEffect(() => {
+    const active = tabStrip.current?.querySelector('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab, hasDetail]);
+  useEffect(() => {
+    if (detail && requestedTab !== tab) {
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", tab);
+      setSearchParams(next, { replace: true });
+    }
+  }, [detail, requestedTab, tab, searchParams, setSearchParams]);
   async function setStatus(session, status) {
     setBusySession(session.session_id); setActionError("");
     try { await api.teacherSetSessionStatus(classId, session.session_id, status, session.revision); await state.refresh(); }
@@ -410,16 +468,40 @@ function ClassWorkspace({ audience }) {
     finally { setBusySession(""); }
   }
   const workspace = state.data;
-  const detail = workspace?.detail;
   const sessions = isTeacher ? workspace?.sessions?.items || [] : detail?.sessions || [];
+  const selectedSession = sessions.find((session) => session.session_id === selectedSessionId) || sessions[0];
+  const [requests, setRequests] = useState([]);
+  const [requestsState, setRequestsState] = useState({ loading: false, error: "" });
+  const [reviewing, setReviewing] = useState("");
+  const [approving, setApproving] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [requestNotice, setRequestNotice] = useState("");
+  const refreshRequests = useCallback(async () => {
+    if (!isIndependentOwner) return;
+    setRequestsState({ loading: true, error: "" });
+    try { const result = await api.classEnrollmentRequests(classId); setRequests(result.items || []); setRequestsState({ loading: false, error: "" }); }
+    catch (failure) { setRequestsState({ loading: false, error: greenfield07ErrorMessage(failure) }); }
+  }, [classId, isIndependentOwner]);
+  useEffect(() => { if (tab === "enrollments" && isIndependentOwner) refreshRequests(); }, [tab, isIndependentOwner, refreshRequests]);
+  async function reviewRequest(requestId, decision, reason) {
+    setReviewing(requestId); setRequestNotice(""); setRequestsState({ loading: false, error: "" });
+    try { await api.reviewEnrollmentRequest(requestId, decision, reason); setRejecting(null); setApproving(null); setRequestNotice(decision === "approve" ? "درخواست ثبت‌نام پذیرفته شد." : "درخواست ثبت‌نام رد شد."); await Promise.all([refreshRequests(), state.refresh()]); }
+    catch (failure) { setRequestsState({ loading: false, error: greenfield07ErrorMessage(failure) }); }
+    finally { setReviewing(""); }
+  }
   return <section className="learning-page" dir="rtl" lang="fa">
     <Link className="learning-back-link" to={isTeacher ? `${ROOT}/teacher` : `${ROOT}/student/classes`}>بازگشت به کلاس‌ها</Link>
     <StatePanel state={state} />
-    {detail && <><header className="learning-workspace-heading"><span className="learning-card-icon"><EventNoteRounded /></span><div><span className="g08-kicker">{detail.course_title}</span><h1>{detail.class_title}</h1><p>{detail.institution_name || (detail.owner_type === "teacher" ? "کلاس مستقل مربی" : "کلاس مؤسسه")}</p></div></header>
-      <ClassMessagingPanel classId={classId} audience={audience} roster={workspace.roster?.items || []} />
-      <div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {detail.class_status === "scheduled" ? "برنامه‌ریزی‌شده" : detail.class_status}</p><p>مربی: {detail.teacher_name || "مربی"}</p>{detail.capacity != null && <p>ظرفیت: {detail.enrolled_count ?? 0} از {detail.capacity}</p>}<p>بازهٔ برگزاری: {detail.start_date} تا {detail.end_date}</p><p>برنامهٔ هفتگی: {formatWeeklySchedule(detail.weekly_schedule)}</p></article>
-        {isTeacher ? <article className="learning-panel"><h2><GroupsOutlined /> فهرست قرآن‌آموزان</h2>{workspace.roster.items.length ? <ul className="learning-roster">{workspace.roster.items.map((student) => <li key={student.account_id}><span>{student.display_name}</span><small>{new Date(student.enrolled_at).toLocaleDateString("fa-IR")}</small></li>)}</ul> : <p>هنوز قرآن‌آموزی در این کلاس ثبت‌نام نشده است.</p>}</article> : null}</div>
-      <section className="learning-sessions"><header><div><span className="g08-kicker">برنامهٔ کلاس</span><h2>جلسه‌ها</h2></div>{isTeacher && <button className="g08-course-submit" onClick={() => setEditing({})}>افزودن جلسه</button>}</header>
+    {detail && <><header className="learning-workspace-heading"><span className="learning-card-icon"><EventNoteRounded /></span><div><span className="g08-kicker">{detail.course_title}</span><h1>{detail.class_title}</h1><p>{detail.institution_name || (detail.owner_type === "teacher" ? "کلاس مستقل مربی" : "کلاس مؤسسه")}{isTeacher && <span className="learning-ownership-badge">{detail.owner_type === "teacher" ? "منبع مستقل شما" : "واگذارشده از مؤسسه"}</span>}</p></div></header>
+      <nav className="learning-workspace-tabs" aria-label="بخش‌های فضای کلاس" ref={tabStrip}>{tabs.map(([value, label]) => <button key={value} type="button" aria-current={tab === value ? "page" : undefined} onClick={() => navigateTab(value)}>{label}</button>)}</nav>
+      {tab === "overview" && <><div className="learning-detail-grid"><article className="learning-panel"><h2>نمای کلی کلاس</h2><p>وضعیت: {({ scheduled: "برنامه‌ریزی‌شده", draft: "پیش‌نویس", active: "فعال", completed: "پایان‌یافته", cancelled: "لغوشده" })[detail.class_status] || "نامشخص"}</p><p>مربی: {detail.teacher_name || "مربی"}</p>{detail.capacity != null && <p>ثبت‌نام: {persianNumber.format(detail.enrolled_count ?? 0)} از {persianNumber.format(detail.capacity)} قرآن‌آموز</p>}<p>بازهٔ کلاس: {displayClassDate(detail.start_date)} تا {displayClassDate(detail.end_date)}</p><p><strong>برنامهٔ هفتگی تکرارشونده:</strong> {formatWeeklySchedule(detail.weekly_schedule)}</p></article>
+        {isTeacher && <article className="learning-panel"><h2><GroupsOutlined /> ثبت‌نام‌ها</h2><p>فهرست کلاس شامل ثبت‌نام‌های پذیرفته‌شده است؛ درخواست‌های در انتظار در بخش جداگانه دیده می‌شوند.</p><button className="learning-secondary" type="button" onClick={() => navigateTab("roster")}>مشاهدهٔ فهرست قرآن‌آموزان</button>{isIndependentOwner && <button className="learning-secondary" type="button" onClick={() => navigateTab("enrollments")}>بازبینی درخواست‌ها</button>}</article>}</div>
+        <div className="learning-workspace-quicklinks"><button type="button" onClick={() => navigateTab("sessions")}>جلسه‌ها: {persianNumber.format(sessions.length)}</button><button type="button" onClick={() => navigateTab("attendance")}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials")}>محتوای آموزشی</button><button type="button" onClick={() => navigateTab("assignments")}>تکلیف‌ها</button><button type="button" onClick={() => navigateTab("exams")}>آزمون‌ها</button></div>
+      </>}
+      {tab === "roster" && isTeacher && <section className="learning-panel learning-roster-panel"><h2><GroupsOutlined /> فهرست قرآن‌آموزان</h2>{workspace.roster.items.length ? <ul className="learning-roster">{workspace.roster.items.map((student) => <li key={student.account_id}><span>{student.display_name || "نام نمایشی ثبت نشده"}<small>ثبت‌نام پذیرفته‌شده</small></span><small>از {formatIsoDatePersian(String(student.enrolled_at || "").slice(0, 10))}</small></li>)}</ul> : <p className="learning-material-empty">هنوز قرآن‌آموزی در این کلاس ثبت‌نام نشده است.</p>}</section>}
+      {tab === "enrollments" && isIndependentOwner && <section className="learning-panel learning-enrollment-panel"><h2>درخواست‌های ثبت‌نام</h2><p>این اختیار فقط برای کلاس‌های مستقل متعلق به شما فعال است.</p>{requestNotice && <p role="status">{requestNotice}</p>}{requestsState.loading && <p role="status">در حال دریافت درخواست‌ها…</p>}{requestsState.error && <p className="learning-error-text" role="alert">{requestsState.error} <button type="button" className="learning-secondary" onClick={refreshRequests}>تلاش دوباره</button></p>}{!requestsState.loading && !requestsState.error && !requests.length && <p className="learning-material-empty">درخواستی برای این کلاس ثبت نشده است.</p>}<div className="learning-enrollment-list">{requests.map((item) => <article key={item.id}><div><strong>{item.student_display_name || "قرآن‌آموز"}</strong><span>ثبت درخواست: {formatIsoDateTimePersian(item.submitted_at)}</span><span className={`learning-enrollment-status learning-enrollment-${item.status}`}>{{ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" }[item.status] || "نامشخص"}</span>{item.rejection_reason && <small>دلیل: {item.rejection_reason}</small>}</div>{item.status === "pending" && <div className="learning-actions"><button className="g08-course-submit" type="button" disabled={!!reviewing} onClick={() => setApproving(item)}>{reviewing === item.id ? "در حال ثبت…" : "پذیرش"}</button><button className="learning-danger" type="button" disabled={!!reviewing} onClick={() => { setRejecting(item); setRejectionReason(""); }}>رد درخواست</button></div>}</article>)}</div>{approving && <div className="al-dialog-layer"><button type="button" className="al-dialog-scrim" aria-label="بستن" onClick={() => setApproving(null)} /><section className="al-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="teacher-enrollment-approve-title"><h3 id="teacher-enrollment-approve-title">پذیرش درخواست ثبت‌نام؟</h3><p>درخواست «{approving.student_display_name || "قرآن‌آموز"}» برای «{detail.class_title}» پذیرفته می‌شود. ظرفیت کلاس هنگام ثبت دوباره بررسی خواهد شد.</p><footer><button className="al-button al-button-secondary" type="button" onClick={() => setApproving(null)}>بازگشت</button><button className="al-button" type="button" disabled={!!reviewing} onClick={() => reviewRequest(approving.id, "approve")}>{reviewing ? "در حال ثبت…" : "تأیید پذیرش"}</button></footer></section></div>}{rejecting && <div className="al-dialog-layer"><button type="button" className="al-dialog-scrim" aria-label="بستن" onClick={() => setRejecting(null)} /><section className="al-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="teacher-enrollment-reject-title"><h3 id="teacher-enrollment-reject-title">رد درخواست ثبت‌نام</h3><label>دلیل رد (برای قرآن‌آموز)<textarea maxLength={240} required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} /></label><footer><button className="al-button al-button-secondary" type="button" onClick={() => setRejecting(null)}>بازگشت</button><button className="al-button" type="button" disabled={!rejectionReason.trim() || !!reviewing} onClick={() => reviewRequest(rejecting.id, "reject", rejectionReason)}>{reviewing ? "در حال ثبت…" : "ثبت رد درخواست"}</button></footer></section></div>}</section>}
+      {tab === "sessions" && <section className="learning-sessions learning-workspace-section"><header><div><span className="g08-kicker">جلسه‌های واقعی کلاس</span><h2>جلسه‌ها و زمان‌بندی</h2><p>جلسه‌های زیر رخدادهای واقعی برنامه‌ریزی‌شده هستند؛ برنامهٔ هفتگی تکرارشونده در نمای کلی جداگانه نمایش داده می‌شود.</p></div>{isTeacher && <button className="g08-course-submit" onClick={() => setEditing({})}>افزودن جلسه</button>}</header>
         {isTeacher && attendanceSummary.data && <article className="learning-panel"><h3>خلاصهٔ حضور کلاس</h3>{attendanceSummary.data.sessions.length ? <AttendanceSummary summary={attendanceSummary.data.sessions.reduce((sum, item) => ({
           enrolled: sum.enrolled + item.enrolled, recorded: sum.recorded + item.recorded,
           present: sum.present + item.present, absent: sum.absent + item.absent, late: sum.late + item.late,
@@ -427,11 +509,23 @@ function ClassWorkspace({ audience }) {
         }), { enrolled: 0, recorded: 0, present: 0, absent: 0, late: 0, excused: 0, unrecorded: 0 })} /> : <p className="learning-material-empty">هنوز جلسه‌ای برای خلاصهٔ حضور وجود ندارد.</p>}</article>}
         {actionError && <p className="learning-error-text" role="alert">{actionError}</p>}
         {editing && <SessionEditor key={editing.session_id || "new"} classId={classId} session={editing.session_id ? editing : null} onSaved={async () => { setEditing(null); await state.refresh(); }} onCancel={() => setEditing(null)} />}
-        {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{new Date(session.starts_at).toLocaleString("fa-IR")}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
+        {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{formatIsoDateTimePersian(session.starts_at)} تا {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tehran", hourCycle: "h23" }).format(new Date(session.ends_at))}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
-            {isTeacher && <TeacherAttendancePanel classId={classId} session={session} />}{!isTeacher && workspace.detail.attendance?.items.filter((item) => item.session_id === session.session_id).map((item) => <p key={item.session_id} className={`attendance-badge attendance-${item.attendance_status}`}>حضور شما: {STATUS_LABELS[item.attendance_status]}</p>)}<MaterialPanel audience={audience} classId={classId} session={session} /></article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
-      </section><AssignmentPanel audience={audience} classId={classId} sessions={sessions} /><ExamPanel audience={audience} classId={classId} /><GradebookPanel audience={audience} classId={classId} /> </>}
+            <div className="learning-session-links"><button type="button" onClick={() => navigateTab("attendance", session.session_id)}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials", session.session_id)}>محتوای آموزشی</button></div>
+          </article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
+      </section>}
+      {tab === "attendance" && (isTeacher ? <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("attendance", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <TeacherAttendancePanel classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای ثبت حضور، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section> : <section className="learning-panel learning-workspace-section"><h2>حضور من</h2>{detail.attendance?.items?.length ? detail.attendance.items.map((item) => <p key={item.session_id}><strong>{item.session_title}</strong> · {STATUS_LABELS[item.attendance_status]}</p>) : <p className="learning-material-empty">سابقهٔ حضوری برای این کلاس ثبت نشده است.</p>}</section>)}
+      {tab === "materials" && <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("materials", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <MaterialPanel audience={audience} classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای افزودن محتوا، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section>}
+      {tab === "assignments" && <AssignmentPanel audience={audience} classId={classId} sessions={sessions} />}
+      {tab === "exams" && <ExamPanel audience={audience} classId={classId} />}
+      {tab === "gradebook" && <GradebookPanel audience={audience} classId={classId} />}
+      {tab === "communication" && <ClassMessagingPanel classId={classId} audience={audience} roster={workspace.roster?.items || []} />}
+    </>}
   </section>;
+}
+
+function SessionChooser({ sessions, selected, onSelect }) {
+  return <div className="learning-session-chooser"><label>انتخاب جلسه<select value={selected?.session_id || ""} onChange={(event) => onSelect(event.target.value)}><option value="">انتخاب جلسه</option>{sessions.map((session) => <option key={session.session_id} value={session.session_id}>{session.title} · {formatIsoDateTimePersian(session.starts_at)}</option>)}</select></label></div>;
 }
 
 export function TeacherClassWorkspace() { return <ClassWorkspace audience="teacher" />; }
