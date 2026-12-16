@@ -121,6 +121,26 @@ describe("role-scoped analytics dashboards", () => {
     expect(screen.getByText(/۴ مشارکت یکتای قرآن‌آموز-آزمون از ۶ فرصت/)).toBeInTheDocument();
   });
 
+  it("shows teacher unique exam participation separately from all exam attempts", async () => {
+    api.teacherAnalytics.mockResolvedValueOnce({
+      scope: "teacher", period: { from: "2026-12-01", to: "2026-12-12" },
+      metrics: {
+        class_count: 1, enrolled: 2, exam_opportunities_in_period: 6,
+        exam_participations_in_period: 4, exam_attempts_in_period: 9,
+        exam_participation_percent: 66.7,
+        assignment_completion: { expected: 0, completed: 0, graded: 0, completion_percent: null },
+        educational_performance: { assignments: { mean_score_20: null, graded_outcomes: 0 }, exams: { mean_score_20: null, graded_outcomes: 0 } },
+      }, classes: [], students: [],
+    });
+    renderAnalytics("teacher", { reportMode: true, initialEntries: ["/?tab=assessments"] });
+    await screen.findByRole("heading", { name: "تکلیف‌ها و آزمون‌ها" });
+    expect(screen.getByText("مشارکت یکتای قرآن‌آموز-آزمون")).toBeInTheDocument();
+    expect(screen.getByText("۴")).toBeInTheDocument();
+    expect(screen.getByText("کل تلاش‌های آزمون در بازه")).toBeInTheDocument();
+    expect(screen.getByText("۹")).toBeInTheDocument();
+    expect(screen.getByText(/۶ فرصت در بازه/)).toBeInTheDocument();
+  });
+
   it("does not substitute total exam attempts when unique participation is missing", async () => {
     api.platformAnalytics.mockResolvedValueOnce({
       scope: "platform", period: { from: "2026-12-01", to: "2026-12-12" },

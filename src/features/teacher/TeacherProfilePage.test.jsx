@@ -25,7 +25,7 @@ describe("TeacherProfilePage", () => {
       { class_id: "owned-class", course_title: "دوره مستقل", class_title: "کلاس مستقل", teaching_relationship: "independent_owner" },
       { class_id: "assigned-class", course_title: "دوره واگذارشده", class_title: "کلاس مؤسسه", institution_name: "آموزشگاه نمونه", teaching_relationship: "institution_assignment" },
     ] });
-    api.ownSessions.mockResolvedValue({ items: [], total: 0, pages: 1 });
+    api.ownSessions.mockResolvedValue({ items: [{ session_id: "current-session", current: true, last_seen_at: "2026-12-15T10:00:00Z" }], total: 1, pages: 1 });
   });
 
   it("shows self-scoped approval, verified-phone and owned/assigned relationships", async () => {
@@ -37,6 +37,7 @@ describe("TeacherProfilePage", () => {
     expect(screen.getByRole("link", { name: /کلاس مستقل/ })).toHaveAttribute("href", expect.stringContaining("owned-class"));
     expect(screen.getByRole("link", { name: /کلاس مؤسسه/ })).toHaveAttribute("href", expect.stringContaining("assigned-class"));
     expect(screen.getByText("ویرایش اطلاعات حرفه‌ای مربی در API فعلی پشتیبانی نمی‌شود.")).toBeInTheDocument();
+    expect(screen.getByText("نشست جاری")).toHaveClass("teacher-current-session");
     expect(api.teacherProfile).toHaveBeenCalledTimes(1);
   });
 });
