@@ -26,7 +26,7 @@ const api = vi.hoisted(() => ({
   studentAssignmentSubmission: vi.fn(), studentSubmitAssignmentText: vi.fn(), studentUploadAssignment: vi.fn(),
   teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
   teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), teacherExamAttempts: vi.fn(), teacherExamAttempt: vi.fn(), teacherExamAudioUrl: vi.fn(), studentClassExams: vi.fn(),
-  teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
+  teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(), studentStartExam: vi.fn(), studentResumeExam: vi.fn(), studentSaveExamAnswer: vi.fn(), studentUploadExamAudio: vi.fn(), studentSubmitExam: vi.fn(), studentExamResult: vi.fn(),
   classMessages: vi.fn(), sendClassMessage: vi.fn(), notifications: vi.fn(), notificationUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(),
   teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(), studentAnalytics: vi.fn(),
@@ -71,6 +71,9 @@ describe("Learning Workspace screens", () => {
     api.teacherExamAttempt.mockResolvedValue({ attempt: {}, questions: [] });
     api.teacherExamAudioUrl.mockImplementation((classId, examId, attemptId, questionId) => `/teacher/${classId}/${examId}/${attemptId}/${questionId}`);
     api.studentClassExams.mockResolvedValue({ items: [] });
+    api.studentStartExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: "2027-01-03T10:00:00Z" }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    api.studentResumeExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: "2027-01-03T10:00:00Z" }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    api.studentSaveExamAnswer.mockResolvedValue({ saved: true }); api.studentSubmitExam.mockResolvedValue({ status: "submitted" });
     api.teacherExamSummary.mockResolvedValue({ draft: 0, published: 0, attempts_pending_review: 0 });
     api.studentExamSummary.mockResolvedValue({ available: 0, results: 0 });
     api.teacherAssignmentFileUrl.mockImplementation((a, s, n) => `/teacher/${a}/${s}/${n}`);
@@ -257,6 +260,35 @@ describe("Learning Workspace screens", () => {
     expect(api.teacherExamAudioUrl).toHaveBeenCalledWith("class-a", "exam-a", "attempt-a", "question-a");
   });
 
+  it("loads protected material audio duration and playback position without retaining a pooled event", async () => {
+    api.studentSessionMaterials.mockResolvedValue({ items: [{ material_id: "material-a", kind: "audio", title: "نمونهٔ صوتی", has_file: true, filename: "sample.wav" }] });
+    renderAt("/student/classes/class-a?tab=materials", <StudentClassWorkspace />);
+    const [audio] = await screen.findAllByLabelText("پخش نمونهٔ صوتی");
+    Object.defineProperty(audio, "duration", { configurable: true, value: 80 });
+    fireEvent.canPlay(audio);
+    expect(await screen.findByText("زمان پخش: ۰:۰۰ از ۱:۲۰")).toBeInTheDocument();
+    Object.defineProperty(audio, "currentTime", { configurable: true, value: 20 });
+    fireEvent.timeUpdate(audio);
+    expect(screen.getByText("زمان پخش: ۰:۲۰ از ۱:۲۰")).toBeInTheDocument();
+  });
+
+  it("confirms exam start and final submission while waiting for the latest answer autosave", async () => {
+    const now = Date.now();
+    api.studentClassExams.mockResolvedValue({ items: [{ id: "exam-a", title: "آزمون", instructions: "آرام پاسخ دهید", status: "published", opens_at: new Date(now - 60_000).toISOString(), closes_at: new Date(now + 3_600_000).toISOString(), duration_minutes: 20, question_count: 1, attempt_id: null }] });
+    api.studentStartExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: new Date(now + 1_000_000).toISOString() }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    renderAt("/student/classes/class-a?tab=exams", null);
+    fireEvent.click(await screen.findByRole("button", { name: "شروع آزمون" }));
+    expect(await screen.findByRole("alertdialog", { name: "شروع آزمون؟" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "شروع آزمون؟" })).getByRole("button", { name: "شروع آزمون" }));
+    await waitFor(() => expect(api.studentStartExam).toHaveBeenCalledWith("class-a", "exam-a"));
+    fireEvent.change(await screen.findByLabelText("پاسخ"), { target: { value: "پاسخ ذخیره‌شونده" } });
+    await waitFor(() => expect(api.studentSaveExamAnswer).toHaveBeenCalledWith("class-a", "exam-a", "q-a", "پاسخ ذخیره‌شونده"));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نهایی آزمون" }));
+    expect(await screen.findByRole("alertdialog", { name: "ثبت نهایی پاسخ‌های آزمون؟" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نهایی" }));
+    await waitFor(() => expect(api.studentSubmitExam).toHaveBeenCalledWith("class-a", "exam-a"));
+  });
+
   it("creates and publishes a class assignment through the real API adapter", async () => {
     api.teacherCreateAssignment.mockResolvedValue({ assignment_id: "assignment-a" });
     api.teacherAssignments.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [{
@@ -289,6 +321,7 @@ describe("Learning Workspace screens", () => {
     expect(await screen.findByText("بازخورد مربی: دوباره بخوانید")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("پاسخ"), { target: { value: "پاسخ دوم" } });
     fireEvent.click(screen.getByRole("button", { name: "ارسال پاسخ" }));
+    fireEvent.click(await screen.findByRole("button", { name: "تأیید و ارسال" }));
     await waitFor(() => expect(api.studentSubmitAssignmentText).toHaveBeenCalledWith("class-a", "assignment-a", "پاسخ دوم"));
   });
 

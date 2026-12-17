@@ -7,6 +7,7 @@ import { isoDateToJalaliDay, jalaliDayToIsoDate, formatIsoDatePersian, formatIso
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import ExamPanel from "./ExamPanel";
 import GradebookPanel from "./GradebookPanel";
+import { ConfirmDialog } from "../../design-system/adminComponents";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import ClassMessagingPanel from "../communication/ClassMessagingPanel";
 import SearchRounded from "@mui/icons-material/SearchRounded";
@@ -247,8 +248,8 @@ function MaterialAudioPlayer({ src, title }) {
     {state.error && <p role="alert" className="learning-error-text">پخش فایل صوتی ممکن نشد. دسترسی فایل یا اتصال را بررسی کنید.</p>}
     <audio ref={media} controls preload="metadata" src={src}
       onLoadStart={() => setState((value) => ({ ...value, loading: true, error: false }))}
-      onCanPlay={(event) => setState((value) => ({ ...value, loading: false, duration: event.currentTarget.duration || 0 }))}
-      onTimeUpdate={(event) => setState((value) => ({ ...value, current: event.currentTarget.currentTime || 0 }))}
+      onCanPlay={(event) => { const duration = event.currentTarget.duration || 0; setState((value) => ({ ...value, loading: false, duration })); }}
+      onTimeUpdate={(event) => { const current = event.currentTarget.currentTime || 0; setState((value) => ({ ...value, current })); }}
       onError={() => setState((value) => ({ ...value, loading: false, error: true }))}
       aria-label={`پخش ${title}`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>
     {!state.error && state.duration > 0 && <small className="student-material-audio-time">زمان پخش: {formatTime(state.current)} از {formatTime(state.duration)}</small>}
@@ -379,6 +380,8 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
   const [submissionText, setSubmissionText] = useState("");
   const [submissionKind, setSubmissionKind] = useState("text");
   const [submissionFile, setSubmissionFile] = useState(null);
+  const [confirmSubmission, setConfirmSubmission] = useState(false);
+  const submitLock = useRef(false);
   const [progress, setProgress] = useState(0);
   const [reviews, setReviews] = useState({});
   const [submissionsVersion, setSubmissionsVersion] = useState(0);
@@ -408,16 +411,21 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
   }
   async function submitAnswer(event) {
     event.preventDefault(); if (!submission || busy) return;
-    setBusy(true); setError(""); setProgress(0);
+    if (submissionKind !== "text" && !submissionFile) { setError("فایل پاسخ را انتخاب کنید."); return; }
+    setError(""); setConfirmSubmission(true);
+  }
+  async function confirmAnswerSubmission() {
+    if (!submission || busy || submitLock.current) return;
+    submitLock.current = true; setBusy(true); setError(""); setProgress(0);
     try {
       if (submissionKind === "text") await api.studentSubmitAssignmentText(classId, submission.assignment.assignment_id, submissionText);
       else {
         if (!submissionFile) throw new Error("فایل پاسخ را انتخاب کنید.");
         await api.studentUploadAssignment(classId, submission.assignment.assignment_id, { kind: submissionKind, file: submissionFile, onProgress: setProgress });
       }
-      setSubmissionText(""); setSubmissionFile(null); setSubmissionKind("text"); setSubmission({ assignment: submission.assignment, data: await api.studentAssignmentSubmission(classId, submission.assignment.assignment_id) }); await state.refresh();
+      setConfirmSubmission(false); setSubmissionText(""); setSubmissionFile(null); setSubmissionKind("text"); setSubmission({ assignment: submission.assignment, data: await api.studentAssignmentSubmission(classId, submission.assignment.assignment_id) }); await state.refresh();
     } catch (failure) { setError(failure instanceof Error && failure.message.startsWith("فایل") ? failure.message : greenfield07ErrorMessage(failure)); }
-    finally { setBusy(false); }
+    finally { submitLock.current = false; setBusy(false); }
   }
   async function review(item, attempt, decision) {
     const form = reviews[`${item.submission_id}:${attempt.attempt_number}`] || {};
@@ -444,7 +452,7 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
       <div className="learning-actions"><button className="g08-course-submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}</button><button type="button" className="learning-secondary" onClick={() => setEditing(null)}>انصراف</button></div>
     </form></div>}
     <div className="assignment-list">{(state.data?.items || []).map((item) => <article id={`teacher-assignment-${item.assignment_id}`} className={`learning-panel assignment-card${focusedAssignment === item.assignment_id ? " teacher-assessment-focus" : ""}`} key={item.assignment_id}>
-      <header><div><span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{ASSIGNMENT_STATUS[item.status] || item.status}</span><h3>{item.title}</h3></div><span>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.deadline))}</span></header>
+      <header><div><span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{ASSIGNMENT_STATUS[item.status] || item.status}</span><h3>{item.title}</h3></div><span>مهلت: {formatIsoDateTimePersian(item.deadline)}</span></header>
       <p className="assignment-instructions">{item.instructions}</p><p className="assignment-meta">حداکثر نمره: {item.max_score}{teacher && ` · ${item.submission_count || 0} پاسخ`}{!teacher && item.score && ` · نمره: ${item.score}`}</p>
       {teacher && <div className="learning-actions"><button type="button" className="learning-secondary" disabled={busy || item.status === "published"} onClick={() => setEditing({ ...item, deadline: toLocal(item.deadline) })}>ویرایش</button>{item.status === "draft" && <button type="button" className="g08-course-submit" disabled={busy} onClick={() => publish(item)}>انتشار</button>}</div>}
       {!teacher && item.status === "published" && <div className="learning-actions"><button type="button" className="g08-course-submit" onClick={() => openSubmission(item)}>پاسخ و تاریخچه</button>{item.submission_status && <span className="learning-status">{ASSIGNMENT_STATUS[item.submission_status] || item.submission_status}</span>}</div>}
@@ -452,9 +460,11 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
     </article>)}</div>
     {submission && <div className="assignment-dialog-backdrop"><section className="learning-panel assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="assignment-dialog-title"><header><h2 id="assignment-dialog-title">{submission.assignment.title}</h2><button className="learning-secondary" onClick={() => setSubmission(null)}>بستن</button></header>
       <p>{submission.assignment.instructions}</p><ol className="assignment-attempts">{submission.data.attempts.map((attempt) => <li key={attempt.attempt_number}><div><strong>تلاش {attempt.attempt_number}</strong><span className="learning-status">{ASSIGNMENT_STATUS[attempt.status]}</span>{attempt.score != null && <span> · {attempt.score} نمره</span>}</div>{attempt.text_response && <p>{attempt.text_response}</p>}{attempt.kind === "audio" && <audio controls preload="none" src={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} />}{["image", "pdf"].includes(attempt.kind) && <a href={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} target="_blank" rel="noreferrer">مشاهدهٔ فایل پاسخ</a>}{attempt.feedback && <p className="assignment-feedback">بازخورد مربی: {attempt.feedback}</p>}</li>)}</ol>
-      {(!submission.data.attempts.length || submission.data.attempts.at(-1)?.status === "revision_requested") && new Date(submission.assignment.deadline) >= new Date() && <form className="assignment-form" onSubmit={submitAnswer}><label>نوع پاسخ<select value={submissionKind} onChange={(e) => { setSubmissionKind(e.target.value); setSubmissionFile(null); }}><option value="text">متنی</option><option value="audio">صوتی</option><option value="image">تصویر</option><option value="pdf">PDF</option></select></label>{submissionKind === "text" ? <label>پاسخ<textarea required maxLength={50000} rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /></label> : <>{submissionKind === "audio" && <AudioRecorder onRecording={setSubmissionFile} />}<label>بارگذاری فایل پاسخ<input required={!submissionFile} type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a,.webm", image: ".png,.jpg,.jpeg,.webp", pdf: ".pdf" }[submissionKind]} onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label></>}{busy && submissionKind !== "text" && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری پاسخ" />}<button className="g08-course-submit" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button></form>}
+      {(!submission.data.attempts.length || submission.data.attempts.at(-1)?.status === "revision_requested") && new Date(submission.assignment.deadline) >= new Date() && <form className="assignment-form" onSubmit={submitAnswer}><label>نوع پاسخ<select value={submissionKind} onChange={(e) => { setSubmissionKind(e.target.value); setSubmissionFile(null); }}><option value="text">متنی</option><option value="audio">صوتی</option><option value="image">تصویر</option><option value="pdf">PDF</option></select></label>{submissionKind === "text" ? <label>پاسخ<textarea required maxLength={50000} rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /></label> : <>{submissionKind === "audio" && <AudioRecorder onRecording={setSubmissionFile} />}<label>بارگذاری فایل پاسخ<input type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a,.webm", image: ".png,.jpg,.jpeg,.webp", pdf: ".pdf" }[submissionKind]} onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label>{submissionFile && <p className="assignment-selected-file">فایل انتخاب‌شده: <strong>{submissionFile.name}</strong><button type="button" className="learning-secondary" disabled={busy} onClick={() => setSubmissionFile(null)}>حذف فایل انتخاب‌شده</button></p>}</>}{busy && submissionKind !== "text" && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری پاسخ" />}<button className="g08-course-submit" disabled={busy || (submissionKind !== "text" && !submissionFile)}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button></form>}
+      {new Date(submission.assignment.deadline) < new Date() && <p className="learning-error-text">مهلت این تکلیف گذشته است؛ سابقه و بازخوردهای قبلی همچنان در دسترس‌اند.</p>}
       {error && <p role="alert" className="learning-error-text">{error}</p>}
     </section></div>}
+    <ConfirmDialog open={confirmSubmission} title="ارسال پاسخ نهایی؟" description="پس از ارسال، ویرایش یا تلاش دوباره فقط در صورت درخواست اصلاح از سوی مربی ممکن است. پاسخ ثبت‌شده پس از موفقیت نمایش داده خواهد شد." confirmLabel="تأیید و ارسال" busy={busy} onCancel={() => !busy && setConfirmSubmission(false)} onConfirm={confirmAnswerSubmission} />
   </section>;
 }
 

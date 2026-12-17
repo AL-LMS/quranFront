@@ -85,6 +85,7 @@ export default function StudentDashboard() {
       </Link>
       <Link className="student-dashboard-secondary" to={firstClassId ? `${ROOT}/student/classes` : `${ROOT}/student/requests`}>{firstClassId ? "همهٔ کلاس‌ها" : "درخواست‌های من"}</Link>
       {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/schedule`}>برنامهٔ کامل کلاس‌ها</Link>}
+      {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/activities`}>پیگیری تکلیف‌ها و آزمون‌ها</Link>}
     </div>
 
     {workspace.loading && <Skeleton className="student-dashboard-loading" lines={4} label="در حال دریافت فضای یادگیری" />}
