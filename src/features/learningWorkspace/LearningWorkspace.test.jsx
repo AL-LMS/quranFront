@@ -113,6 +113,14 @@ describe("Learning Workspace screens", () => {
     await waitFor(() => expect(api.studentClasses).toHaveBeenLastCalledWith({ search: "تجوید", owner_type: "institution", status: "cancelled", limit: 12, offset: 0 }));
   });
 
+  it("keeps the empty My Classes discovery action visibly styled in the authenticated shell", async () => {
+    renderStudentClasses();
+    expect(await screen.findByRole("heading", { name: "هنوز کلاسی ندارید" })).toBeInTheDocument();
+    const discovery = screen.getByRole("link", { name: "کشف دوره‌ها" });
+    expect(discovery).toHaveAttribute("href", "/__integration/g07-auth/student/discovery");
+    expect(discovery).toHaveClass("student-class-empty-action");
+  });
+
   it("shows real teacher-owned or institution-assigned class data", async () => {
     render(<ThemeProvider><MemoryRouter><TeacherLearningDashboard /></MemoryRouter></ThemeProvider>);
     await screen.findByText("روخوانی");
