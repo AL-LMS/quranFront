@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
+import { StudentClassWorkspace, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import { formatIsoDatePersian } from "../analytics/jalaliDateRange";
+import StudentDashboard from "../enrollment/StudentDashboard";
 
 const api = vi.hoisted(() => ({
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
@@ -38,6 +39,9 @@ vi.mock("../authV2/greenfield07HttpApi", () => ({
 const classRow = { class_id: "class-a", class_title: "روخوانی", course_title: "قرآن", owner_type: "teacher", start_date: "۱۴۰۵/۰۹/۲۰", end_date: "۱۴۰۵/۱۰/۲۰", enrolled_count: 2, session_count: 1 };
 function renderAt(path, element) {
   return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/teacher/workspace/classes/:classId" element={<TeacherClassWorkspace />} /><Route path="/student/classes/:classId" element={<StudentClassWorkspace />} /></Routes>{element}</MemoryRouter></ThemeProvider>);
+}
+function renderStudentDashboard() {
+  return render(<ThemeProvider><MemoryRouter initialEntries={["/student"]}><Routes><Route path="/student" element={<Outlet context={{ profile: { display_name: "آوا" } }} />}><Route index element={<StudentDashboard />} /></Route></Routes></MemoryRouter></ThemeProvider>);
 }
 
 describe("Learning Workspace screens", () => {
@@ -196,13 +200,14 @@ describe("Learning Workspace screens", () => {
     ]));
   });
 
-  it("shows a student's own attendance history without loading a roster", async () => {
+  it("shows a student's own attendance summary without loading a roster", async () => {
     api.studentAttendance.mockResolvedValue({
       items: [{ session_id: "session-a", class_title: "روخوانی", session_title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", attendance_status: "late" }],
       summary: { enrolled: 1, recorded: 1, present: 0, absent: 0, late: 1, excused: 0, unrecorded: 0 },
     });
-    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
-    expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
+    renderStudentDashboard();
+    expect(await screen.findByText("با تأخیر")).toBeInTheDocument();
+    expect(api.studentAttendance).toHaveBeenCalledTimes(1);
   });
 
   it("shows a reviewable audio response without rendering a null answer and uses the scoped audio route", async () => {
@@ -315,9 +320,8 @@ describe("Learning Workspace screens", () => {
   });
 
   it("links the student dashboard to the dedicated profile completion page", async () => {
-    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
-    expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/profile");
-    expect(api.studentDisplayName).toHaveBeenCalled();
+    renderStudentDashboard();
+    expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/__integration/g07-auth/student/profile");
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });
 

@@ -35,6 +35,7 @@ import TeacherCommunicationPage from "../teacher/TeacherCommunicationPage";
 import TeacherProfilePage from "../teacher/TeacherProfilePage";
 import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
+import StudentDashboard from "../enrollment/StudentDashboard";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
 import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
 import InstitutionReports from "../admin/greenfield08/InstitutionReports";
@@ -614,7 +615,7 @@ export default function Greenfield07AuthRoutes() {
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="student" element={<StudentEnrollmentLayout />}>
-      <Route index element={<StudentLearningDashboard kind="home" />} />
+      <Route index element={<StudentDashboard />} />
       <Route path="classes" element={<StudentLearningDashboard />} />
       <Route path="classes/:classId" element={<StudentClassWorkspace />} />
       <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />

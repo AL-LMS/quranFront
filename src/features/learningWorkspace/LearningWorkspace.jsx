@@ -6,10 +6,9 @@ import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
 import { isoDateToJalaliDay, jalaliDayToIsoDate, formatIsoDatePersian, formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import ExamPanel from "./ExamPanel";
-import GradebookPanel, { StudentReportCards } from "./GradebookPanel";
+import GradebookPanel from "./GradebookPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import ClassMessagingPanel from "../communication/ClassMessagingPanel";
-import AnalyticsPanel from "../analytics/AnalyticsPanel";
 import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
@@ -53,24 +52,14 @@ function ClassCard({ row, audience }) {
 
 export { TeacherLearningDashboard } from "../teacher/TeacherLearningDashboard";
 
-export function StudentLearningDashboard({ kind = "classes" }) {
+export function StudentLearningDashboard() {
   const state = useResource(() => api.studentWorkspace(), []);
-  const attendance = useResource(() => api.studentAttendance(), []);
-  const assignments = useResource(() => api.studentAssignmentSummary(), []);
-  const exams = useResource(() => api.studentExamSummary(), []);
-  const [profile, setProfile] = useState("");
-  const [profileError, setProfileError] = useState("");
-  useEffect(() => { api.studentDisplayName().then((value) => setProfile(value.display_name || "")).catch((error) => setProfileError(greenfield07ErrorMessage(error))); }, []);
   return <section className="learning-page" dir="rtl" lang="fa">
-    <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>{kind === "home" ? "فضای یادگیری من" : "کلاس‌های من"}</h1>
-    {kind === "home" && <p className="learning-intro">کلاس‌های پذیرفته‌شده و برنامهٔ جلسات شما.</p>}
+    <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>کلاس‌های من</h1>
+    <p className="learning-intro">کلاس‌هایی که ثبت‌نام شما در آن‌ها پذیرفته شده است.</p>
     <StatePanel state={state} empty="کلاسی برای نمایش وجود ندارد." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article><article><strong>{exams.data?.available ?? "—"}</strong><span>آزمون در دسترس</span></article><article><strong>{exams.data?.results ?? "—"}</strong><span>نتیجهٔ منتشرشده</span></article></div>
-      {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
+    {state.data && <>{state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
         : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
-    {kind === "home" && <><StudentAttendancePanel state={attendance} /><StudentReportCards /></>}
-    {kind === "home" && <AnalyticsPanel role="student" />}
-    {kind === "home" && <section className="learning-profile" aria-labelledby="student-profile-summary-title"><div><label id="student-profile-summary-title">پروفایل قرآن‌آموز</label>{profileError ? <small role="alert">{profileError}</small> : <small>{profile.trim() ? "نام نمایشی شما ثبت شده است." : "برای نمایش در فهرست کلاس، نام نمایشی خود را تکمیل کنید."}</small>}</div><Link className="g08-course-submit" to="profile">{profile.trim() ? "ویرایش پروفایل" : "تکمیل پروفایل"}</Link></section>}
   </section>;
 }
 
@@ -82,16 +71,6 @@ function AttendanceSummary({ summary }) {
     {["present", "absent", "late", "excused", "unrecorded"].map((status) => <span key={status} className={`attendance-stat attendance-${status}`}><strong>{persianNumber.format(summary[status] ?? 0)}</strong>{STATUS_LABELS[status]}</span>)}
     {Number.isInteger(summary.enrolled) && <span className="attendance-total">از {persianNumber.format(summary.enrolled)} قرآن‌آموز</span>}
   </div>;
-}
-
-function StudentAttendancePanel({ state }) {
-  return <section className="learning-panel attendance-history" aria-labelledby="student-attendance-title">
-    <h2 id="student-attendance-title">گزارش حضور من</h2>
-    {state.loading && <p role="status">در حال دریافت سابقهٔ حضور…</p>}
-    {state.error && <p className="learning-error-text" role="alert">{state.error}</p>}
-    {state.data && <><AttendanceSummary summary={state.data.summary} />
-      {state.data.items.length ? <ul>{state.data.items.slice(0, 8).map((item) => <li key={item.session_id}><span><strong>{item.class_title}</strong><small>{item.session_title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</small></span><b className={`attendance-badge attendance-${item.attendance_status}`}>{STATUS_LABELS[item.attendance_status]}</b></li>)}</ul> : <p className="learning-material-empty">هنوز سابقه‌ای برای جلسه‌های کلاس‌های شما ثبت نشده است.</p>}</>}
-  </section>;
 }
 
 function TeacherAttendancePanel({ classId, session }) {

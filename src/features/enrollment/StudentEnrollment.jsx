@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
-import LogoutRounded from "@mui/icons-material/LogoutRounded";
-import MenuRounded from "@mui/icons-material/MenuRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
-import { Brand } from "../authV2/V2PreviewExperience";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
-import ThemeSwitcher from "../../design-system/ThemeSwitcher";
-import { CommunicationCenter } from "../communication/CommunicationCenter";
+import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
 import "../admin/greenfield08/institutionMembers.css";
 import "../admin/greenfield08/institutionAdminLayout.css";
 import "./studentEnrollment.css";
@@ -20,7 +15,6 @@ const api = createGreenfield07HttpApi();
 
 export function StudentEnrollmentLayout() {
   const [state, setState] = useState({ loading: true });
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [busy, setBusy] = useState(false);
   const location = useLocation();
@@ -54,35 +48,18 @@ export function StudentEnrollmentLayout() {
   if (state.loading) return <main className="g08-layout-gate" role="status">در حال بررسی حساب قرآن‌آموز…</main>;
   if (state.error) return <main className="g08-layout-gate" dir="rtl"><section role="alert"><h1>دسترسی مجاز نیست</h1><p>{greenfield07ErrorMessage(state.error)}</p><Link to={`${ROOT}/login`}>ورود</Link></section></main>;
   const links = [
-    { path: "student", label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
-    { path: "student/classes", label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
-    { path: "student/requests", label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
-    { path: "student/profile", label: "پروفایل من", icon: <BadgeOutlined /> },
+    { to: `${ROOT}/student`, label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
+    { to: `${ROOT}/student/classes`, label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
+    { to: `${ROOT}/student/requests`, label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
+    { to: `${ROOT}/student/profile`, label: "پروفایل من", icon: <BadgeOutlined /> },
   ];
-  const nav = (mobile = false) => <nav className={mobile ? "g08-layout-mobile-links" : "g08-layout-links"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
-    {links.map((item) => <NavLink key={item.path} to={`${ROOT}/${item.path}`} end={item.end}
-      className={({ isActive }) => `m3-side-link${isActive ? " m3-side-active" : ""}`} onClick={() => setMobileOpen(false)}>
-      {item.icon}<span>{item.label}</span></NavLink>)}
-  </nav>;
   const name = state.profile.display_name || "حساب قرآن‌آموز";
   const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
-  return <div className="m3-preview m3-dashboard g07-premium-dashboard g08-persistent-layout" lang="fa" dir="rtl">
-    {mobileOpen && <button className="g08-mobile-scrim" type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} />}
-    <aside className={`m3-dashboard-sidebar g08-persistent-sidebar${mobileOpen ? " g08-mobile-open" : ""}`}>
-      <Link to={`${ROOT}/student`} className="g08-layout-brand" aria-label="فضای قرآن‌آموزی دارالقرآن"><Brand /></Link>
-      <div className="m3-sidebar-divider" /><div className="m3-sidebar-heading">فضای قرآن‌آموزی</div>{nav()}
-      <div className="m3-sidebar-bottom"><div className="m3-sidebar-support"><AutoStoriesRounded /><strong>حساب قرآن‌آموز</strong><span>کلاس‌ها و درخواست‌ها</span></div>
-        <button className="m3-side-link m3-logout-side" type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>
-    </aside>
-    <div className="m3-dashboard-main g08-persistent-main"><header className="m3-dashboard-header g08-persistent-header">
-      <div className="g08-header-start"><button className="g08-mobile-menu-button" type="button" aria-label="باز کردن ناوبری" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><MenuRounded /></button>
-        <div className="m3-dashboard-breadcrumb"><Link to={`${ROOT}/student`}>فضای قرآن‌آموزی</Link><span aria-hidden="true">›</span><strong>{crumb}</strong></div></div>
-      <div className="m3-dashboard-header-actions"><ThemeSwitcher compact /><CommunicationCenter role="student" /><details className="g08-profile-menu"><summary aria-label="منوی حساب"><span>{name}</span><AccountCircleOutlined /></summary><div role="menu"><p>{name}</p><button type="button" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div></details></div>
-    </header>
-    {mobileOpen && <div className="g08-mobile-drawer">{nav(true)}<button type="button" className="m3-side-link m3-logout-side" disabled={busy} onClick={logout}><LogoutRounded /> خروج از حساب</button></div>}
-    {logoutError && <p className="g08-admin-alert" role="alert">{logoutError}</p>}
-    <main className="g08-layout-content"><Outlet /></main></div>
-  </div>;
+  return <AuthenticatedAppShell root={ROOT} homePath={`${ROOT}/student`} role="student" roleLabel="فضای قرآن‌آموزی"
+    accountLabel={name} breadcrumbLabel={crumb} navItems={links} error={logoutError}
+    logoutBusy={busy} onLogout={logout} sidebarContext={<><AutoStoriesRounded aria-hidden="true" /><span>{name}</span></>}>
+    <Outlet context={{ profile: state.profile }} />
+  </AuthenticatedAppShell>;
 }
 
 export function StudentProfilePage() {
