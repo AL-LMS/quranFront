@@ -398,6 +398,13 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     ]);
   });
 
+  it("serializes student schedule date, class and pagination filters", async () => {
+    const fetcher = vi.fn(async () => json({ sessions: [], recurring_schedules: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.studentSchedule({ from: "2026-12-12", to: "2026-12-18", classId: "class-a", page: 2, pageSize: 25 });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/student/schedule?from=2026-12-12&to=2026-12-18&page=2&page_size=25&class_id=class-a");
+  });
+
   it("maps institution and teacher class management to course-owned same-origin APIs", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "class-csrf" }) :
       path.endsWith("/classes") ? json({ items: [] }) : json({ id: "class-id", revision: 2 }));

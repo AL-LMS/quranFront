@@ -42,6 +42,10 @@ describe("Student learning dashboard", () => {
     expect(await screen.findByText("جلسهٔ آینده")).toBeInTheDocument();
     expect(screen.getByText("۱۸٫۵ از ۲۰")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /ادامهٔ یادگیری/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1");
+    expect(screen.getByRole("link", { name: "برنامهٔ کامل کلاس‌ها" })).toHaveAttribute("href", "/__integration/g07-auth/student/schedule");
+    const classesHeading = screen.getByRole("heading", { name: "کلاس‌های من" });
+    const sessionsHeading = screen.getByRole("heading", { name: "جلسه‌های پیش‌رو" });
+    expect(Boolean(classesHeading.compareDocumentPosition(sessionsHeading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(screen.getByRole("link", { name: /جلسهٔ آینده/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1?tab=sessions");
     expect(screen.getByRole("link", { name: /کارنامهٔ نسخهٔ ۲/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1?tab=gradebook");
     expect(screen.getByRole("link", { name: /محتوای تازه/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1");

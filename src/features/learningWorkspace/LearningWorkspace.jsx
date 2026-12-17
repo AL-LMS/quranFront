@@ -238,6 +238,23 @@ function SessionEditor({ classId, session, onSaved, onCancel }) {
   </form>;
 }
 
+function MaterialAudioPlayer({ src, title }) {
+  const media = useRef(null);
+  const [state, setState] = useState({ loading: true, error: false, duration: 0, current: 0 });
+  const formatTime = (seconds) => `${persianNumber.format(Math.floor((seconds || 0) / 60))}:${persianNumber.format(Math.floor((seconds || 0) % 60)).padStart(2, "۰")}`;
+  return <div className="student-material-audio" aria-label={`پخش صوت ${title}`}>
+    {state.loading && !state.error && <p role="status">در حال دریافت فایل صوتی…</p>}
+    {state.error && <p role="alert" className="learning-error-text">پخش فایل صوتی ممکن نشد. دسترسی فایل یا اتصال را بررسی کنید.</p>}
+    <audio ref={media} controls preload="metadata" src={src}
+      onLoadStart={() => setState((value) => ({ ...value, loading: true, error: false }))}
+      onCanPlay={(event) => setState((value) => ({ ...value, loading: false, duration: event.currentTarget.duration || 0 }))}
+      onTimeUpdate={(event) => setState((value) => ({ ...value, current: event.currentTarget.currentTime || 0 }))}
+      onError={() => setState((value) => ({ ...value, loading: false, error: true }))}
+      aria-label={`پخش ${title}`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>
+    {!state.error && state.duration > 0 && <small className="student-material-audio-time">زمان پخش: {formatTime(state.current)} از {formatTime(state.duration)}</small>}
+  </div>;
+}
+
 function MaterialPanel({ audience, classId, session }) {
   const [items, setItems] = useState([]); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [kind, setKind] = useState("text"); const [title, setTitle] = useState(""); const [body, setBody] = useState("");
@@ -278,7 +295,7 @@ function MaterialPanel({ audience, classId, session }) {
         <div className="learning-material-heading"><strong>{item.title}</strong>{teacher && <span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{item.status === "published" ? "منتشرشده" : "پیش‌نویس"}</span>}</div>
         {item.kind === "text" && <p className="learning-material-text">{item.body}</p>}
         {item.kind === "link" && <a href={item.external_url} target="_blank" rel="noopener noreferrer">باز کردن پیوند آموزشی</a>}
-        {item.kind === "audio" && <audio controls preload="none" src={`${fileUrl}?inline=true`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>}
+        {item.kind === "audio" && <MaterialAudioPlayer src={`${fileUrl}?inline=true`} title={item.title} />}
         {item.kind === "video" && <video controls preload="metadata" src={`${fileUrl}?inline=true`}>مرورگر شما پخش ویدئو را پشتیبانی نمی‌کند.</video>}
         {item.kind === "pdf" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل PDF</a>}
         {item.kind === "image" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer"><img className="learning-material-image" src={`${fileUrl}?inline=true`} alt={item.title} /></a>}
@@ -544,8 +561,9 @@ function ClassWorkspace({ audience }) {
         {editing && <SessionEditor key={editing.session_id || "new"} classId={classId} session={editing.session_id ? editing : null} onSaved={async () => { setEditing(null); await state.refresh(); }} onCancel={() => setEditing(null)} />}
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{formatIsoDateTimePersian(session.starts_at)} تا {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tehran", hourCycle: "h23" }).format(new Date(session.ends_at))}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
-            <div className="learning-session-links"><button type="button" onClick={() => navigateTab("attendance", session.session_id)}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials", session.session_id)}>محتوای آموزشی</button></div>
+            <div className="learning-session-links">{!isTeacher && <button type="button" onClick={() => navigateTab("sessions", session.session_id)}>جزئیات جلسه</button>}<button type="button" onClick={() => navigateTab("attendance", session.session_id)}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials", session.session_id)}>محتوای آموزشی</button></div>
           </article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
+        {!isTeacher && selectedSession && <article className="learning-panel student-session-detail"><span className="g08-kicker">جزئیات جلسهٔ انتخاب‌شده</span><h3>{selectedSession.title}</h3><p>{formatIsoDateTimePersian(selectedSession.starts_at)} · تا {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tehran", hourCycle: "h23" }).format(new Date(selectedSession.ends_at))}</p><p>وضعیت: {selectedSession.status === "scheduled" ? "برنامه‌ریزی‌شده" : selectedSession.status === "completed" ? "برگزارشده" : "لغوشده"}</p><button className="learning-secondary" type="button" onClick={() => navigateTab("materials", selectedSession.session_id)}>دیدن محتوای منتشرشدهٔ این جلسه</button></article>}
       </section>}
       {tab === "attendance" && (isTeacher ? <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("attendance", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <TeacherAttendancePanel classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای ثبت حضور، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section> : <section className="learning-panel learning-workspace-section"><h2>حضور من</h2>{detail.attendance?.items?.length ? detail.attendance.items.map((item) => <p key={item.session_id}><strong>{item.session_title}</strong> · {STATUS_LABELS[item.attendance_status]}</p>) : <p className="learning-material-empty">سابقهٔ حضوری برای این کلاس ثبت نشده است.</p>}</section>)}
       {tab === "materials" && <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("materials", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <MaterialPanel audience={audience} classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای افزودن محتوا، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section>}

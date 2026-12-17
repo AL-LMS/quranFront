@@ -148,6 +148,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       const query = new URLSearchParams({ from, to, scope, page: String(page), page_size: String(pageSize) });
       return request(`/schedule?${query}`, { basePath: "/api/v2/teacher" });
     },
+    async studentSchedule({ from, to, classId, page = 1, pageSize = 50 } = {}) {
+      const query = new URLSearchParams({ from, to, page: String(page), page_size: String(pageSize) });
+      if (classId) query.set("class_id", classId);
+      return request(`/schedule?${query}`, { basePath: "/api/v2/student" });
+    },
     async teacherWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/teacher" }); },
     async teacherWorkspaceRoster(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/teacher" }); },
     async teacherWorkspaceSessions(classId) { return request(`/classes/${encodeURIComponent(classId)}/sessions`, { basePath: "/api/v2/teacher" }); },

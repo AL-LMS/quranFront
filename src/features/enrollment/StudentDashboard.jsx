@@ -5,8 +5,9 @@ import EventAvailableOutlined from "@mui/icons-material/EventAvailableOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import GradeOutlined from "@mui/icons-material/GradeOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
-import QuizOutlined from "@mui/icons-material/QuizOutlined";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
+import RecordVoiceOverOutlined from "@mui/icons-material/RecordVoiceOverOutlined";
+import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { EmptyState, ErrorState, PageHeader, Skeleton, StatCard, StatusBadge } from "../../design-system/adminComponents";
 import { formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -44,9 +45,11 @@ function SessionRow({ item }) {
 }
 
 function ClassPreview({ row }) {
+  const category = String(row.category || "");
+  const courseIcon = /تجوید|قرائت|تلاوت|صوت/.test(category) ? <RecordVoiceOverOutlined /> : /عربی|زبان|ترجمه/.test(category) ? <TranslateOutlined /> : /حفظ/.test(category) ? <AutoStoriesRounded /> : <MenuBookOutlined />;
   return <article className="student-dashboard-class">
     <Link className="student-dashboard-class-main" to={classHref(row.class_id)}>
-      <span className="student-dashboard-class-icon" aria-hidden="true"><MenuBookOutlined /></span>
+      <span className="student-dashboard-class-icon" aria-hidden="true" data-category={category}>{courseIcon}</span>
       <span className="student-dashboard-class-copy"><small>{row.course_title}</small><strong>{row.class_title}</strong>
         <span>{row.institution_name || (row.owner_type === "teacher" ? `مربی ${row.teacher_name || ""}` : "کلاس آموزشی")}</span>
       </span>
@@ -81,6 +84,7 @@ export default function StudentDashboard() {
         <AutoStoriesRounded aria-hidden="true" />{firstClassId ? "ادامهٔ یادگیری" : "کشف دوره‌ها"}
       </Link>
       <Link className="student-dashboard-secondary" to={firstClassId ? `${ROOT}/student/classes` : `${ROOT}/student/requests`}>{firstClassId ? "همهٔ کلاس‌ها" : "درخواست‌های من"}</Link>
+      {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/schedule`}>برنامهٔ کامل کلاس‌ها</Link>}
     </div>
 
     {workspace.loading && <Skeleton className="student-dashboard-loading" lines={4} label="در حال دریافت فضای یادگیری" />}
@@ -88,15 +92,30 @@ export default function StudentDashboard() {
     {!workspace.loading && !workspace.error && workspace.data && <>
       {rows.length > 0 && <section className="student-dashboard-stats" aria-label="خلاصهٔ یادگیری">
         <StatCard label="کلاس‌های ثبت‌نام‌شده" value={numberText(workspace.data.class_count)} icon={<MenuBookOutlined />} note="فقط ثبت‌نام‌های پذیرفته‌شده" />
-        <StatCard label="جلسه‌های آیندهٔ نمایش‌داده‌شده" value={numberText(sessions.length)} icon={<EventAvailableOutlined />} note="پیش‌نمایش، حداکثر ۵ جلسهٔ بعدی" tone="gold" />
-        <StatCard label="تکلیف نیازمند پاسخ یا اصلاح" value={assignments.loading ? "…" : assignments.error ? "—" : numberText(assignments.data?.needs_work)} icon={<FactCheckOutlined />} note="تکلیف‌های منتشرشده با مهلت باز" tone="warning" />
-        <StatCard label="آزمون‌های در دسترس" value={exams.loading ? "…" : exams.error ? "—" : numberText(exams.data?.available)} icon={<QuizOutlined />} note="در پنجرهٔ مجاز شرکت" tone="success" />
+
       </section>}
+
+      {rows.length > 0 ? <section className="student-dashboard-section" aria-labelledby="student-classes-title">
+        <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">دسترسی‌های پذیرفته‌شده</span><h2 id="student-classes-title">کلاس‌های من</h2></div><Link to={`${ROOT}/student/classes`}>مشاهدهٔ همه</Link></header>
+        {rows.length ? <div className="student-dashboard-class-list">{rows.slice(0, 4).map((row) => <ClassPreview key={row.class_id} row={row} />)}</div>
+          : <EmptyState title="هنوز کلاسی ندارید" description="پس از پذیرفته‌شدن درخواست ثبت‌نام، دسترسی کلاس در این بخش ظاهر می‌شود." action={<Link className="student-dashboard-secondary" to="/courses">دیدن دوره‌های عمومی</Link>} />}
+        {rows.length > 0 && <p className="student-dashboard-progress-note">پیشرفت ذخیره‌شدهٔ مطالعه در حال حاضر در این نمای کلی ثبت نمی‌شود؛ «ورود به کلاس» شما را به محتوای مجاز کلاس می‌برد.</p>}
+      </section> : <section className="student-onboarding-card" aria-labelledby="student-onboarding-title">
+        <span className="student-onboarding-icon"><AutoStoriesRounded /></span><span className="student-dashboard-eyebrow">شروع مسیر یادگیری</span>
+        <h2 id="student-onboarding-title">برای آغاز، یک دورهٔ مناسب پیدا کنید</h2>
+        <p>دوره‌های عمومی و برنامهٔ واقعی کلاس‌ها را بررسی کنید. پس از ارسال درخواست، مالک کلاس آن را می‌سنجد؛ فضای یادگیری با پذیرفته‌شدن درخواست باز می‌شود.</p>
+        <Link className="student-dashboard-primary" to={`${ROOT}/student/discovery`}>جست‌وجوی دوره‌ها</Link>
+        {requests.loading && <p role="status">در حال دریافت وضعیت درخواست‌ها…</p>}
+        {requests.error && <ErrorState title="وضعیت درخواست‌ها دریافت نشد" description={requests.error} onRetry={requests.refresh} />}
+        {requests.data?.items?.length > 0 && <div className="student-onboarding-requests"><h3>درخواست‌های ثبت‌نام</h3>{requests.data.items.slice(0, 3).map((item) => <Link key={item.id} to={`${ROOT}/student/discovery/courses/${encodeURIComponent(item.course_id)}?class=${encodeURIComponent(item.class_id)}`}><span>{item.course_title} · {item.class_title}</span><StatusBadge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>{({ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" })[item.status]}</StatusBadge></Link>)}<Link className="student-dashboard-panel-link" to={`${ROOT}/student/requests`}>مشاهدهٔ همهٔ درخواست‌ها</Link></div>}
+      </section>}
+
 
       {rows.length > 0 && <section className="student-dashboard-section" aria-labelledby="student-upcoming-title">
         <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">برنامهٔ واقعی</span><h2 id="student-upcoming-title">جلسه‌های پیش‌رو</h2></div></header>
         {sessions.length ? <div className="student-dashboard-session-list">{sessions.slice(0, 3).map((item) => <SessionRow key={item.session_id} item={item} />)}</div>
           : <EmptyState title="جلسهٔ آینده‌ای ثبت نشده است" description="وقتی برای یکی از کلاس‌های شما جلسه‌ای زمان‌بندی شود، اینجا نمایش داده می‌شود." />}
+        <Link className="student-dashboard-panel-link" to={`${ROOT}/student/schedule`}>دیدن برنامهٔ هفتگی و جلسه‌های گذشته</Link>
       </section>}
 
       {rows.length > 0 && <section className="student-dashboard-section student-dashboard-work" aria-label="کارهای آموزشی">
@@ -140,21 +159,6 @@ export default function StudentDashboard() {
         })}</div> : notifications.data && <EmptyState title="اعلان تازه‌ای ندارید" description="اعلان‌های آموزشی و وضعیت حساب شما در این بخش نمایش داده می‌شود." />}
       </section>
 
-      {rows.length > 0 ? <section className="student-dashboard-section" aria-labelledby="student-classes-title">
-        <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">دسترسی‌های پذیرفته‌شده</span><h2 id="student-classes-title">کلاس‌های من</h2></div><Link to={`${ROOT}/student/classes`}>مشاهدهٔ همه</Link></header>
-        {rows.length ? <div className="student-dashboard-class-list">{rows.slice(0, 4).map((row) => <ClassPreview key={row.class_id} row={row} />)}</div>
-          : <EmptyState title="هنوز کلاسی ندارید" description="پس از پذیرفته‌شدن درخواست ثبت‌نام، دسترسی کلاس در این بخش ظاهر می‌شود." action={<Link className="student-dashboard-secondary" to="/courses">دیدن دوره‌های عمومی</Link>} />}
-        {rows.length > 0 && <p className="student-dashboard-progress-note">پیشرفت ذخیره‌شدهٔ مطالعه در حال حاضر در این نمای کلی ثبت نمی‌شود؛ «ورود به کلاس» شما را به محتوای مجاز کلاس می‌برد.</p>}
-      </section> : <section className="student-onboarding-card" aria-labelledby="student-onboarding-title">
-        <span className="student-onboarding-icon"><AutoStoriesRounded /></span><span className="student-dashboard-eyebrow">شروع مسیر یادگیری</span>
-        <h2 id="student-onboarding-title">برای آغاز، یک دورهٔ مناسب پیدا کنید</h2>
-        <p>دوره‌های عمومی و برنامهٔ واقعی کلاس‌ها را بررسی کنید. پس از ارسال درخواست، مالک کلاس آن را می‌سنجد؛ فضای یادگیری با پذیرفته‌شدن درخواست باز می‌شود.</p>
-        <Link className="student-dashboard-primary" to={`${ROOT}/student/discovery`}>جست‌وجوی دوره‌ها</Link>
-        {requests.loading && <p role="status">در حال دریافت وضعیت درخواست‌ها…</p>}
-        {requests.error && <ErrorState title="وضعیت درخواست‌ها دریافت نشد" description={requests.error} onRetry={requests.refresh} />}
-        {requests.data?.items?.length > 0 && <div className="student-onboarding-requests"><h3>درخواست‌های ثبت‌نام</h3>{requests.data.items.slice(0, 3).map((item) => <Link key={item.id} to={`${ROOT}/student/discovery/courses/${encodeURIComponent(item.course_id)}?class=${encodeURIComponent(item.class_id)}`}><span>{item.course_title} · {item.class_title}</span><StatusBadge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>{({ pending: "در انتظار بررسی", approved: "پذیرفته‌شده", rejected: "ردشده" })[item.status]}</StatusBadge></Link>)}<Link className="student-dashboard-panel-link" to={`${ROOT}/student/requests`}>مشاهدهٔ همهٔ درخواست‌ها</Link></div>}
-      </section>}
-
       {rows.length > 0 && <section className="student-dashboard-section" aria-labelledby="student-results-title">
         <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">نتیجه‌های منتشرشده</span><h2 id="student-results-title">کارنامه‌های من</h2></div><span className="student-dashboard-result-count"><GradeOutlined aria-hidden="true" />{numberText(cards.length)} مورد اخیر</span></header>
         {cards.length ? <div className="student-dashboard-results">{cards.map((card) => <Link className="student-dashboard-result" key={card.report_card_id} to={classHref(card.class_id, "gradebook")}>
@@ -162,7 +166,7 @@ export default function StudentDashboard() {
           <b>{card.academic_score_20 == null ? "نتیجهٔ توصیفی" : `${scoreFa.format(Number(card.academic_score_20))} از ۲۰`}</b>
         </Link>)}</div> : <EmptyState title="کارنامهٔ منتشرشده‌ای ندارید" description="کارنامه فقط پس از انتشار توسط مربی در اینجا دیده می‌شود." />}
       </section>}
-      <section className="student-dashboard-profile"><div><span className="student-dashboard-eyebrow">حساب من</span><strong>نام نمایشی</strong><small>{profile?.display_name?.trim() ? "نام نمایشی شما در پروفایل ثبت شده است." : "نام نمایشی اختیاری است و برای فهرست کلاس‌ها استفاده می‌شود."}</small></div><Link to={`${ROOT}/student/profile`}>{profile?.display_name?.trim() ? "ویرایش پروفایل" : "ثبت نام نمایشی"}</Link></section>
+
     </>}
   </section>;
 }

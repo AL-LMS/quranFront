@@ -1,0 +1,8 @@
+.student-schedule-page .teacher-schedule-record{min-width:0}
+.student-schedule-page .teacher-schedule-record>a{color:var(--al-color-primary)}
+.student-schedule-page .teacher-schedule-toolbar select{max-width:min(100%,520px)}
+.student-schedule-page :focus-visible{outline:3px solid color-mix(in srgb,var(--al-color-primary) 55%,transparent);outline-offset:2px}
+@media(max-width:720px){.student-schedule-page .teacher-schedule-week-grid{display:none}.student-schedule-page .teacher-schedule-filter-controls label{min-width:100%}.student-schedule-page .teacher-schedule-record{grid-template-columns:auto minmax(0,1fr)}.student-schedule-page .teacher-schedule-record-meta,.student-schedule-page .teacher-schedule-record>a{grid-column:2}}
+@media(max-width:720px){.student-schedule-page .teacher-schedule-week-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.student-schedule-page .teacher-schedule-week-grid{grid-template-columns:1fr}}
+.student-schedule-page .teacher-schedule-day>div .teacher-schedule-record{grid-template-columns:minmax(0,1fr);gap:4px;padding:8px}.student-schedule-page .teacher-schedule-day .teacher-schedule-record-icon{display:none}.student-schedule-page .teacher-schedule-day .teacher-schedule-record-meta{grid-column:1;font-size:.72rem}.student-schedule-page .teacher-schedule-day .teacher-schedule-record-copy strong{font-size:.78rem;line-height:1.55}.student-schedule-page .teacher-schedule-day .teacher-schedule-record-copy small{font-size:.67rem;line-height:1.5}.student-schedule-page .teacher-schedule-day .teacher-schedule-record-copy small:last-child{display:none}.student-schedule-page .teacher-schedule-day .teacher-schedule-record>a{grid-column:1;font-size:.72rem}

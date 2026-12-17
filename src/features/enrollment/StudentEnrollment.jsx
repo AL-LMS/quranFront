@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
+import EventAvailableOutlined from "@mui/icons-material/EventAvailableOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
@@ -64,12 +65,13 @@ export function StudentEnrollmentLayout() {
   const links = [
     { to: `${ROOT}/student`, label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { to: `${ROOT}/student/classes`, label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
+    { to: `${ROOT}/student/schedule`, label: "برنامهٔ کلاس‌ها", icon: <EventAvailableOutlined /> },
     { to: `${ROOT}/student/discovery`, label: "کشف دوره‌ها", icon: <SearchRounded /> },
     { to: `${ROOT}/student/requests`, label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
     { to: `${ROOT}/student/profile`, label: "پروفایل من", icon: <BadgeOutlined /> },
   ];
   const name = state.profile.display_name || "حساب قرآن‌آموز";
-  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.includes("/discovery") ? "کشف دوره‌ها" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
+  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.includes("/discovery") ? "کشف دوره‌ها" : location.pathname.endsWith("/schedule") ? "برنامهٔ کلاس‌ها" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
   return <AuthenticatedAppShell root={ROOT} homePath={`${ROOT}/student`} role="student" roleLabel="فضای قرآن‌آموزی"
     accountLabel={name} breadcrumbLabel={crumb} navItems={links} error={logoutError}
     logoutBusy={busy} onLogout={logout} sidebarContext={<><AutoStoriesRounded aria-hidden="true" /><span>{name}</span></>}>

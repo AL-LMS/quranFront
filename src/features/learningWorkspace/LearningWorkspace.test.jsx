@@ -203,7 +203,7 @@ describe("Learning Workspace screens", () => {
   it("shows an enrolled student's schedule without exposing the class roster", async () => {
     renderAt("/student/classes/class-a?tab=sessions", null);
     await screen.findByRole("heading", { name: "روخوانی" });
-    expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
+    expect(screen.getAllByText("جلسهٔ اول").length).toBeGreaterThan(0);
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
     expect(api.teacherQuestionBanks).not.toHaveBeenCalled();
@@ -344,9 +344,10 @@ describe("Learning Workspace screens", () => {
     }));
   });
 
-  it("links the student dashboard to the dedicated profile completion page", async () => {
+  it("keeps profile actions in shared navigation instead of repeating account summary on the dashboard", async () => {
     renderStudentDashboard();
-    expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/__integration/g07-auth/student/profile");
+    expect(await screen.findByRole("heading", { name: /خوش آمدید/ })).toBeInTheDocument();
+    expect(screen.queryByText("نام نمایشی")).not.toBeInTheDocument();
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });
 

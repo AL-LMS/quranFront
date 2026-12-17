@@ -210,8 +210,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای یادگیری من" });
-    fireEvent.click(await screen.findByRole("link", { name: "تکمیل پروفایل" }));
+    await screen.findByRole("heading", { name: /خوش آمدید/ });
+    fireEvent.click(await screen.findByRole("link", { name: "پروفایل من" }));
     await screen.findByRole("heading", { name: "پروفایل من" });
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
   });
@@ -306,11 +306,11 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای یادگیری من" });
+    await screen.findByRole("heading", { name: /خوش آمدید/ });
     expect(api.profile).toHaveBeenCalled();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
     expect(api.studentWorkspace).toHaveBeenCalled();
-    expect(api.studentDisplayName).toHaveBeenCalled();
+    expect(api.studentDisplayName).not.toHaveBeenCalled();
   });
 
   it("routes an approved independent teacher without exposing subordinate-teacher management", async () => {
