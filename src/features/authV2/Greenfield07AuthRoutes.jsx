@@ -37,6 +37,7 @@ import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
 import StudentDashboard from "../enrollment/StudentDashboard";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
+import { PublicCourseCatalogPage, PublicCourseDetailPage } from "../publicExperience/PublicExperience";
 import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
 import InstitutionReports from "../admin/greenfield08/InstitutionReports";
 import InstitutionCommunication from "../admin/greenfield08/InstitutionCommunication";
@@ -618,6 +619,8 @@ export default function Greenfield07AuthRoutes() {
       <Route index element={<StudentDashboard />} />
       <Route path="classes" element={<StudentLearningDashboard />} />
       <Route path="classes/:classId" element={<StudentClassWorkspace />} />
+      <Route path="discovery" element={<PublicCourseCatalogPage authenticated />} />
+      <Route path="discovery/courses/:courseId" element={<PublicCourseDetailPage authenticated />} />
       <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />
       <Route path="profile" element={<StudentProfilePage />} />
     </Route>

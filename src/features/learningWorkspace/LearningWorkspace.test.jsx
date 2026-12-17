@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { StudentClassWorkspace, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
+import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import { formatIsoDatePersian } from "../analytics/jalaliDateRange";
 import StudentDashboard from "../enrollment/StudentDashboard";
@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   classEnrollmentRequests: vi.fn(), reviewEnrollmentRequest: vi.fn(),
   teacherSessionMaterials: vi.fn(), studentSessionMaterials: vi.fn(), teacherCreateMaterial: vi.fn(), teacherUploadMaterial: vi.fn(),
   teacherSetMaterialStatus: vi.fn(), teacherReorderMaterials: vi.fn(), teacherUpdateMaterial: vi.fn(),
-  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
+  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentClasses: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
   teacherSessionAttendance: vi.fn(), teacherRecordAttendanceBulk: vi.fn(), teacherClassAttendanceSummary: vi.fn(),
   teacherRecordAttendance: vi.fn(),
   studentAttendance: vi.fn(), studentClassAttendance: vi.fn(),
@@ -43,6 +43,9 @@ function renderAt(path, element) {
 function renderStudentDashboard() {
   return render(<ThemeProvider><MemoryRouter initialEntries={["/student"]}><Routes><Route path="/student" element={<Outlet context={{ profile: { display_name: "آوا" } }} />}><Route index element={<StudentDashboard />} /></Route></Routes></MemoryRouter></ThemeProvider>);
 }
+function renderStudentClasses(path = "/student/classes") {
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/student/classes" element={<StudentLearningDashboard />} /></Routes></MemoryRouter></ThemeProvider>);
+}
 
 describe("Learning Workspace screens", () => {
   beforeEach(() => {
@@ -55,6 +58,7 @@ describe("Learning Workspace screens", () => {
     api.teacherSessionMaterials.mockResolvedValue({ items: [] });
     api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
+    api.studentClasses.mockResolvedValue({ items: [], total: 0, limit: 12, offset: 0 });
     api.teacherAssignmentSummary.mockResolvedValue({ published: 0, draft: 0, classes: 1 });
     api.studentAssignmentSummary.mockResolvedValue({ available: 0, needs_work: 0 });
     api.teacherAssignments.mockResolvedValue({ items: [] });
@@ -94,6 +98,19 @@ describe("Learning Workspace screens", () => {
     api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
     api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");
     api.studentAnalytics.mockResolvedValue({ metrics: {}, classes: [], upcoming_assignments: [], upcoming_exams: [] });
+  });
+
+  it("renders scoped accepted classes with Persian dates, schedule and authorized workspace links", async () => {
+    api.studentClasses.mockResolvedValue({ items: [{ enrollment_id: "enrollment-a", class_id: "class-a", class_title: "کلاس تجوید", course_title: "تجوید", class_status: "scheduled", owner_type: "institution", institution_name: "مؤسسهٔ نمونه", teacher_name: "مربی نمونه", start_date: "2027-03-21", end_date: "2027-05-01", capacity: 18, weekly_schedule: [{ day_of_week: 0, starts_at: "16:30", ends_at: "17:15" }], next_session_title: "جلسهٔ آینده", next_session_starts_at: "2027-03-22T13:00:00+00:00" }], total: 1, limit: 12, offset: 0 });
+    renderStudentClasses("/student/classes?owner_type=institution&search=تجوید");
+    expect(await screen.findByRole("heading", { name: "کلاس تجوید" })).toBeInTheDocument();
+    expect(screen.getByText("مؤسسهٔ نمونه", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/۱۶:۳۰ تا ۱۷:۱۵/)).toBeInTheDocument();
+    expect(screen.getByText(/جلسهٔ آینده/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ورود به فضای کلاس" })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-a");
+    expect(api.studentClasses).toHaveBeenCalledWith({ search: "تجوید", owner_type: "institution", status: "", limit: 12, offset: 0 });
+    fireEvent.change(screen.getByRole("combobox", { name: "فیلتر وضعیت کلاس" }), { target: { value: "cancelled" } });
+    await waitFor(() => expect(api.studentClasses).toHaveBeenLastCalledWith({ search: "تجوید", owner_type: "institution", status: "cancelled", limit: 12, offset: 0 }));
   });
 
   it("shows real teacher-owned or institution-assigned class data", async () => {

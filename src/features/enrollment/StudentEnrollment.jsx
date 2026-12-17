@@ -3,15 +3,29 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
+import SearchRounded from "@mui/icons-material/SearchRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
+import { formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
+import { formatPersianDate, formatTehranTime } from "../publicExperience/publicFormatting";
 import "../admin/greenfield08/institutionMembers.css";
 import "../admin/greenfield08/institutionAdminLayout.css";
 import "./studentEnrollment.css";
 
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const api = createGreenfield07HttpApi();
+const WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const LEGACY_WEEKDAY_INDEX = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };
+
+function studentScheduleLabel(slot) {
+  const dayIndex = Number.isInteger(slot?.day_of_week) ? slot.day_of_week : LEGACY_WEEKDAY_INDEX[String(slot?.day || "").toLowerCase()];
+  const start = slot?.starts_at ?? slot?.start;
+  const end = slot?.ends_at ?? slot?.end;
+  const day = WEEKDAYS[dayIndex];
+  if (!day || !start || !end) return "زمان هفتگی ثبت نشده است.";
+  return `${day} · ${formatTehranTime(start)} تا ${formatTehranTime(end)}`;
+}
 
 export function StudentEnrollmentLayout() {
   const [state, setState] = useState({ loading: true });
@@ -50,11 +64,12 @@ export function StudentEnrollmentLayout() {
   const links = [
     { to: `${ROOT}/student`, label: "نمای کلی", icon: <SpaceDashboardRounded />, end: true },
     { to: `${ROOT}/student/classes`, label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
+    { to: `${ROOT}/student/discovery`, label: "کشف دوره‌ها", icon: <SearchRounded /> },
     { to: `${ROOT}/student/requests`, label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
     { to: `${ROOT}/student/profile`, label: "پروفایل من", icon: <BadgeOutlined /> },
   ];
   const name = state.profile.display_name || "حساب قرآن‌آموز";
-  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
+  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.includes("/discovery") ? "کشف دوره‌ها" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
   return <AuthenticatedAppShell root={ROOT} homePath={`${ROOT}/student`} role="student" roleLabel="فضای قرآن‌آموزی"
     accountLabel={name} breadcrumbLabel={crumb} navItems={links} error={logoutError}
     logoutBusy={busy} onLogout={logout} sidebarContext={<><AutoStoriesRounded aria-hidden="true" /><span>{name}</span></>}>
@@ -144,11 +159,18 @@ export function StudentEnrollmentPage({ kind = "home" }) {
       : state.error ? <div className="enrollment-card enrollment-error" role="alert">{state.error}</div>
         : rows.length ? <div className="enrollment-grid">{rows.map((row) => <article className="enrollment-card" key={row.id || row.enrollment_id}>
           <div><span className="g08-kicker">{kind === "classes" ? row.course_title : "درخواست ثبت‌نام"}</span><h2>{row.class_title}</h2>
-            {kind === "classes" ? <p>{row.start_date} تا {row.end_date}</p> : <p>{row.start_date} تا {row.end_date}</p>}</div>
+            <p>{formatPersianDate(row.start_date)} تا {formatPersianDate(row.end_date)}</p>
+            {kind === "requests" && row.weekly_schedule?.length > 0 && <p className="student-request-schedule">{row.weekly_schedule.map(studentScheduleLabel).join("، ")}</p>}
+            {kind === "requests" && row.submitted_at && <small>ثبت درخواست: {formatIsoDateTimePersian(row.submitted_at)}</small>}
+            {kind === "requests" && row.status === "rejected" && row.rejection_reason && <p className="student-request-rejection">دلیل رد: {row.rejection_reason}</p>}
+          </div>
           {kind !== "classes" && <span className={`g08-course-status g08-course-status-${row.status}`}>{formatStatus(row.status)}</span>}
+          {kind === "classes" && <Link className="enrollment-card-action" to={`${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`}>ورود به کلاس</Link>}
+          {kind === "requests" && row.course_id && row.status !== "approved" && <Link className="enrollment-card-action" to={`${ROOT}/student/discovery/courses/${encodeURIComponent(row.course_id)}?class=${encodeURIComponent(row.class_id)}`}>دیدن دوره و کلاس</Link>}
+          {kind === "requests" && row.status === "approved" && <Link className="enrollment-card-action" to={`${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`}>ورود به کلاس</Link>}
         </article>)}</div>
         : <div className="enrollment-card enrollment-empty"><h2>{kind === "classes" ? "هنوز کلاسی ندارید" : "درخواستی ثبت نشده است"}</h2>
-          <p>از کاتالوگ عمومی کلاس‌های زمان‌بندی‌شده را ببینید و برای ثبت‌نام درخواست بفرستید.</p><Link className="public-button" to="/courses">مشاهدهٔ دوره‌ها</Link></div>}
+          <p>از کاتالوگ عمومی کلاس‌های زمان‌بندی‌شده را ببینید و برای ثبت‌نام درخواست بفرستید.</p><Link className="public-button" to={`${ROOT}/student/discovery`}>مشاهدهٔ دوره‌ها</Link></div>}
     {kind === "home" && <div className="enrollment-links"><Link className="enrollment-card" to={`${ROOT}/student/classes`}><h2>کلاس‌های من</h2><p>{classRows.length} کلاس</p></Link><Link className="enrollment-card" to={`${ROOT}/student/requests`}><h2>درخواست‌های ثبت‌نام</h2><p>{requestRows.length} درخواست</p></Link></div>}
   </section>;
 }

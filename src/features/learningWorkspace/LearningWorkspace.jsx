@@ -9,12 +9,24 @@ import ExamPanel from "./ExamPanel";
 import GradebookPanel from "./GradebookPanel";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import ClassMessagingPanel from "../communication/ClassMessagingPanel";
+import SearchRounded from "@mui/icons-material/SearchRounded";
+import { formatPersianNumber, formatPersianDate, formatTehranTime } from "../publicExperience/publicFormatting";
 import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
 const persianNumber = new Intl.NumberFormat("fa-IR");
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const displayClassDate = (value) => String(value || "").includes("-") ? formatIsoDatePersian(value) : value;
+const WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const LEGACY_WEEKDAY_INDEX = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };
+function studentScheduleLabel(slot) {
+  const dayIndex = Number.isInteger(slot?.day_of_week) ? slot.day_of_week : LEGACY_WEEKDAY_INDEX[String(slot?.day || "").toLowerCase()];
+  const start = slot?.starts_at ?? slot?.start;
+  const end = slot?.ends_at ?? slot?.end;
+  const day = WEEKDAYS[dayIndex];
+  if (!day || !start || !end) return "زمان هفتگی ثبت نشده است.";
+  return `${day} · ${formatTehranTime(start)} تا ${formatTehranTime(end)}`;
+}
 
 function useResource(loader, dependencies = []) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
@@ -36,30 +48,58 @@ function StatePanel({ state, empty = "موردی برای نمایش وجود ن
   return null;
 }
 
-function ClassCard({ row, audience }) {
-  const href = audience === "teacher"
-    ? `${ROOT}/teacher/workspace/classes/${encodeURIComponent(row.class_id)}`
-    : `${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`;
-  return <Link className="learning-class-card" to={href}>
-    <span className="learning-card-icon"><EventNoteRounded /></span>
-    <span className="learning-card-copy"><small>{row.course_title}</small><strong>{row.class_title}</strong>
-      <span>{row.institution_name || (row.owner_type === "teacher" ? `مربی: ${row.teacher_name || "مربی"}` : "کلاس مؤسسه")}</span>
-      <span>{row.start_date} تا {row.end_date}</span></span>
-    <span className="learning-card-meta"><span className={`learning-status learning-status-${row.class_status}`}>{({ scheduled: "برنامه‌ریزی‌شده", draft: "پیش‌نویس", active: "فعال", cancelled: "لغوشده" })[row.class_status] || row.class_status}</span>
-      <span className="learning-card-count">{audience === "teacher" ? `${row.enrolled_count} قرآن‌آموز` : `${row.session_count} جلسه`}</span></span>
-  </Link>;
-}
-
 export { TeacherLearningDashboard } from "../teacher/TeacherLearningDashboard";
 
 export function StudentLearningDashboard() {
-  const state = useResource(() => api.studentWorkspace(), []);
+  const [params, setParams] = useSearchParams();
+  const search = params.get("search") || "";
+  const ownerType = params.get("owner_type") || "";
+  const status = params.get("status") || "";
+  const parsedOffset = Number(params.get("offset") || 0);
+  const offset = Number.isSafeInteger(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+  const [searchInput, setSearchInput] = useState(search);
+  useEffect(() => setSearchInput(search), [search]);
+  const state = useResource(() => api.studentClasses({ search, owner_type: ownerType, status, limit: 12, offset }), [search, ownerType, status, offset]);
+  function updateParam(key, value) {
+    const next = new URLSearchParams(params);
+    value ? next.set(key, value) : next.delete(key);
+    next.delete("offset");
+    setParams(next);
+  }
+  function submitSearch(event) {
+    event.preventDefault();
+    const next = new URLSearchParams(params);
+    searchInput.trim() ? next.set("search", searchInput.trim()) : next.delete("search");
+    next.delete("offset");
+    setParams(next);
+  }
+  function changePage(nextOffset) {
+    const next = new URLSearchParams(params);
+    next.set("offset", String(Math.max(0, nextOffset)));
+    setParams(next);
+  }
+  const statusLabels = { scheduled: "برنامه‌ریزی‌شده", cancelled: "لغوشده" };
   return <section className="learning-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>کلاس‌های من</h1>
-    <p className="learning-intro">کلاس‌هایی که ثبت‌نام شما در آن‌ها پذیرفته شده است.</p>
+    <p className="learning-intro">فقط کلاس‌هایی که درخواست ثبت‌نامشان پذیرفته شده است؛ درخواست‌های دیگر را در تاریخچه ببینید.</p>
+    <div className="student-class-directory-actions"><Link className="student-directory-discovery" to={`${ROOT}/student/discovery`}>کشف دوره‌های عمومی</Link><Link to={`${ROOT}/student/requests`}>تاریخچهٔ درخواست‌ها</Link></div>
+    <form className="student-class-filters" onSubmit={submitSearch} role="search">
+      <label className="student-class-search"><SearchRounded aria-hidden="true" /><span className="sr-only">جست‌وجو در کلاس‌های من</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="جست‌وجوی دوره یا کلاس" /><button type="submit">جست‌وجو</button></label>
+      <label>نوع ارائه‌دهنده<select aria-label="فیلتر نوع ارائه‌دهنده" value={ownerType} onChange={(event) => updateParam("owner_type", event.target.value)}><option value="">همه</option><option value="institution">مؤسسه</option><option value="teacher">مربی مستقل</option></select></label>
+      <label>وضعیت کلاس<select aria-label="فیلتر وضعیت کلاس" value={status} onChange={(event) => updateParam("status", event.target.value)}><option value="">همه</option><option value="scheduled">برنامه‌ریزی‌شده</option><option value="cancelled">لغوشده</option></select></label>
+    </form>
     <StatePanel state={state} empty="کلاسی برای نمایش وجود ندارد." />
-    {state.data && <>{state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
-        : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
+    {state.data && <>{state.data.items.length ? <div className="student-class-directory-grid">{state.data.items.map((row) => <article className="student-class-directory-card" key={row.class_id}>
+      <div className="student-class-directory-heading"><span className="learning-card-icon"><EventNoteRounded /></span><span className={`learning-status learning-status-${row.class_status}`}>{statusLabels[row.class_status] || row.class_status}</span></div>
+      <span className="student-class-directory-course">{row.course_title}</span><h2>{row.class_title}</h2>
+      <p className="student-class-directory-provider">{row.owner_type === "institution" ? `ارائه‌شده توسط ${row.institution_name || "مؤسسه"}` : `مربی مستقل: ${row.teacher_name || "مربی"}`}</p>
+      <p className="student-class-directory-date">{formatPersianDate(row.start_date)} تا {formatPersianDate(row.end_date)}</p>
+      {row.weekly_schedule?.length > 0 && <div className="student-class-directory-schedule">{row.weekly_schedule.map((slot, index) => <span key={`${slot.day_of_week ?? slot.day}-${slot.starts_at ?? slot.start}-${index}`}>{studentScheduleLabel(slot)}</span>)}</div>}
+      {row.next_session_title && <p className="student-class-next-session"><strong>جلسهٔ بعدی:</strong> {row.next_session_title}<small>{formatIsoDateTimePersian(row.next_session_starts_at)}</small></p>}
+      <p className="student-class-capacity">ظرفیت کل کلاس: {formatPersianNumber(row.capacity)} نفر</p>
+      <Link className="student-class-workspace-link" to={`${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`}>ورود به فضای کلاس</Link>
+    </article>)}</div> : <div className="learning-panel learning-empty"><h2>{state.data.total ? "نتیجه‌ای با این فیلترها پیدا نشد" : "هنوز کلاسی ندارید"}</h2><p>{state.data.total ? "فیلترها را تغییر دهید تا کلاس‌های پذیرفته‌شدهٔ دیگر را ببینید." : "برای شروع، دوره‌های عمومی را ببینید و برای یک کلاس درخواست بفرستید. دسترسی یادگیری پس از پذیرش درخواست باز می‌شود."}</p><Link className="public-button" to={`${ROOT}/student/discovery`}>کشف دوره‌ها</Link></div>}
+      {state.data.total > 12 && <nav className="student-class-pagination" aria-label="صفحه‌بندی کلاس‌های من"><button type="button" disabled={offset === 0} onClick={() => changePage(offset - 12)}>صفحهٔ قبل</button><span>{formatPersianNumber(offset + 1)}–{formatPersianNumber(Math.min(offset + 12, state.data.total))} از {formatPersianNumber(state.data.total)}</span><button type="button" disabled={offset + 12 >= state.data.total} onClick={() => changePage(offset + 12)}>صفحهٔ بعد</button></nav>}</>}
   </section>;
 }
 

@@ -33,6 +33,11 @@ function renderPage(element) {
   return render(<MemoryRouter>{element}</MemoryRouter>);
 }
 
+async function submitEnrollmentRequest() {
+  fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "ارسال درخواست" }));
+}
+
 describe("public experience uses the real public HTTP contract", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -98,6 +103,26 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("فهرست عمومی در دسترس نیست");
     await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("search=unknown"), expect.any(Object)));
     expect(screen.queryByText("دورهٔ نمونه")).not.toBeInTheDocument();
+  });
+
+  it("reuses the real catalog inside the authenticated student shell with URL-backed provider filters", async () => {
+    publicRequest.mockImplementation((path) => path.startsWith("/categories")
+      ? Promise.resolve({ items: ["قرآن"] })
+      : Promise.resolve({ items: [{ id: COURSE_ID, title: "دورهٔ روخوانی", category: "قرآن", owner_type: "teacher", owner_name: "مربی نمونه", available_class_count: 1 }], total: 1, limit: 24, offset: 0 }));
+    render(<MemoryRouter initialEntries={["/__integration/g08-admin/student/discovery?provider=teacher&category=قرآن"]}>
+      <Routes><Route path="/__integration/g08-admin/student/discovery" element={<PublicCourseCatalogPage authenticated />} /></Routes>
+    </MemoryRouter>);
+    const heading = await screen.findByRole("heading", { name: "دوره‌ای برای مسیر شما" });
+    expect(heading).toBeInTheDocument();
+    // The wrapper establishes semantic public tokens for the authenticated version too.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(heading.closest(".public-experience")).toBeInTheDocument();
+    expect(screen.getByLabelText("ارائه‌دهنده")).toHaveValue("teacher");
+    expect(screen.getByRole("link", { name: /مشاهدهٔ جزئیات/ })).toHaveAttribute("href", `/__integration/g07-auth/student/discovery/courses/${COURSE_ID}`);
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("owner_type=teacher"), expect.any(Object)));
+    fireEvent.change(screen.getByLabelText("ارائه‌دهنده"), { target: { value: "institution" } });
+    await waitFor(() => expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("owner_type=institution"), expect.any(Object)));
   });
 
   it("keeps directory filters, result counts, and pagination connected to public endpoints", async () => {
@@ -273,6 +298,22 @@ describe("public experience uses the real public HTTP contract", () => {
     }
   );
 
+  it("requires an explicit confirmation, submits once, and links the resulting request to history", async () => {
+    publicRequest.mockResolvedValue(detailPayload());
+    enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
+    enrollmentApi.studentEnrollmentRequests.mockResolvedValue({ items: [] });
+    render(<MemoryRouter initialEntries={[`/courses/${COURSE_ID}?class=${CLASS_ID}`]}>
+      <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
+    </MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    expect(await screen.findByRole("dialog", { name: "درخواست ثبت‌نام در این کلاس؟" })).toHaveTextContent("ظرفیت کل: ۱۲ نفر");
+    expect(enrollmentApi.requestClassEnrollment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "ارسال درخواست" }));
+    expect(await screen.findByText("در انتظار بررسی")).toBeInTheDocument();
+    expect(enrollmentApi.requestClassEnrollment).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link", { name: "پیگیری درخواست‌ها" })).toHaveAttribute("href", "/__integration/g07-auth/student/requests");
+  });
+
   it("uses the student's actual selected-class request status in the route notice", async () => {
     publicRequest.mockResolvedValue(detailPayload());
     enrollmentApi.profile.mockResolvedValue({ primary_role: "student", approval_state: "not_required" });
@@ -290,7 +331,7 @@ describe("public experience uses the real public HTTP contract", () => {
     enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 409, code: "class_full" });
     renderPage(<PublicCourseDetailPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    await submitEnrollmentRequest();
     expect(await screen.findByText("ظرفیت این کلاس تکمیل شده است")).toBeInTheDocument();
     expect(enrollmentApi.studentEnrollmentRequests).toHaveBeenCalledTimes(1);
   });
@@ -304,7 +345,7 @@ describe("public experience uses the real public HTTP contract", () => {
     enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 409, code: "conflict" });
     renderPage(<PublicCourseDetailPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    await submitEnrollmentRequest();
     expect(await screen.findByText("در انتظار بررسی")).toBeInTheDocument();
     expect(screen.queryByText("ظرفیت این کلاس تکمیل شده است")).not.toBeInTheDocument();
   });
@@ -316,7 +357,7 @@ describe("public experience uses the real public HTTP contract", () => {
     enrollmentApi.requestClassEnrollment.mockRejectedValue({ status: 404, code: "not_found" });
     renderPage(<PublicCourseDetailPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    await submitEnrollmentRequest();
     expect(await screen.findByText("این کلاس دیگر در دسترس نیست")).toBeInTheDocument();
   });
 
@@ -331,7 +372,7 @@ describe("public experience uses the real public HTTP contract", () => {
       <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
     </MemoryRouter>);
 
-    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    await submitEnrollmentRequest();
     expect(await screen.findByText("ثبت درخواست تأیید نشد. ابتدا وضعیت درخواست را دوباره بررسی کنید.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "بررسی وضعیت" })).toBeInTheDocument();
     expect(screen.queryByText("ظرفیت این کلاس تکمیل شده است")).not.toBeInTheDocument();
@@ -348,7 +389,7 @@ describe("public experience uses the real public HTTP contract", () => {
       <Routes><Route path="/courses/:courseId" element={<PublicCourseDetailPage />} /></Routes>
     </MemoryRouter>);
 
-    fireEvent.click(await screen.findByRole("button", { name: /درخواست ثبت‌نام/ }));
+    await submitEnrollmentRequest();
     expect(await screen.findByText(/نتیجهٔ درخواست مشخص نیست/)).toBeInTheDocument();
     expect(enrollmentApi.requestClassEnrollment).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "بررسی وضعیت ثبت" }));

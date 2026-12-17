@@ -39,4 +39,25 @@ describe("Student enrollment workspace", () => {
     render(<MemoryRouter><StudentEnrollmentPage kind="requests" /></MemoryRouter>);
     expect(await screen.findByText("درخواستی ثبت نشده است")).toBeTruthy();
   });
+
+  it("shows rejection feedback only when supplied and links accepted requests to the authorized workspace", async () => {
+    api.studentEnrollmentRequests.mockResolvedValue({ items: [
+      { id: "r1", class_id: "class-rejected", course_id: "course-r", class_title: "کلاس ردشده", course_title: "روخوانی", status: "rejected", rejection_reason: "ظرفیت تکمیل شد", start_date: "2027-01-01", end_date: "2027-02-01" },
+      { id: "r2", class_id: "class-accepted", course_id: "course-a", class_title: "کلاس پذیرفته‌شده", course_title: "تجوید", status: "approved", start_date: "2027-01-01", end_date: "2027-02-01" },
+    ] });
+    render(<MemoryRouter><StudentEnrollmentPage kind="requests" /></MemoryRouter>);
+    expect(await screen.findByText("دلیل رد: ظرفیت تکمیل شد")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ورود به کلاس" })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-accepted");
+  });
+
+  it("formats legacy weekly schedules without exposing undefined fields", async () => {
+    api.studentEnrollmentRequests.mockResolvedValue({ items: [{
+      id: "legacy-request", class_id: "legacy-class", course_id: "legacy-course", class_title: "کلاس نمونه",
+      status: "pending", start_date: "2027-01-01", end_date: "2027-02-01",
+      weekly_schedule: [{ day: "saturday", start: "10:00", end: "11:00" }],
+    }] });
+    render(<MemoryRouter><StudentEnrollmentPage kind="requests" /></MemoryRouter>);
+    expect(await screen.findByText(/شنبه · ۱۰:۰۰ تا ۱۱:۰۰/)).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+  });
 });

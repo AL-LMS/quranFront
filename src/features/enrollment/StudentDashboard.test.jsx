@@ -5,7 +5,7 @@ import { ThemeProvider } from "../../design-system/ThemeProvider";
 import StudentDashboard from "./StudentDashboard";
 
 const api = vi.hoisted(() => ({
-  studentWorkspace: vi.fn(), studentAssignmentSummary: vi.fn(), studentExamSummary: vi.fn(), studentAttendance: vi.fn(), notifications: vi.fn(),
+  studentWorkspace: vi.fn(), studentAssignmentSummary: vi.fn(), studentExamSummary: vi.fn(), studentAttendance: vi.fn(), notifications: vi.fn(), studentEnrollmentRequests: vi.fn(),
 }));
 vi.mock("../authV2/greenfield07HttpApi", () => ({
   createGreenfield07HttpApi: () => api,
@@ -33,6 +33,7 @@ describe("Student learning dashboard", () => {
     api.studentExamSummary.mockResolvedValue({ available: 1, upcoming: 2, results: 1 });
     api.studentAttendance.mockResolvedValue({ summary: { present: 2, late: 1, absent: 0, unrecorded: 3 } });
     api.notifications.mockResolvedValue({ items: [{ id: "notice-1", class_id: "class-1", title: "محتوای تازه", body: "یک منبع آموزشی منتشر شد.", created_at: "2026-12-15T10:00:00Z" }] });
+    api.studentEnrollmentRequests.mockResolvedValue({ items: [] });
   });
 
   it("renders real student-scoped actions, upcoming sessions and published report cards", async () => {
@@ -40,7 +41,7 @@ describe("Student learning dashboard", () => {
     expect(await screen.findByRole("heading", { name: "خوش آمدید، آوا" })).toBeInTheDocument();
     expect(await screen.findByText("جلسهٔ آینده")).toBeInTheDocument();
     expect(screen.getByText("۱۸٫۵ از ۲۰")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /ورود به کلاس/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1");
+    expect(screen.getByRole("link", { name: /ادامهٔ یادگیری/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1");
     expect(screen.getByRole("link", { name: /جلسهٔ آینده/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1?tab=sessions");
     expect(screen.getByRole("link", { name: /کارنامهٔ نسخهٔ ۲/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1?tab=gradebook");
     expect(screen.getByRole("link", { name: /محتوای تازه/ })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-1");
@@ -52,16 +53,18 @@ describe("Student learning dashboard", () => {
     expect(screen.getByText(/پیشرفت ذخیره‌شدهٔ مطالعه/)).toBeInTheDocument();
   });
 
-  it("shows clear empty states without presenting missing progress as zero", async () => {
+  it("shows focused onboarding for a zero-enrollment student without irrelevant zero summaries", async () => {
     api.studentWorkspace.mockResolvedValue({ class_count: 0, items: [], upcoming_sessions: [], recent_report_cards: [] });
     api.studentAssignmentSummary.mockResolvedValue({ available: 0, needs_work: 0 });
     api.studentExamSummary.mockResolvedValue({ available: 0, upcoming: 0, results: 0 });
     api.studentAttendance.mockResolvedValue({ summary: { present: 0, late: 0, absent: 0, unrecorded: 0 } });
     api.notifications.mockResolvedValue({ items: [] });
     renderDashboard();
-    expect(await screen.findByText("هنوز کلاسی ندارید")).toBeInTheDocument();
-    expect(screen.getByText("جلسهٔ آینده‌ای ثبت نشده است")).toBeInTheDocument();
-    expect(screen.getByText("کارنامهٔ منتشرشده‌ای ندارید")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "برای آغاز، یک دورهٔ مناسب پیدا کنید" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "جست‌وجوی دوره‌ها" })).toHaveAttribute("href", "/__integration/g07-auth/student/discovery");
+    expect(screen.queryByRole("region", { name: "خلاصهٔ یادگیری" })).not.toBeInTheDocument();
+    expect(screen.queryByText("جلسهٔ آینده‌ای ثبت نشده است")).not.toBeInTheDocument();
+    expect(screen.queryByText("کارنامهٔ منتشرشده‌ای ندارید")).not.toBeInTheDocument();
     expect(screen.getByText("اعلان تازه‌ای ندارید")).toBeInTheDocument();
     expect(screen.queryByText(/درصد پیشرفت/)).not.toBeInTheDocument();
   });
