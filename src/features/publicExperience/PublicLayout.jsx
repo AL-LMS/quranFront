@@ -7,7 +7,7 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
-import { publicAuthRoot } from "./publicExperienceGate";
+import { clearPublicMetadata, publicAuthRoot, publicIndexingEnabled } from "./publicExperienceGate";
 import "../../design-system/alLmsDesignSystem.css";
 import "./publicExperience.css";
 
@@ -49,21 +49,31 @@ function PublicMetadata({ metadata }) {
   const title = metadata?.title || defaults.title;
   const description = String(metadata?.description || defaults.description).slice(0, 280);
   const origin = configuredPublicOrigin();
+  const indexable = publicIndexingEnabled({
+    mode: import.meta.env.MODE,
+    publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+    indexingFlag: import.meta.env.VITE_ENABLE_PUBLIC_INDEXING,
+    publicSiteUrl: import.meta.env.VITE_PUBLIC_SITE_URL,
+  }) && metadata?.indexable !== false;
   useEffect(() => {
     document.title = title;
     setMeta("description", description);
-    setMeta("robots", "index,follow,max-image-preview:large");
-    setMeta("og:title", title, true);
-    setMeta("og:description", description, true);
-    setMeta("og:type", "website", true);
-    setMeta("og:locale", "fa_IR", true);
-    setMeta("og:url", origin ? `${origin}${location.pathname}` : "", true);
+    setMeta("robots", indexable ? "index,follow,max-image-preview:large" : "noindex,nofollow");
+    if (indexable) {
+      setMeta("og:title", title, true);
+      setMeta("og:description", description, true);
+      setMeta("og:type", "website", true);
+      setMeta("og:locale", "fa_IR", true);
+      setMeta("og:url", origin ? `${origin}${location.pathname}` : "", true);
+    } else {
+      clearPublicMetadata(document);
+    }
     let canonical = document.head.querySelector('link[rel="canonical"]');
-    if (origin) {
+    if (indexable && origin) {
       if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
       canonical.href = `${origin}${location.pathname}`;
     } else canonical?.remove();
-  }, [title, description, origin, location.pathname]);
+  }, [title, description, origin, indexable, location.pathname]);
   return null;
 }
 

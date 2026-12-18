@@ -84,7 +84,7 @@ import {
   PublicAboutPage,
   PublicHelpPage,
 } from "./features/publicExperience/PublicExperience";
-import { publicAccountRoutesEnabled, publicExperienceEnabled, shouldNoindexPath } from "./features/publicExperience/publicExperienceGate";
+import { clearPublicMetadata, isPublicExperiencePath, publicAccountRoutesEnabled, publicExperienceEnabled, publicIndexingEnabled } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -200,14 +200,24 @@ function App() {
   const location = useLocation();
   const { user } = useAuth();
   useEffect(() => {
-    const privateRoute = shouldNoindexPath(location.pathname);
-    let robots = document.head.querySelector('meta[name="robots"]');
-    if (!robots) {
-      robots = document.createElement("meta");
-      robots.name = "robots";
-      document.head.appendChild(robots);
+    const indexingAllowed = publicIndexingEnabled({
+      mode: import.meta.env.MODE,
+      publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+      indexingFlag: import.meta.env.VITE_ENABLE_PUBLIC_INDEXING,
+      publicSiteUrl: import.meta.env.VITE_PUBLIC_SITE_URL,
+    });
+    if (!indexingAllowed || !isPublicExperiencePath(location.pathname)) {
+      let robots = document.head.querySelector('meta[name="robots"]');
+      if (!robots) {
+        robots = document.createElement("meta");
+        robots.name = "robots";
+        document.head.appendChild(robots);
+      }
+      robots.content = "noindex,nofollow";
+      clearPublicMetadata(document);
+      document.head.querySelector('meta[name="description"]')?.remove();
+      if (!isPublicExperiencePath(location.pathname)) document.title = "حساب کاربری | دارالقرآن";
     }
-    robots.content = privateRoute ? "noindex,nofollow" : "index,follow,max-image-preview:large";
   }, [location.pathname]);
   const showCatalogPreview = catalogPreviewEnabled({
     dev: import.meta.env.DEV,

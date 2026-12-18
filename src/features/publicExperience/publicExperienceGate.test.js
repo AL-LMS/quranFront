@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authenticatedRootFromPathname, publicAccountRoutesEnabled, publicAuthRoot, publicExperienceEnabled, shouldNoindexPath } from "./publicExperienceGate";
+import { authenticatedRootFromPathname, clearPublicMetadata, publicAccountRoutesEnabled, publicAuthRoot, publicExperienceEnabled, shouldNoindexPath } from "./publicExperienceGate";
 
 describe("public experience route gate", () => {
   it("requires explicit rollout opt-in independently of build mode", () => {
@@ -33,5 +33,12 @@ describe("public experience route gate", () => {
     for (const path of ["/", "/courses", "/courses/abc", "/teachers/slug", "/institutions/slug", "/about", "/help"]) {
       expect(shouldNoindexPath(path)).toBe(false);
     }
+  });
+
+  it("clears stale canonical and Open Graph metadata when entering a private route", () => {
+    document.head.innerHTML = '<link rel="canonical" href="https://public.example/courses/one"><meta property="og:title" content="Public course"><meta property="og:url" content="https://public.example/courses/one"><meta name="description" content="Private route description">';
+    clearPublicMetadata(document);
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.head.querySelectorAll('meta[property^="og:"]')).toHaveLength(0);
   });
 });

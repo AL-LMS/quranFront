@@ -490,7 +490,8 @@ describe("public navigation accessibility", () => {
     expect(skipLink.compareDocumentPosition(firstNavLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await waitFor(() => expect(document.title).toContain("راهنما"));
     // eslint-disable-next-line testing-library/no-node-access
-    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "index,follow,max-image-preview:large");
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex,nofollow");
+    // Local test builds must keep public pages non-indexable.
     // eslint-disable-next-line testing-library/no-node-access
     expect(document.head.querySelector('meta[name="description"]')?.content).toContain("درخواست ثبت‌نام");
     // eslint-disable-next-line testing-library/no-node-access

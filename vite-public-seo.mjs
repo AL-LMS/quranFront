@@ -1,9 +1,12 @@
 function validPublicOrigin(value) {
   try {
     const url = new URL(value || "");
-    return url.protocol === "https:" && !url.pathname.replace(/\/$/, "") && !url.search && !url.hash
-      ? url.origin
-      : "";
+    const host = url.hostname.toLowerCase();
+    const localHost = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".test") || host.endsWith(".invalid") || host.endsWith(".example") ||
+      host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+    return url.protocol === "https:" && !localHost && !url.pathname.replace(/\/$/, "") && !url.search && !url.hash
+      ? url.origin : "";
   } catch {
     return "";
   }
@@ -12,6 +15,7 @@ function validPublicOrigin(value) {
 export function publicRobotsText({ publicSiteUrl, enabled }) {
   if (enabled !== true) return "User-agent: *\nDisallow: /\n";
   const origin = validPublicOrigin(publicSiteUrl);
+  if (!origin) return "User-agent: *\nDisallow: /\n";
   const lines = [
     "User-agent: *",
     "Allow: /",
@@ -54,4 +58,9 @@ export function publicSeoFilesPlugin(options) {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: content });
     },
   };
+}
+
+export function publicIndexingAllowed({ command, mode, publicExperienceFlag, indexingFlag, publicSiteUrl }) {
+  return command === "build" && mode === "production" && publicExperienceFlag === "true" &&
+    indexingFlag === "true" && Boolean(validPublicOrigin(publicSiteUrl));
 }

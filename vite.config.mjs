@@ -16,7 +16,7 @@ import { M3_AUTH_V2_PREFIX, m3SyntheticAuthPreview } from "./vite-m3-auth-previe
 import { PILOT_ACCESS_PREFIX, pilotAccessTarget, rewritePilotAccessPath } from "./vite-pilot01-access.mjs";
 import { greenfield07HttpAuth } from "./vite-g07-auth.mjs";
 import { greenfield08AdminHttp } from "./vite-g08-admin.mjs";
-import { publicSeoFilesPlugin } from "./vite-public-seo.mjs";
+import { publicIndexingAllowed, publicSeoFilesPlugin } from "./vite-public-seo.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -60,6 +60,13 @@ export default defineConfig(({ mode, command }) => {
   const publicSiteUrl = env.VITE_PUBLIC_SITE_URL || (g08AdminHttp
     ? `https://127.0.0.1:${g08AdminHttp.frontendPort}`
     : "");
+  const publicIndexing = publicIndexingAllowed({
+    command,
+    mode,
+    publicExperienceFlag: env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+    indexingFlag: env.VITE_ENABLE_PUBLIC_INDEXING,
+    publicSiteUrl: env.VITE_PUBLIC_SITE_URL,
+  });
   const pilotTarget = pilotAccessTarget({ command, mode, env });
   const pilot04AuthEnabled = command === "serve" && mode === "development" && env.VITE_ENABLE_PILOT04_AUTH === "true";
 
@@ -130,15 +137,14 @@ export default defineConfig(({ mode, command }) => {
       legacyJsxInJs,
       react(),
       publicSeoFilesPlugin({
-        publicSiteUrl: env.VITE_PUBLIC_SITE_URL || (g08AdminHttp
-          ? `https://127.0.0.1:${g08AdminHttp.frontendPort}`
-          : undefined),
-        enabled: env.VITE_ENABLE_PUBLIC_EXPERIENCE === "true",
+        publicSiteUrl: env.VITE_PUBLIC_SITE_URL,
+        enabled: publicIndexing,
       }),
       ...(localDemoAuthEnabled ? [localDemoInboxBlockerPlugin()] : []),
     ],
     define: {
       "import.meta.env.VITE_PUBLIC_SITE_URL": JSON.stringify(publicSiteUrl),
+      "import.meta.env.VITE_ENABLE_PUBLIC_INDEXING": JSON.stringify(publicIndexing ? "true" : "false"),
     },
     optimizeDeps: { esbuildOptions: legacyJsxEsbuildOptions },
     server: {

@@ -74,7 +74,7 @@ export function PublicHomePage() {
     const query = courseSearch.trim();
     navigate(query ? `/courses?search=${encodeURIComponent(query)}` : "/courses");
   }
-  return <PublicLayout>
+  return <PublicLayout metadata={{ indexable: !categories.loading && !categories.error && !courses.loading && !courses.error && !teachers.loading && !teachers.error && !institutions.loading && !institutions.error }}>
     <section className="public-hero"><div className="public-hero-inner">
       <div className="public-hero-copy"><span className="public-eyebrow public-hero-eyebrow">مسیر تازه‌ای برای یادگیری</span>
         <h1>راهی روشن برای<br /><em>یادگیریِ قرآن</em></h1>
@@ -290,7 +290,7 @@ export function PublicCourseCatalogPage({ authenticated = false }) {
       </PublicEmpty>
     )}
   </div>;
-  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout>{content}</PublicLayout>;
+  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={{ indexable: Boolean(resource.data) && !resource.error }}>{content}</PublicLayout>;
 }
 
 export function PublicCourseDetailPage({ authenticated = false }) {
@@ -528,19 +528,25 @@ export function PublicCourseDetailPage({ authenticated = false }) {
       })()}
     </>}
   </div>;
-  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={resource.data ? {
-    title: `${resource.data.title} | دارالقرآن`,
-    description: resource.data.public_summary || `اطلاعات عمومی دورهٔ ${resource.data.title} و کلاس‌های زمان‌بندی‌شدهٔ آن را بررسی کنید.`,
-  } : undefined}>{content}</PublicLayout>;
+  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={{
+    indexable: Boolean(resource.data) && !resource.error,
+    ...(resource.data ? {
+      title: `${resource.data.title} | دارالقرآن`,
+      description: resource.data.public_summary || `اطلاعات عمومی دورهٔ ${resource.data.title} و کلاس‌های زمان‌بندی‌شدهٔ آن را بررسی کنید.`,
+    } : {}),
+  }}>{content}</PublicLayout>;
 }
 function PublicProfilePage({ kind }) {
   const { slug } = useParams(); const [retry, setRetry] = useRetryKey();
   const profile = usePublicResource(`/${kind}s/${encodeURIComponent(slug)}?retry=${retry}`);
   const teacher = kind === "teacher";
-  return <PublicLayout metadata={profile.data ? {
-    title: `${profile.data.display_name} | ${teacher ? "مربی" : "مؤسسه"} | دارالقرآن`,
-    description: profile.data.summary || profile.data.tagline || `پروفایل عمومی ${teacher ? "مربی" : "مؤسسه"} و دوره‌های تأییدشدهٔ آن را ببینید.`,
-  } : undefined}><div className="public-container public-page-space">
+  return <PublicLayout metadata={{
+    indexable: Boolean(profile.data) && !profile.error,
+    ...(profile.data ? {
+      title: `${profile.data.display_name} | ${teacher ? "مربی" : "مؤسسه"} | دارالقرآن`,
+      description: profile.data.summary || profile.data.tagline || `پروفایل عمومی ${teacher ? "مربی" : "مؤسسه"} و دوره‌های تأییدشدهٔ آن را ببینید.`,
+    } : {}),
+  }}><div className="public-container public-page-space">
     {profile.loading ? <PublicLoading rows={1} /> : profile.error ? profile.status === 404 ? <PublicEmpty title="این صفحهٔ عمومی پیدا نشد." action={<Link className="public-button public-button-outline" to={`/${kind}s`}>بازگشت به فهرست</Link>} /> : <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to={`/${kind}s`}>بازگشت به فهرست {teacher ? "مربیان" : "مؤسسه‌ها"}</Link>
       <section className={`public-profile-hero${teacher ? " is-teacher" : " is-institution"}`}>
@@ -610,7 +616,7 @@ function PublicDirectoryPage({ kind }) {
   function page(nextOffset) { const next = new URLSearchParams(params); next.set("offset", String(Math.max(0, nextOffset))); setParams(next); }
   const start = total === 0 ? 0 : offset + 1;
   const end = Math.min(offset + limit, total);
-  return <PublicLayout><div className="public-container public-page-space public-directory-page">
+  return <PublicLayout metadata={{ indexable: Boolean(resource.data) && !resource.error }}><div className="public-container public-page-space public-directory-page">
     <header className="public-page-intro public-directory-intro"><span className="public-eyebrow">فهرست عمومی دارالقرآن</span><h1>{heading}</h1><p>پروفایل‌های تأییدشده و اطلاعات عمومی منتشرشده را جست‌وجو کنید.</p></header>
     <section className="public-directory-controls" aria-label={`جست‌وجوی ${title}`}>
       <form className="public-search-bar public-directory-search" onSubmit={submit} role="search"><SearchRounded aria-hidden="true" /><input aria-label={`جست‌وجو در ${title}`} value={input} onChange={(event) => setInput(event.target.value)} placeholder={teacher ? "نام، موضوع یا دسته‌بندی مربی" : "نام، موضوع یا دسته‌بندی مؤسسه"} /><button className="public-button" type="submit">جست‌وجو</button></form>
