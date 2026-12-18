@@ -528,13 +528,19 @@ export function PublicCourseDetailPage({ authenticated = false }) {
       })()}
     </>}
   </div>;
-  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout>{content}</PublicLayout>;
+  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={resource.data ? {
+    title: `${resource.data.title} | دارالقرآن`,
+    description: resource.data.public_summary || `اطلاعات عمومی دورهٔ ${resource.data.title} و کلاس‌های زمان‌بندی‌شدهٔ آن را بررسی کنید.`,
+  } : undefined}>{content}</PublicLayout>;
 }
 function PublicProfilePage({ kind }) {
   const { slug } = useParams(); const [retry, setRetry] = useRetryKey();
   const profile = usePublicResource(`/${kind}s/${encodeURIComponent(slug)}?retry=${retry}`);
   const teacher = kind === "teacher";
-  return <PublicLayout><div className="public-container public-page-space">
+  return <PublicLayout metadata={profile.data ? {
+    title: `${profile.data.display_name} | ${teacher ? "مربی" : "مؤسسه"} | دارالقرآن`,
+    description: profile.data.summary || profile.data.tagline || `پروفایل عمومی ${teacher ? "مربی" : "مؤسسه"} و دوره‌های تأییدشدهٔ آن را ببینید.`,
+  } : undefined}><div className="public-container public-page-space">
     {profile.loading ? <PublicLoading rows={1} /> : profile.error ? profile.status === 404 ? <PublicEmpty title="این صفحهٔ عمومی پیدا نشد." action={<Link className="public-button public-button-outline" to={`/${kind}s`}>بازگشت به فهرست</Link>} /> : <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to={`/${kind}s`}>بازگشت به فهرست {teacher ? "مربیان" : "مؤسسه‌ها"}</Link>
       <section className={`public-profile-hero${teacher ? " is-teacher" : " is-institution"}`}>

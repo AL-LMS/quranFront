@@ -2,7 +2,7 @@ import { CacheProvider } from "@emotion/react";
 import { prefixer } from "stylis";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import createCache from "@emotion/cache";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import rtlPlugin from "stylis-plugin-rtl";
 import Navbar from "./layouts/site/Navbar";
 import { ToastContainer } from "react-toastify";
@@ -84,7 +84,7 @@ import {
   PublicAboutPage,
   PublicHelpPage,
 } from "./features/publicExperience/PublicExperience";
-import { publicAccountRoutesEnabled, publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
+import { publicAccountRoutesEnabled, publicExperienceEnabled, shouldNoindexPath } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -199,6 +199,16 @@ const cacheRtl = createCache({
 function App() {
   const location = useLocation();
   const { user } = useAuth();
+  useEffect(() => {
+    const privateRoute = shouldNoindexPath(location.pathname);
+    let robots = document.head.querySelector('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      document.head.appendChild(robots);
+    }
+    robots.content = privateRoute ? "noindex,nofollow" : "index,follow,max-image-preview:large";
+  }, [location.pathname]);
   const showCatalogPreview = catalogPreviewEnabled({
     dev: import.meta.env.DEV,
     flag: import.meta.env.VITE_ENABLE_CATALOG_UI_PREVIEW,

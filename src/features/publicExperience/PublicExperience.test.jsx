@@ -482,6 +482,21 @@ describe("public navigation accessibility", () => {
     expect(menuButton).toHaveFocus();
   });
 
+  it("sets descriptive public metadata and exposes a keyboard skip link", async () => {
+    renderShell("/help");
+    const skipLink = await screen.findByRole("link", { name: "رفتن به محتوای اصلی" });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    const firstNavLink = within(screen.getByRole("navigation", { name: "ناوبری عمومی" })).getAllByRole("link")[0];
+    expect(skipLink.compareDocumentPosition(firstNavLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(document.title).toContain("راهنما"));
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "index,follow,max-image-preview:large");
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.head.querySelector('meta[name="description"]')?.content).toContain("درخواست ثبت‌نام");
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
   it("replaces public login actions with the role-authorized dashboard link for a verified session", async () => {
     enrollmentApi.profile.mockResolvedValue({ primary_role: "institution", approval_state: "approved" });
     renderShell();

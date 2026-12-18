@@ -978,3 +978,30 @@
 @media (prefers-reduced-motion: reduce) {
   .public-course-art *, .public-profile-hero *, .public-faq-item * { animation: none !important; transition: none !important; }
 }
+
+/* Phase 3 keyboard and mobile polish. */
+.al-skip-to-content {
+  position: fixed;
+  z-index: 3000;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  transform: translateY(-160%);
+  padding: 11px 16px;
+  border: 2px solid var(--public-color-gold, #ad8b4e);
+  border-radius: 12px;
+  color: var(--public-color-text, #28264c);
+  background: var(--public-color-surface, #fff);
+  box-shadow: 0 8px 26px rgb(22 18 61 / 18%);
+  font-weight: 850;
+}
+.al-skip-to-content:focus { transform: translateY(0); outline: 3px solid var(--public-brand, #5146c5); outline-offset: 3px; }
+.public-main:focus { outline: none; }
+@media (max-width: 640px) {
+  .public-footer { padding-block: 22px 12px; }
+  .public-footer-inner { gap: 16px 13px; }
+  .public-footer-brand-block > p { margin-top: 8px; font-size: 12px; line-height: 1.7; }
+  .public-footer-nav, .public-footer-account { gap: 3px; font-size: 12px; }
+  .public-footer-nav > span { font-size: 12px; }
+  .public-footer-nav a, .public-footer-account a { min-height: 32px; }
+  .public-footer-bottom { margin-top: 16px; padding-top: 11px; font-size: 10px; }
+}

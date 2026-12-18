@@ -67,6 +67,7 @@ export function AuthShell({
 }) {
   return (
     <div className="m3-preview m3-auth-screen" lang="fa" dir="rtl">
+      <a className="al-skip-to-content" href="#main-content">رفتن به محتوای اصلی</a>
       <header className="m3-topbar">
         <Link className="m3-topbar-brand" to="/" aria-label="دارالقرآن — صفحهٔ اصلی"><Brand /></Link>
         <div className="m3-topbar-actions">
@@ -76,7 +77,7 @@ export function AuthShell({
         </div>
       </header>
       <div className="m3-auth-layout">
-        <div className="m3-auth-content">
+        <div className="m3-auth-content" id="main-content" tabIndex={-1}>
           <div className="m3-auth-panel">
             <div className="m3-auth-eyebrow"><span /> {eyebrow}</div>
             <h1>{title}</h1>

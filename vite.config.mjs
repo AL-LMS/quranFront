@@ -16,6 +16,7 @@ import { M3_AUTH_V2_PREFIX, m3SyntheticAuthPreview } from "./vite-m3-auth-previe
 import { PILOT_ACCESS_PREFIX, pilotAccessTarget, rewritePilotAccessPath } from "./vite-pilot01-access.mjs";
 import { greenfield07HttpAuth } from "./vite-g07-auth.mjs";
 import { greenfield08AdminHttp } from "./vite-g08-admin.mjs";
+import { publicSeoFilesPlugin } from "./vite-public-seo.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -56,6 +57,9 @@ export default defineConfig(({ mode, command }) => {
   const m3AuthPreview = m3SyntheticAuthPreview({ command, mode, env });
   const g07HttpAuth = greenfield07HttpAuth({ command, mode, env });
   const g08AdminHttp = greenfield08AdminHttp({ command, mode, env });
+  const publicSiteUrl = env.VITE_PUBLIC_SITE_URL || (g08AdminHttp
+    ? `https://127.0.0.1:${g08AdminHttp.frontendPort}`
+    : "");
   const pilotTarget = pilotAccessTarget({ command, mode, env });
   const pilot04AuthEnabled = command === "serve" && mode === "development" && env.VITE_ENABLE_PILOT04_AUTH === "true";
 
@@ -125,8 +129,17 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       legacyJsxInJs,
       react(),
+      publicSeoFilesPlugin({
+        publicSiteUrl: env.VITE_PUBLIC_SITE_URL || (g08AdminHttp
+          ? `https://127.0.0.1:${g08AdminHttp.frontendPort}`
+          : undefined),
+        enabled: env.VITE_ENABLE_PUBLIC_EXPERIENCE === "true",
+      }),
       ...(localDemoAuthEnabled ? [localDemoInboxBlockerPlugin()] : []),
     ],
+    define: {
+      "import.meta.env.VITE_PUBLIC_SITE_URL": JSON.stringify(publicSiteUrl),
+    },
     optimizeDeps: { esbuildOptions: legacyJsxEsbuildOptions },
     server: {
       host: pilot04AuthEnabled || m3AuthPreview || g07HttpAuth || g08AdminHttp || localDemoAuthEnabled || m5DemoTarget || m5UuidTarget || m6Target

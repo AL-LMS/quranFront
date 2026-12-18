@@ -1,0 +1,57 @@
+function validPublicOrigin(value) {
+  try {
+    const url = new URL(value || "");
+    return url.protocol === "https:" && !url.pathname.replace(/\/$/, "") && !url.search && !url.hash
+      ? url.origin
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+export function publicRobotsText({ publicSiteUrl, enabled }) {
+  if (enabled !== true) return "User-agent: *\nDisallow: /\n";
+  const origin = validPublicOrigin(publicSiteUrl);
+  const lines = [
+    "User-agent: *",
+    "Allow: /",
+    "Disallow: /account",
+    "Disallow: /panel/",
+    "Disallow: /dashboard/",
+    "Disallow: /admin/",
+    "Disallow: /teacher/",
+    "Disallow: /student/",
+    "Disallow: /institution/",
+    "Disallow: /__integration/",
+    "Disallow: /__preview/",
+    "Disallow: /__pilot",
+    "Disallow: /local-demo/",
+    "Disallow: /api/",
+    "Disallow: /login",
+    "Disallow: /signup",
+    "Disallow: /confirm-phone",
+    "Disallow: /send-otp",
+    "Disallow: /check-otp",
+  ];
+  if (origin) lines.push(`Sitemap: ${origin}/api/v2/public/sitemap.xml`);
+  return `${lines.join("\n")}\n`;
+}
+
+export function publicSeoFilesPlugin(options) {
+  const content = publicRobotsText(options);
+  return {
+    name: "al-lms-public-seo-files",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split("?", 1)[0] !== "/robots.txt") return next();
+        response.statusCode = 200;
+        response.setHeader("Content-Type", "text/plain; charset=utf-8");
+        response.setHeader("X-Robots-Tag", "noindex");
+        response.end(content);
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: content });
+    },
+  };
+}
