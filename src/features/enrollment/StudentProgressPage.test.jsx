@@ -28,6 +28,14 @@ describe("Student progress and released learning evidence", () => {
     expect(screen.getByRole("link", { name: "بررسی تکلیف‌ها و آزمون‌های پیش‌رو" })).toHaveAttribute("href", "/__integration/g07-auth/student/activities?view=actionable");
   });
 
+  it("isolates released 20-point scores in Persian reading order", async () => {
+    api.studentAnalytics.mockResolvedValue({ ...analytics, metrics: { ...analytics.metrics, academic_score_20: "17.4" }, classes: [{ ...analytics.classes[0], academic_score_20: "17.4", grade_status: "graded" }] });
+    renderAt();
+    const scores = await screen.findAllByText(/۱۷٫۴ از ۲۰/);
+    expect(scores.length).toBeGreaterThan(0);
+    expect(scores[0]).toHaveAttribute("dir", "rtl");
+  });
+
   it("loads only released activity records and deep-links to the authorized class feedback", async () => {
     renderAt("/student/progress?tab=results&class_id=class-a");
     expect(await screen.findByRole("heading", { name: "نتیجه‌ها و بازخوردها" })).toBeTruthy();

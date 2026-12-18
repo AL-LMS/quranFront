@@ -260,6 +260,22 @@ describe("Learning Workspace screens", () => {
     expect(api.teacherExamAudioUrl).toHaveBeenCalledWith("class-a", "exam-a", "attempt-a", "question-a");
   });
 
+  it("shows the student's released exam score and feedback with a clear denominator", async () => {
+    api.studentClassExams.mockResolvedValue({ items: [{ id: "exam-result", title: "آزمون تجوید", status: "published", results_published: true, opens_at: "2027-01-01T10:00:00Z", closes_at: "2027-01-02T10:00:00Z", duration_minutes: 20, attempt_id: "attempt-result", attempt_status: "graded", question_count: 1 }] });
+    api.studentExamResult.mockResolvedValue({ exam_title: "آزمون تجوید", score: "17.4", questions: [{ prompt: "پرسش نمونه", points: "20", awarded_score: "17.4", feedback: "پاسخ خوبی بود" }] });
+    renderAt("/student/classes/class-a?tab=exams", null);
+    fireEvent.click(await screen.findByRole("button", { name: "مشاهدهٔ نتیجه" }));
+    expect(await screen.findAllByText(/۱۷٫۴ از ۲۰/)).toHaveLength(2);
+    expect(screen.getByText(/پاسخ خوبی بود/)).toBeInTheDocument();
+    expect(api.studentExamResult).toHaveBeenCalledWith("exam-result");
+  });
+
+  it("shows a released zero assignment score instead of hiding it", async () => {
+    api.studentAssignments.mockResolvedValue({ items: [{ assignment_id: "assignment-zero", title: "تمرین صفر", instructions: "بازخورد ثبت‌شده", deadline: "2027-01-03T10:00:00Z", max_score: "20", score: "0", status: "published" }] });
+    renderAt("/student/classes/class-a?tab=assignments", null);
+    expect((await screen.findAllByText(/۰ از ۲۰/)).length).toBeGreaterThan(0);
+  });
+
   it("loads protected material audio duration and playback position without retaining a pooled event", async () => {
     api.studentSessionMaterials.mockResolvedValue({ items: [{ material_id: "material-a", kind: "audio", title: "نمونهٔ صوتی", has_file: true, filename: "sample.wav" }] });
     renderAt("/student/classes/class-a?tab=materials", <StudentClassWorkspace />);

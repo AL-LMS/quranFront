@@ -201,8 +201,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     renderAt("/__integration/g07-auth/student/profile");
     await screen.findByRole("heading", { name: "پروفایل من" });
     expect(screen.getByLabelText("نام نمایشی (اختیاری)")).toHaveValue("");
-    expect(screen.getByText("ثبت نشده · اختیاری")).toBeInTheDocument();
     expect(screen.getByText(/بر فعال‌بودن حساب یا دسترسی شما اثری ندارد/)).toBeInTheDocument();
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ذخیرهٔ پروفایل" })).toBeDisabled();
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });

@@ -152,14 +152,11 @@ export function StudentProfilePage() {
   }
   if (profile.loading) return <section className="student-profile-page" dir="rtl"><p role="status">در حال دریافت پروفایل…</p></section>;
   if (profile.error) return <section className="student-profile-page" dir="rtl"><h1>پروفایل من</h1><p role="alert">{profile.error}</p></section>;
-  const complete = Boolean(profile.displayName.trim());
   return <section className="student-profile-page" dir="rtl" lang="fa">
     <span className="g08-kicker">فضای قرآن‌آموزی</span>
     <h1>پروفایل من</h1>
     <p className="student-profile-intro">ثبت نام نمایشی اختیاری است. در صورت ثبت، این نام در فهرست کلاس‌هایی که عضو آن‌ها هستید نمایش داده می‌شود و بر فعال‌بودن حساب یا دسترسی شما اثری ندارد.</p>
     <article className="student-profile-card">
-      <div className="student-profile-progress-head"><div><span className="g08-kicker">وضعیت نام نمایشی</span><strong>{complete ? "ثبت‌شده" : "ثبت نشده · اختیاری"}</strong></div><b>{complete ? "ثبت شده" : "اختیاری"}</b></div>
-      <div className="student-profile-progress" role="meter" aria-label="وضعیت نام نمایشی اختیاری" aria-valuemin={0} aria-valuemax={1} aria-valuenow={complete ? 1 : 0}><span style={{ width: complete ? "100%" : "0%" }} /></div>
       <form className="student-profile-form" onSubmit={save} noValidate>
         <label htmlFor="student-profile-display-name">نام نمایشی <span>(اختیاری)</span></label>
         <input id="student-profile-display-name" autoComplete="nickname" maxLength={80} value={profile.displayName}

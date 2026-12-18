@@ -21,3 +21,4 @@
 .al-stat-gold .al-stat-icon{color:var(--al-color-gold);background:var(--al-color-gold-soft)}
 .al-stat-success .al-stat-icon{color:var(--al-color-success);background:var(--al-color-success-soft)}
 @media(max-width:700px){.al-stat-card{min-height:122px;padding:14px}.al-stat-card strong{font-size:clamp(27px,7vw,34px)}.al-stat-label{font-size:12px}}
+.al-score-value{unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}.al-score-value bdi{direction:rtl;unicode-bidi:isolate}

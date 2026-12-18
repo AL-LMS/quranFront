@@ -4,6 +4,7 @@ import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 import EventAvailableOutlined from "@mui/icons-material/EventAvailableOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import GradeOutlined from "@mui/icons-material/GradeOutlined";
+import ScoreValue from "../../design-system/ScoreValue";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import RecordVoiceOverOutlined from "@mui/icons-material/RecordVoiceOverOutlined";
@@ -16,7 +17,6 @@ import "./studentDashboard.css";
 const api = createGreenfield07HttpApi();
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const numberFa = new Intl.NumberFormat("fa-IR");
-const scoreFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
 const numberText = (value) => Number.isInteger(Number(value)) && Number(value) >= 0 ? numberFa.format(Number(value)) : "—";
 
 function useResource(loader, dependencies = []) {
@@ -166,7 +166,7 @@ export default function StudentDashboard() {
         <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">نتیجه‌های منتشرشده</span><h2 id="student-results-title">کارنامه‌های من</h2></div><span className="student-dashboard-result-count"><GradeOutlined aria-hidden="true" />{numberText(cards.length)} مورد اخیر</span></header>
         {cards.length ? <div className="student-dashboard-results">{cards.map((card) => <Link className="student-dashboard-result" key={card.report_card_id} to={classHref(card.class_id, "gradebook")}>
           <span><strong>{card.course_title} · {card.class_title}</strong><small>کارنامهٔ نسخهٔ {numberText(card.version)} · انتشار {formatIsoDateTimePersian(card.published_at)}</small></span>
-          <b>{card.academic_score_20 == null ? "نتیجهٔ توصیفی" : `${scoreFa.format(Number(card.academic_score_20))} از ۲۰`}</b>
+          <b>{card.academic_score_20 == null ? "نتیجهٔ توصیفی" : <ScoreValue value={card.academic_score_20} label="نمرهٔ کلی" />}</b>
         </Link>)}</div> : <EmptyState title="کارنامهٔ منتشرشده‌ای ندارید" description="کارنامه فقط پس از انتشار توسط مربی در اینجا دیده می‌شود." />}
       </section>}
 
