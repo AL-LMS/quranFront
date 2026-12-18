@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
@@ -15,7 +16,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/g
 import "./studentDashboard.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const numberFa = new Intl.NumberFormat("fa-IR");
 const numberText = (value) => Number.isInteger(Number(value)) && Number(value) >= 0 ? numberFa.format(Number(value)) : "—";
 

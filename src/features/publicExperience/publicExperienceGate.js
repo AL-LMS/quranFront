@@ -18,3 +18,11 @@ export function publicAuthRoot({ dev, publicFlag, g07Flag, g08Flag }) {
 export function publicAccountRoutesEnabled({ dev, publicFlag }) {
   return dev !== true && publicFlag === "true";
 }
+
+export function authenticatedRootFromPathname(pathname) {
+  if (typeof pathname !== "string") return "/__integration/g07-auth";
+  if (pathname === "/account" || pathname.startsWith("/account/")) return "/account";
+  return pathname.startsWith("/__integration/g08-admin")
+    ? "/__integration/g08-admin"
+    : "/__integration/g07-auth";
+}

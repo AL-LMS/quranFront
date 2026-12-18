@@ -62,6 +62,7 @@ describe("GREENFIELD-08 institution member screens", () => {
   it("keeps navigation inside the selected G07 or G08 integration mount", () => {
     expect(adminIntegrationRoot("/__integration/g08-admin/members")).toBe("/__integration/g08-admin");
     expect(adminIntegrationRoot("/__integration/g07-auth/members")).toBe("/__integration/g07-auth");
+    expect(adminIntegrationRoot("/account/dashboard")).toBe("/account");
   });
 
   it("enables mutation controls only in the explicitly opted-in G08 development transport", () => {

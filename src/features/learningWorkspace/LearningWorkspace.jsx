@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
@@ -17,7 +18,7 @@ import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
 const persianNumber = new Intl.NumberFormat("fa-IR");
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const displayClassDate = (value) => String(value || "").includes("-") ? formatIsoDatePersian(value) : value;
 const WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const LEGACY_WEEKDAY_INDEX = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };

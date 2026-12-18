@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AddRounded from "@mui/icons-material/AddRounded";
@@ -10,7 +11,7 @@ import "../admin/greenfield08/institutionCourses.css";
 import "./teacherCourses.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const fa = new Intl.NumberFormat("fa-IR");
 const lifecycle = { draft: "پیش‌نویس", published: "منتشرشده برای بازبینی" };
 const publication = { not_submitted: ["ارسال‌نشده", "neutral"], pending: ["در انتظار بررسی", "warning"], approved: ["تأییدشده", "positive"], rejected: ["نیازمند اصلاح", "danger"], revoked: ["لغوشده", "danger"] };

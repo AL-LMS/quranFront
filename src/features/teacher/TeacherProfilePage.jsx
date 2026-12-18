@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
@@ -9,7 +10,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/g
 import "./teacherProfile.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const nf = new Intl.NumberFormat("fa-IR");
 
 export default function TeacherProfilePage() {

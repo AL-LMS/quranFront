@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicAccountRoutesEnabled, publicAuthRoot, publicExperienceEnabled } from "./publicExperienceGate";
+import { authenticatedRootFromPathname, publicAccountRoutesEnabled, publicAuthRoot, publicExperienceEnabled } from "./publicExperienceGate";
 
 describe("public experience route gate", () => {
   it("requires explicit rollout opt-in independently of build mode", () => {
@@ -17,5 +17,11 @@ describe("public experience route gate", () => {
     expect(publicAccountRoutesEnabled({ dev: false, publicFlag: "true" })).toBe(true);
     expect(publicAccountRoutesEnabled({ dev: true, publicFlag: "true" })).toBe(false);
     expect(publicAccountRoutesEnabled({ dev: false, publicFlag: "false" })).toBe(false);
+  });
+
+  it("keeps authenticated shell links within the active public account route", () => {
+    expect(authenticatedRootFromPathname("/account/student/classes")).toBe("/account");
+    expect(authenticatedRootFromPathname("/__integration/g08-admin/student")).toBe("/__integration/g08-admin");
+    expect(authenticatedRootFromPathname("/__integration/g07-auth/student")).toBe("/__integration/g07-auth");
   });
 });

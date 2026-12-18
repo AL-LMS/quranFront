@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
@@ -10,7 +11,7 @@ import { formatIsoDatePersian } from "../../analytics/jalaliDateRange";
 import "./platformCourseClassManagementPage.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const nf = new Intl.NumberFormat("fa-IR");
 const courseStatus = { draft: ["پیش‌نویس", "neutral"], published: ["فعال آموزشی", "positive"] };
 const classStatus = { draft: ["پیش‌نویس", "neutral"], scheduled: ["برنامه‌ریزی‌شده", "positive"], cancelled: ["لغوشده", "danger"] };

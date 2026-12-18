@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ForumOutlined from "@mui/icons-material/ForumOutlined";
@@ -7,7 +8,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/g
 import "./studentCommunication.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 
 export default function StudentCommunicationPage() {
   const [state, setState] = useState({ loading: true, items: [], error: "" });

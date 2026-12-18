@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
@@ -122,7 +123,7 @@ function ParticipationChart({ assignment, exam, palette }) {
   </ChartCard>;
 }
 
-const PLATFORM_ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const PLATFORM_ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 
 export default function AnalyticsPanel({ role, institutionId, reportMode = false, gradingSummary = null, gradingSummaryLoading = false, gradingSummaryError = "" }) {
   const { mode } = useTheme();

@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
@@ -11,7 +12,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV
 import "./institutionMembers.css";
 import "./institutionAdminLayout.css";
 
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const G08_SCOPES_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true";
 const api = createGreenfield07HttpApi();
 const AdminContext = createContext(null);

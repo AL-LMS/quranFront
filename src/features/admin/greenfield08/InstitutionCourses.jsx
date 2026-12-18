@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AddRounded from "@mui/icons-material/AddRounded";
@@ -11,8 +12,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../../authV
 import "./institutionCourses.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin")
-  ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = authenticatedRootFromPathname(window.location.pathname);
 const PAGE_SIZE = 12;
 const fa = (value) => new Intl.NumberFormat("fa-IR").format(Number(value || 0));
 const statusNames = { draft: "پیش‌نویس آموزشی", published: "فعال در مؤسسه" };
