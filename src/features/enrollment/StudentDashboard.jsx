@@ -86,6 +86,8 @@ export default function StudentDashboard() {
       <Link className="student-dashboard-secondary" to={firstClassId ? `${ROOT}/student/classes` : `${ROOT}/student/requests`}>{firstClassId ? "همهٔ کلاس‌ها" : "درخواست‌های من"}</Link>
       {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/schedule`}>برنامهٔ کامل کلاس‌ها</Link>}
       {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/activities`}>پیگیری تکلیف‌ها و آزمون‌ها</Link>}
+      {firstClassId && <Link className="student-dashboard-secondary" to={`${ROOT}/student/progress`}>پیشرفت و نتیجه‌ها</Link>}
+      <Link className="student-dashboard-secondary" to={`${ROOT}/student/communication`}>گفت‌وگو و اعلان‌ها</Link>
     </div>
 
     {workspace.loading && <Skeleton className="student-dashboard-loading" lines={4} label="در حال دریافت فضای یادگیری" />}
@@ -149,7 +151,7 @@ export default function StudentDashboard() {
       </section>}
 
       <section className="student-dashboard-section" aria-labelledby="student-notifications-title">
-        <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">به‌روزرسانی‌های حساب شما</span><h2 id="student-notifications-title">اعلان‌های اخیر</h2></div></header>
+        <header className="student-dashboard-section-heading"><div><span className="student-dashboard-eyebrow">به‌روزرسانی‌های حساب شما</span><h2 id="student-notifications-title">اعلان‌های اخیر</h2></div><Link to={`${ROOT}/student/communication`}>تاریخچهٔ اعلان‌ها</Link></header>
         {notifications.loading && <p role="status">در حال دریافت اعلان‌ها…</p>}
         {notifications.error && <ErrorState title="اعلان‌ها بارگذاری نشدند" description={notifications.error} onRetry={notifications.refresh} />}
         {notifications.data && (notifications.data.items || []).length ? <div className="student-dashboard-notifications">{notifications.data.items.slice(0, 3).map((item) => {

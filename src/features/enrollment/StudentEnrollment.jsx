@@ -5,10 +5,15 @@ import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import EventAvailableOutlined from "@mui/icons-material/EventAvailableOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import ForumOutlined from "@mui/icons-material/ForumOutlined";
+import InsightsOutlined from "@mui/icons-material/InsightsOutlined";
+import DevicesRounded from "@mui/icons-material/DevicesRounded";
+import SecurityRounded from "@mui/icons-material/SecurityRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import AuthenticatedAppShell from "../../layouts/dashboard/AuthenticatedAppShell";
+import { ConfirmDialog, EmptyState, ErrorState, Skeleton, StatusBadge } from "../../design-system/adminComponents";
 import { formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
 import { formatPersianDate, formatTehranTime } from "../publicExperience/publicFormatting";
 import "../admin/greenfield08/institutionMembers.css";
@@ -68,12 +73,14 @@ export function StudentEnrollmentLayout() {
     { to: `${ROOT}/student/classes`, label: "کلاس‌های من", icon: <AutoStoriesRounded /> },
     { to: `${ROOT}/student/schedule`, label: "برنامهٔ کلاس‌ها", icon: <EventAvailableOutlined /> },
     { to: `${ROOT}/student/activities`, label: "تکلیف‌ها و آزمون‌ها", icon: <FactCheckOutlined /> },
+    { to: `${ROOT}/student/progress`, label: "پیشرفت من", icon: <InsightsOutlined /> },
+    { to: `${ROOT}/student/communication`, label: "گفت‌وگو و اعلان‌ها", icon: <ForumOutlined /> },
     { to: `${ROOT}/student/discovery`, label: "کشف دوره‌ها", icon: <SearchRounded /> },
     { to: `${ROOT}/student/requests`, label: "درخواست‌های ثبت‌نام", icon: <EventNoteRounded /> },
     { to: `${ROOT}/student/profile`, label: "پروفایل من", icon: <BadgeOutlined /> },
   ];
   const name = state.profile.display_name || "حساب قرآن‌آموز";
-  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.includes("/discovery") ? "کشف دوره‌ها" : location.pathname.endsWith("/activities") ? "تکلیف‌ها و آزمون‌ها" : location.pathname.endsWith("/schedule") ? "برنامهٔ کلاس‌ها" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
+  const crumb = location.pathname.endsWith("/profile") ? "پروفایل من" : location.pathname.endsWith("/progress") ? "پیشرفت من" : location.pathname.endsWith("/communication") ? "گفت‌وگو و اعلان‌ها" : location.pathname.includes("/discovery") ? "کشف دوره‌ها" : location.pathname.endsWith("/activities") ? "تکلیف‌ها و آزمون‌ها" : location.pathname.endsWith("/schedule") ? "برنامهٔ کلاس‌ها" : location.pathname.endsWith("/classes") ? "کلاس‌های من" : location.pathname.endsWith("/requests") ? "درخواست‌های ثبت‌نام" : "نمای کلی";
   return <AuthenticatedAppShell root={ROOT} homePath={`${ROOT}/student`} role="student" roleLabel="فضای قرآن‌آموزی"
     accountLabel={name} breadcrumbLabel={crumb} navItems={links} error={logoutError}
     logoutBusy={busy} onLogout={logout} sidebarContext={<><AutoStoriesRounded aria-hidden="true" /><span>{name}</span></>}>
@@ -86,6 +93,15 @@ export function StudentProfilePage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [security, setSecurity] = useState({ loading: true, profile: null, sessions: [], error: "" });
+  const [sessionPage, setSessionPage] = useState(1);
+  const [securityRefresh, setSecurityRefresh] = useState(0);
+  const [sessionPages, setSessionPages] = useState(1);
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [securityBusy, setSecurityBusy] = useState(false);
+  const [securityNotice, setSecurityNotice] = useState("");
+  const navigate = useNavigate();
   useEffect(() => {
     let active = true;
     api.studentDisplayName()
@@ -93,6 +109,17 @@ export function StudentProfilePage() {
       .catch((failure) => { if (active) setProfile({ loading: false, displayName: "", error: greenfield07ErrorMessage(failure) }); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    setSecurity((old) => ({ ...old, loading: true, error: "" }));
+    Promise.all([api.securityProfile(), api.ownSessions({ page: sessionPage, page_size: 5 })]).then(([value, sessions]) => {
+      if (!active) return;
+      setSecurity({ loading: false, profile: value, sessions: sessions.items || [], error: "" });
+      setSessionPages(Math.max(1, sessions.pages || 1)); setSessionTotal(sessions.total || 0);
+      if (sessionPage > Math.max(1, sessions.pages || 1)) setSessionPage(Math.max(1, sessions.pages || 1));
+    }).catch((failure) => { if (active) setSecurity((old) => ({ ...old, loading: false, error: greenfield07ErrorMessage(failure) })); });
+    return () => { active = false; };
+  }, [sessionPage, securityRefresh]);
   async function save(event) {
     event.preventDefault();
     const displayName = profile.displayName.trim();
@@ -109,6 +136,19 @@ export function StudentProfilePage() {
       setMessage("نام نمایشی شما ذخیره شد.");
     } catch (failure) { setError(greenfield07ErrorMessage(failure)); }
     finally { setBusy(false); }
+  }
+  async function revokeSession() {
+    if (!selectedSession || securityBusy) return;
+    setSecurityBusy(true); setSecurityNotice("");
+    try {
+      const result = await api.revokeOwnSession(selectedSession.session_id);
+      if (result.current_session || selectedSession.current) { navigate(`${ROOT}/login?reason=session-revoked`, { replace: true }); return; }
+      setSelectedSession(null); setSecurityNotice("نشست انتخاب‌شده لغو شد.");
+      const sessions = await api.ownSessions({ page: sessionPage, page_size: 5 });
+      setSecurity((old) => ({ ...old, sessions: sessions.items || [], error: "" }));
+      setSessionPages(Math.max(1, sessions.pages || 1)); setSessionTotal(sessions.total || 0);
+    } catch (failure) { setSecurity((old) => ({ ...old, error: greenfield07ErrorMessage(failure) })); }
+    finally { setSecurityBusy(false); }
   }
   if (profile.loading) return <section className="student-profile-page" dir="rtl"><p role="status">در حال دریافت پروفایل…</p></section>;
   if (profile.error) return <section className="student-profile-page" dir="rtl"><h1>پروفایل من</h1><p role="alert">{profile.error}</p></section>;
@@ -131,6 +171,24 @@ export function StudentProfilePage() {
         <button className="g08-course-submit" type="submit" disabled={busy || !profile.displayName.trim()}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پروفایل"}</button>
       </form>
     </article>
+    <article className="student-profile-card student-profile-security-card">
+      <header><span className="student-profile-icon"><SecurityRounded /></span><div><h2>وضعیت حساب و امنیت</h2><p>اطلاعات و نشست‌های همین حساب نمایش داده می‌شود.</p></div></header>
+      {security.loading && !security.profile && <Skeleton lines={3} label="در حال دریافت وضعیت امنیت حساب" />}
+      {security.error && <ErrorState title="وضعیت امنیت دریافت نشد" description={security.error} onRetry={() => setSecurityRefresh((value) => value + 1)} retrying={security.loading} />}
+      {security.profile && <dl className="student-profile-security-details">
+        <div><dt>وضعیت حساب</dt><dd><StatusBadge tone={security.profile.account_status === "active" ? "success" : "warning"}>{security.profile.account_status === "active" ? "فعال" : "نیازمند بررسی"}</StatusBadge></dd></div>
+        <div><dt>شمارهٔ همراه</dt><dd><StatusBadge tone={security.profile.phone_verified ? "success" : "warning"}>{security.profile.phone_verified ? "تأییدشده" : "تأییدنشده"}</StatusBadge>{security.profile.masked_phone && <bdi dir="ltr">{security.profile.masked_phone}</bdi>}</dd></div>
+        <div><dt>نقش اصلی</dt><dd>قرآن‌آموز</dd></div>
+      </dl>}
+      <div className="student-profile-security-actions"><SecurityRounded aria-hidden="true"/><div><strong>گذرواژه</strong><p>برای تعیین گذرواژهٔ تازه از مسیر بازیابی امن شمارهٔ تأییدشده استفاده کنید؛ نشست‌های فعلی پس از بازیابی لغو می‌شوند.</p></div><Link className="al-button al-button-secondary" to={`${ROOT}/password-recovery`}>بازیابی گذرواژه</Link></div>
+      {securityNotice && <p className="student-profile-success" role="status">{securityNotice}</p>}
+      <section className="student-profile-sessions"><header><span className="student-profile-icon"><DevicesRounded /></span><div><h2>نشست‌های فعال</h2><p>می‌توانید نشست‌های دیگر یا نشست جاری خود را لغو کنید.</p></div></header>
+        {!security.loading && !security.error && security.sessions.length === 0 && <EmptyState title="نشست فعالی در این صفحه نیست" />}
+        {security.sessions.map((session) => <article key={session.session_id}><div><strong className={session.current ? "student-current-session" : ""}>{session.current ? "نشست جاری همین دستگاه" : "نشست دیگر"}</strong><span>آخرین فعالیت: {formatIsoDateTimePersian(session.last_seen_at)}</span></div><button className="al-button al-button-secondary" type="button" disabled={securityBusy} onClick={() => setSelectedSession(session)}>لغو نشست</button></article>)}
+        {sessionTotal > 5 && <nav aria-label="صفحه‌های نشست"><button type="button" disabled={sessionPage <= 1 || security.loading} onClick={() => setSessionPage((page) => page - 1)}>قبلی</button><span>{new Intl.NumberFormat("fa-IR").format(sessionPage)} از {new Intl.NumberFormat("fa-IR").format(sessionPages)} · {new Intl.NumberFormat("fa-IR").format(sessionTotal)} نشست</span><button type="button" disabled={sessionPage >= sessionPages || security.loading} onClick={() => setSessionPage((page) => page + 1)}>بعدی</button></nav>}
+      </section>
+    </article>
+    <ConfirmDialog open={Boolean(selectedSession)} title="لغو نشست حساب" description={selectedSession?.current ? "نشست جاری لغو می‌شود و از حساب خارج خواهید شد." : "فقط نشست انتخاب‌شدهٔ همین حساب لغو می‌شود."} confirmLabel="لغو نشست" busy={securityBusy} onConfirm={revokeSession} onCancel={() => !securityBusy && setSelectedSession(null)} tone="warning" />
   </section>;
 }
 
