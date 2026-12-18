@@ -13,8 +13,14 @@ import AssignmentTurnedInRounded from "@mui/icons-material/AssignmentTurnedInRou
 import InsightsRounded from "@mui/icons-material/InsightsRounded";
 import GroupsRounded from "@mui/icons-material/GroupsRounded";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
+import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import HighlightOffRounded from "@mui/icons-material/HighlightOffRounded";
 import LockOutlined from "@mui/icons-material/LockOutlined";
+import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
+import VerifiedRounded from "@mui/icons-material/VerifiedRounded";
+import PersonAddAlt1Rounded from "@mui/icons-material/PersonAddAlt1Rounded";
+import TuneRounded from "@mui/icons-material/TuneRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import OndemandVideoRounded from "@mui/icons-material/OndemandVideoRounded";
 import { publicRequest } from "./publicApi";
 import { PublicLayout } from "./PublicLayout";
@@ -23,14 +29,18 @@ import { formatPersianDate, formatPersianNumber, formatTehranTime } from "./publ
 import { authHrefWithReturn, createPublicCourseReturn, validatePublicCourseReturn } from "../authV2/internalReturnDestination";
 import "./publicExperience.css";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
+import { publicAuthRoot } from "./publicExperienceGate";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 
-const AUTH_ROOT = import.meta.env.DEV
-  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
-  : "";
+const AUTH_ROOT = publicAuthRoot({
+  dev: import.meta.env.DEV,
+  publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+  g07Flag: import.meta.env.VITE_ENABLE_G07_HTTP_AUTH,
+  g08Flag: import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP,
+});
 const WEEK_DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const authApi = createGreenfield07HttpApi();
 
@@ -64,7 +74,7 @@ export function PublicHomePage() {
     const query = courseSearch.trim();
     navigate(query ? `/courses?search=${encodeURIComponent(query)}` : "/courses");
   }
-  return <PublicLayout>
+  return <PublicLayout metadata={{ indexable: !categories.loading && !categories.error && !courses.loading && !courses.error && !teachers.loading && !teachers.error && !institutions.loading && !institutions.error }}>
     <section className="public-hero"><div className="public-hero-inner">
       <div className="public-hero-copy"><span className="public-eyebrow public-hero-eyebrow">مسیر تازه‌ای برای یادگیری</span>
         <h1>راهی روشن برای<br /><em>یادگیریِ قرآن</em></h1>
@@ -142,9 +152,80 @@ export function PublicHomePage() {
   </PublicLayout>;
 }
 
+const PUBLIC_FAQ_ITEMS = [
+  {
+    question: "دوره‌های این فهرست چگونه نمایش داده می‌شوند؟",
+    answer: "کاتالوگ فقط اطلاعات عمومی دوره‌هایی را نشان می‌دهد که انتشارشان تأیید شده و ارائه‌دهندهٔ آن‌ها واجد شرایط است. زمان‌بندی کلاس‌ها نیز از اطلاعات ثبت‌شدهٔ همان کلاس می‌آید.",
+  },
+  {
+    question: "چطور درخواست ثبت‌نام در یک کلاس را بفرستم؟",
+    answer: "با حساب فعال قرآن‌آموز وارد شوید، کلاس زمان‌بندی‌شده را در جزئیات دوره انتخاب کنید و درخواست را بفرستید. تا زمانی که مالک کلاس درخواست را نپذیرد، دسترسی به فضای آموزشی آن کلاس ایجاد نمی‌شود.",
+  },
+  {
+    question: "پس از ثبت‌نام، دسترسی به کلاس خودکار است؟",
+    answer: "خیر. درخواست ابتدا برای بررسی ظرفیت و پذیرش به مالک کلاس می‌رسد. وضعیت درخواست را از بخش درخواست‌های ثبت‌نام پیگیری کنید.",
+  },
+  {
+    question: "آیا نمایش ظرفیت به معنی ظرفیت خالی است؟",
+    answer: "خیر. صفحهٔ عمومی ظرفیت کل ثبت‌شدهٔ کلاس را نشان می‌دهد، نه تعداد جای خالی. مالک کلاس هنگام بررسی درخواست، ظرفیت فعلی را دوباره بررسی می‌کند.",
+  },
+  {
+    question: "تفاوت ثبت‌نام مربی و مؤسسه با حساب قرآن‌آموز چیست؟",
+    answer: "برای حساب قرآن‌آموز، تأیید شمارهٔ همراه حساب را فعال می‌کند. درخواست حساب مربی یا مؤسسه پس از تأیید شماره همچنان نیازمند بررسی و تأیید مدیر سامانه است.",
+  },
+  {
+    question: "اگر رمز عبور را فراموش کنم چه کار کنم؟",
+    answer: "از صفحهٔ ورود، گزینهٔ بازیابی رمز را انتخاب کنید. پاسخ سامانه دربارهٔ وجود حساب عمومی است و کد بازیابی فقط به شمارهٔ همراه تأییدشدهٔ ثبت‌شده فرستاده می‌شود.",
+  },
+  {
+    question: "آیا اطلاعات یا فایل‌های خصوصی کلاس در صفحات عمومی دیده می‌شوند؟",
+    answer: "خیر. صفحات عمومی شامل اطلاعات تأییدشدهٔ دوره و پروفایل عمومی هستند. محتوای جلسه‌ها و فایل‌های آموزشی پس از داشتن دسترسی مجاز به کلاس ارائه می‌شوند.",
+  },
+];
+
+export function PublicAboutPage() {
+  return <PublicLayout><div className="public-container public-page-space public-information-page">
+    <header className="public-information-hero">
+      <span className="public-information-icon"><AutoStoriesRounded /></span>
+      <div><span className="public-eyebrow">دارالقرآن · فضای یادگیری</span><h1>یادگیری را با اطلاعات روشن آغاز کنید</h1>
+        <p>دارالقرآن مسیر پیدا کردن دوره‌های عمومی، دیدن برنامهٔ کلاس‌ها و درخواست پیوستن به کلاس را در یک تجربهٔ یکپارچه فراهم می‌کند.</p></div>
+      <div className="public-information-actions"><Link className="public-button" to="/courses">دیدن دوره‌های عمومی <ArrowBackRounded /></Link><Link className="public-button public-button-outline" to={`${AUTH_ROOT}/signup`}>ساخت حساب</Link></div>
+    </header>
+    <section className="public-information-section" aria-labelledby="public-about-process">
+      <PublicSectionHeading eyebrow="یک مسیر قابل پیگیری" title="از انتخاب دوره تا فضای کلاس" id="public-about-process" />
+      <div className="public-information-grid">
+        <article className="public-information-card"><span><SearchRounded /></span><small>گام ۱</small><h2>دورهٔ عمومی را پیدا کنید</h2><p>جست‌وجو و دسته‌بندی، دوره‌های منتشرشدهٔ قابل مشاهده را از API عمومی نشان می‌دهد.</p></article>
+        <article className="public-information-card"><span><ScheduleRounded /></span><small>گام ۲</small><h2>اطلاعات کلاس را بخوانید</h2><p>برنامه، تاریخ و ظرفیت کل ثبت‌شدهٔ کلاس را پیش از فرستادن درخواست بررسی کنید.</p></article>
+        <article className="public-information-card"><span><CheckCircleRounded /></span><small>گام ۳</small><h2>درخواست را پیگیری کنید</h2><p>مالک کلاس درخواست را بررسی می‌کند؛ دسترسی آموزشی پس از پذیرش معتبر می‌شود.</p></article>
+      </div>
+    </section>
+    <section className="public-information-section public-information-roles" aria-labelledby="public-about-roles">
+      <PublicSectionHeading eyebrow="نقش‌های حساب" title="هر حساب، دسترسی متناسب با نقش خود" id="public-about-roles" />
+      <div className="public-role-facts">
+        <article><PersonAddAlt1Rounded /><div><h2>قرآن‌آموز</h2><p>پس از تأیید شمارهٔ همراه، می‌تواند برای کلاس‌های قابل درخواست، ثبت‌نام بفرستد.</p></div></article>
+        <article><SchoolRounded /><div><h2>مربی</h2><p>ثبت‌نام مربی پس از تأیید شماره همچنان برای فعالیت آموزشی به تأیید مدیر سامانه نیاز دارد.</p></div></article>
+        <article><LocationCityRounded /><div><h2>مؤسسه</h2><p>حساب مؤسسه پس از تأیید شماره و بررسی درخواست می‌تواند از امکانات مجاز مؤسسه استفاده کند.</p></div></article>
+      </div>
+      <p className="public-information-boundary"><VerifiedRounded /> فهرست عمومی محتوای تأییدشده را نشان می‌دهد؛ دسترسی آموزشی و اطلاعات خصوصی با مجوز حساب و کلاس کنترل می‌شود.</p>
+    </section>
+  </div></PublicLayout>;
+}
+
+export function PublicHelpPage() {
+  return <PublicLayout><div className="public-container public-page-space public-information-page public-help-page">
+    <header className="public-page-intro"><span className="public-eyebrow">راهنمای استفاده</span><h1>پرسش‌های پرتکرار</h1><p>پاسخ‌ها بر پایهٔ فرایندهای فعلی ثبت‌نام، انتشار عمومی و دسترسی به کلاس نوشته شده‌اند.</p></header>
+    <div className="public-faq-list">{PUBLIC_FAQ_ITEMS.map(({ question, answer }, index) => <details className="public-faq-item" key={question} open={index === 0}>
+      <summary><span><HelpOutlineRounded />{question}</span><b aria-hidden="true">+</b></summary><p>{answer}</p>
+    </details>)}</div>
+    <p className="public-information-boundary"><LockOutlined /> در صفحات عمومی، شمارهٔ پشتیبانی یا نشانی تماس نمایش داده نمی‌شود؛ مقصد تماس تأییدشده‌ای در اطلاعات عمومی موجود نیست.</p>
+    <div className="public-help-actions"><Link className="public-button" to="/courses">بازگشت به دوره‌ها <ArrowBackRounded /></Link><Link className="public-button public-button-outline" to={`${AUTH_ROOT}/login`}>ورود به حساب</Link></div>
+  </div></PublicLayout>;
+}
+
 export function PublicCourseCatalogPage({ authenticated = false }) {
   const [params, setParams] = useSearchParams();
   const [input, setInput] = useState(params.get("search") || "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [retry, setRetry] = useRetryKey();
   useEffect(() => setInput(params.get("search") || ""), [params]);
   const searchTerm = params.get("search")?.trim() || "";
@@ -177,11 +258,14 @@ export function PublicCourseCatalogPage({ authenticated = false }) {
     <div className="public-page-intro public-catalog-header"><span className="public-eyebrow">کاتالوگ عمومی</span><h1>دوره‌ای برای مسیر شما</h1><p>دوره‌هایی را می‌بینید که انتشار عمومی آن‌ها تأیید شده است.</p></div>
     <div className="public-catalog-controls">
       <form className="public-search-bar public-catalog-search" onSubmit={search} role="search"><SearchRounded aria-hidden="true" /><input aria-label="جست‌وجوی دوره" value={input} onChange={(event) => setInput(event.target.value)} placeholder="عنوان یا موضوع دوره را جست‌وجو کنید" /><button className="public-button" type="submit">جست‌وجو</button></form>
-      <div className="public-catalog-filter-row">
-        <label className="public-catalog-filter">دسته‌بندی <select aria-label="دسته‌بندی" value={category} disabled={cats.loading || cats.error} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("category", event.target.value) : next.delete("category"); next.delete("offset"); setParams(next); }}><option value="">همهٔ دسته‌ها</option>{!cats.loading && !cats.error && cats.data.items.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-        <label className="public-catalog-filter">ارائه‌دهنده <select aria-label="ارائه‌دهنده" value={ownerType} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("provider", event.target.value) : next.delete("provider"); next.delete("offset"); setParams(next); }}><option value="">همهٔ ارائه‌دهندگان</option><option value="institution">مؤسسه</option><option value="teacher">مربی مستقل</option></select></label>
+      <div className="public-catalog-filter-toolbar">
+        <button className="public-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls="public-course-filters" onClick={() => setFiltersOpen((open) => !open)}><TuneRounded /> فیلترها <ExpandMoreRounded className={filtersOpen ? "is-open" : ""} /></button>
         {resource.data && <span className="public-catalog-count" role="status">{new Intl.NumberFormat("fa-IR").format(resource.data.total)} دوره</span>}
         {(hasActiveFilters || input.trim()) && <button className="public-catalog-reset" type="button" onClick={resetFilters}>پاک‌کردن فیلترها</button>}
+      </div>
+      <div className={`public-catalog-filter-row${filtersOpen ? " is-open" : ""}`} id="public-course-filters">
+        <label className="public-catalog-filter">دسته‌بندی <select aria-label="دسته‌بندی" value={category} disabled={cats.loading || cats.error} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("category", event.target.value) : next.delete("category"); next.delete("offset"); setParams(next); }}><option value="">همهٔ دسته‌ها</option>{!cats.loading && !cats.error && cats.data.items.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <label className="public-catalog-filter">ارائه‌دهنده <select aria-label="ارائه‌دهنده" value={ownerType} onChange={(event) => { const next = new URLSearchParams(params); event.target.value ? next.set("provider", event.target.value) : next.delete("provider"); next.delete("offset"); setParams(next); }}><option value="">همهٔ ارائه‌دهندگان</option><option value="institution">مؤسسه</option><option value="teacher">مربی مستقل</option></select></label>
       </div>
       {cats.error && <p className="public-catalog-filter-error" role="status">دسته‌بندی‌ها دریافت نشدند؛ می‌توانید با جست‌وجو ادامه دهید.</p>}
     </div>
@@ -206,7 +290,7 @@ export function PublicCourseCatalogPage({ authenticated = false }) {
       </PublicEmpty>
     )}
   </div>;
-  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout>{content}</PublicLayout>;
+  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={{ indexable: Boolean(resource.data) && !resource.error }}>{content}</PublicLayout>;
 }
 
 export function PublicCourseDetailPage({ authenticated = false }) {
@@ -444,22 +528,38 @@ export function PublicCourseDetailPage({ authenticated = false }) {
       })()}
     </>}
   </div>;
-  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout>{content}</PublicLayout>;
+  return authenticated ? <div className="public-experience">{content}</div> : <PublicLayout metadata={{
+    indexable: Boolean(resource.data) && !resource.error,
+    ...(resource.data ? {
+      title: `${resource.data.title} | دارالقرآن`,
+      description: resource.data.public_summary || `اطلاعات عمومی دورهٔ ${resource.data.title} و کلاس‌های زمان‌بندی‌شدهٔ آن را بررسی کنید.`,
+    } : {}),
+  }}>{content}</PublicLayout>;
 }
 function PublicProfilePage({ kind }) {
   const { slug } = useParams(); const [retry, setRetry] = useRetryKey();
   const profile = usePublicResource(`/${kind}s/${encodeURIComponent(slug)}?retry=${retry}`);
   const teacher = kind === "teacher";
-  return <PublicLayout><div className="public-container public-page-space">
+  return <PublicLayout metadata={{
+    indexable: Boolean(profile.data) && !profile.error,
+    ...(profile.data ? {
+      title: `${profile.data.display_name} | ${teacher ? "مربی" : "مؤسسه"} | دارالقرآن`,
+      description: profile.data.summary || profile.data.tagline || `پروفایل عمومی ${teacher ? "مربی" : "مؤسسه"} و دوره‌های تأییدشدهٔ آن را ببینید.`,
+    } : {}),
+  }}><div className="public-container public-page-space">
     {profile.loading ? <PublicLoading rows={1} /> : profile.error ? profile.status === 404 ? <PublicEmpty title="این صفحهٔ عمومی پیدا نشد." action={<Link className="public-button public-button-outline" to={`/${kind}s`}>بازگشت به فهرست</Link>} /> : <PublicError onRetry={() => setRetry(retry + 1)} /> : <>
       <Link className="public-back-link" to={`/${kind}s`}>بازگشت به فهرست {teacher ? "مربیان" : "مؤسسه‌ها"}</Link>
-      <section className="public-profile-hero"><span className="public-profile-hero-icon">{teacher ? <SchoolRounded /> : <LocationCityRounded />}</span>
-        <span className="public-eyebrow">{teacher ? "مربی تأییدشده" : "مؤسسهٔ فعال"}</span><h1>{profile.data.display_name}</h1><p>{profile.data.tagline}</p><div>{profile.data.category}</div>
+      <section className={`public-profile-hero${teacher ? " is-teacher" : " is-institution"}`}>
+        <div className="public-profile-identity"><span className="public-eyebrow">{teacher ? "مربی تأییدشده" : "مؤسسهٔ فعال"}</span><h1>{profile.data.display_name}</h1>
+          {profile.data.tagline && <p>{profile.data.tagline}</p>}<div className="public-profile-category"><AutoAwesomeRounded />{profile.data.category}</div>
+          <a className="public-profile-courses-cta" href="#public-profile-courses">دیدن دوره‌های تأییدشده <ArrowBackRounded /></a>
+        </div><span className="public-profile-hero-icon" aria-hidden="true">{teacher ? <SchoolRounded /> : <LocationCityRounded />}</span>
       </section>{profile.data.summary && <div className="public-profile-summary"><h2>درباره</h2><p>{profile.data.summary}</p></div>}
       {!teacher && <section className="public-profile-related"><PublicSectionHeading eyebrow="همراهان مؤسسه" title="مربیان تأییدشدهٔ این مؤسسه" />
         {profile.data.affiliated_teachers?.length ? <div className="public-profile-grid">{profile.data.affiliated_teachers.map((item) => <PublicProfileCard key={item.slug} profile={item} kind="teacher" />)}</div> : <PublicEmpty title="مربی عمومی تأییدشده‌ای برای نمایش وجود ندارد." />}
       </section>}
-      <section><PublicSectionHeading eyebrow="محتوای عمومی" title="دوره‌های تأییدشده" />
+      <section id="public-profile-courses"><PublicSectionHeading eyebrow="محتوای عمومی" title="دوره‌های تأییدشده" />
+        <p className="public-profile-list-note">این فهرست عمومی حداکثر ۳۶ دورهٔ تأییدشدهٔ ارائه‌دهنده را نمایش می‌دهد.</p>
         {profile.data.courses?.length ? <div className="public-profile-course-list">{profile.data.courses.map((course) => <PublicProfileCourse key={course.id} course={course} />)}</div> : <PublicEmpty title="دورهٔ عمومی فعالی برای نمایش وجود ندارد." />}
       </section>
     </>}
@@ -516,7 +616,7 @@ function PublicDirectoryPage({ kind }) {
   function page(nextOffset) { const next = new URLSearchParams(params); next.set("offset", String(Math.max(0, nextOffset))); setParams(next); }
   const start = total === 0 ? 0 : offset + 1;
   const end = Math.min(offset + limit, total);
-  return <PublicLayout><div className="public-container public-page-space public-directory-page">
+  return <PublicLayout metadata={{ indexable: Boolean(resource.data) && !resource.error }}><div className="public-container public-page-space public-directory-page">
     <header className="public-page-intro public-directory-intro"><span className="public-eyebrow">فهرست عمومی دارالقرآن</span><h1>{heading}</h1><p>پروفایل‌های تأییدشده و اطلاعات عمومی منتشرشده را جست‌وجو کنید.</p></header>
     <section className="public-directory-controls" aria-label={`جست‌وجوی ${title}`}>
       <form className="public-search-bar public-directory-search" onSubmit={submit} role="search"><SearchRounded aria-hidden="true" /><input aria-label={`جست‌وجو در ${title}`} value={input} onChange={(event) => setInput(event.target.value)} placeholder={teacher ? "نام، موضوع یا دسته‌بندی مربی" : "نام، موضوع یا دسته‌بندی مؤسسه"} /><button className="public-button" type="submit">جست‌وجو</button></form>

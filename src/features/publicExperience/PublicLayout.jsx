@@ -7,12 +7,84 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
+import { clearPublicMetadata, publicAuthRoot, publicIndexingEnabled } from "./publicExperienceGate";
 import "../../design-system/alLmsDesignSystem.css";
 import "./publicExperience.css";
 
-const AUTH_ROOT = import.meta.env.DEV
-  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
-  : "";
+const DEFAULT_PUBLIC_METADATA = {
+  "/": { title: "دارالقرآن | مسیر روشن یادگیری قرآن", description: "دوره‌های عمومی تأییدشده را پیدا کنید، برنامهٔ کلاس‌ها را ببینید و درخواست پیوستن به کلاس را دنبال کنید." },
+  "/courses": { title: "دوره‌های عمومی | دارالقرآن", description: "دوره‌های عمومی تأییدشده را با جست‌وجو، دسته‌بندی و ارائه‌دهنده پیدا کنید." },
+  "/teachers": { title: "مربیان تأییدشده | دارالقرآن", description: "پروفایل‌های عمومی تأییدشدهٔ مربیان و دوره‌های منتشرشدهٔ آنان را ببینید." },
+  "/institutions": { title: "مؤسسه‌های فعال | دارالقرآن", description: "پروفایل‌های عمومی تأییدشدهٔ مؤسسه‌ها و دوره‌های منتشرشدهٔ آن‌ها را ببینید." },
+  "/about": { title: "دربارهٔ دارالقرآن", description: "با مسیر پیدا کردن دورهٔ عمومی، بررسی برنامهٔ کلاس و پیگیری درخواست ثبت‌نام آشنا شوید." },
+  "/help": { title: "راهنمای استفاده و پرسش‌های پرتکرار | دارالقرآن", description: "پاسخ فرایندهای فعلی انتشار عمومی، درخواست ثبت‌نام، دسترسی به کلاس و حساب کاربری." },
+};
+
+function configuredPublicOrigin() {
+  try {
+    const url = new URL(import.meta.env.VITE_PUBLIC_SITE_URL || "");
+    return url.protocol === "https:" && !url.pathname.replace(/\/$/, "") && !url.search && !url.hash ? url.origin : "";
+  } catch { return ""; }
+}
+
+function setMeta(attribute, content, property = false) {
+  const selector = `meta[${property ? "property" : "name"}="${attribute}"]`;
+  let node = document.head.querySelector(selector);
+  if (!node) { node = document.createElement("meta"); node.setAttribute(property ? "property" : "name", attribute); document.head.appendChild(node); }
+  if (content) node.setAttribute("content", content);
+  else node.remove();
+  return node;
+}
+
+function PublicMetadata({ metadata }) {
+  const location = useLocation();
+  const defaults = DEFAULT_PUBLIC_METADATA[location.pathname]
+    || (location.pathname.startsWith("/courses/")
+      ? { title: "جزئیات دوره | دارالقرآن", description: "اطلاعات عمومی دوره و کلاس‌های زمان‌بندی‌شدهٔ آن را بررسی کنید." }
+      : location.pathname.startsWith("/teachers/")
+        ? { title: "پروفایل عمومی مربی | دارالقرآن", description: "معرفی عمومی و دوره‌های تأییدشدهٔ مربی را ببینید." }
+        : location.pathname.startsWith("/institutions/")
+          ? { title: "پروفایل عمومی مؤسسه | دارالقرآن", description: "معرفی عمومی مؤسسه و دوره‌های تأییدشدهٔ آن را ببینید." }
+          : DEFAULT_PUBLIC_METADATA["/"]);
+  const title = metadata?.title || defaults.title;
+  const description = String(metadata?.description || defaults.description).slice(0, 280);
+  const origin = configuredPublicOrigin();
+  const indexable = publicIndexingEnabled({
+    mode: import.meta.env.MODE,
+    publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+    indexingFlag: import.meta.env.VITE_ENABLE_PUBLIC_INDEXING,
+    publicSiteUrl: import.meta.env.VITE_PUBLIC_SITE_URL,
+  }) && metadata?.indexable !== false;
+  useEffect(() => {
+    document.title = title;
+    setMeta("description", description);
+    setMeta("robots", indexable ? "index,follow,max-image-preview:large" : "noindex,nofollow");
+    if (indexable) {
+      setMeta("og:title", title, true);
+      setMeta("og:description", description, true);
+      setMeta("og:type", "website", true);
+      setMeta("og:locale", "fa_IR", true);
+      setMeta("og:url", origin ? `${origin}${location.pathname}` : "", true);
+    } else {
+      clearPublicMetadata(document);
+    }
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (indexable && origin) {
+      if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+      canonical.href = `${origin}${location.pathname}`;
+    } else canonical?.remove();
+  }, [title, description, origin, indexable, location.pathname]);
+  return null;
+}
+
+const AUTH_ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/account")
+  ? "/account"
+  : publicAuthRoot({
+      dev: import.meta.env.DEV,
+      publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+      g07Flag: import.meta.env.VITE_ENABLE_G07_HTTP_AUTH,
+      g08Flag: import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP,
+    });
 const AUTH_API = createGreenfield07HttpApi();
 
 function RouteLinks({ onNavigate }) {
@@ -24,6 +96,8 @@ function RouteLinks({ onNavigate }) {
     <NavLink to="/courses" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>دوره‌ها</NavLink>
     <NavLink to="/teachers" className={`public-nav-link${teachersActive ? " active" : ""}`} onClick={onNavigate}>مربیان</NavLink>
     <NavLink to="/institutions" className={`public-nav-link${institutionsActive ? " active" : ""}`} onClick={onNavigate}>مؤسسه‌ها</NavLink>
+    <NavLink to="/about" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>درباره</NavLink>
+    <NavLink to="/help" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>راهنما</NavLink>
   </>;
 }
 
@@ -121,6 +195,11 @@ export function PublicFooter() {
         <Link to="/teachers">مربیان</Link>
         <Link to="/institutions">مؤسسه‌ها</Link>
       </nav>
+      <nav className="public-footer-nav public-footer-information" aria-label="اطلاعات و راهنما">
+        <span>اطلاعات</span>
+        <Link to="/about">دربارهٔ دارالقرآن</Link>
+        <Link to="/help">راهنما و پرسش‌ها</Link>
+      </nav>
       <nav className="public-footer-account" aria-label="حساب کاربری">
         <Link to={`${AUTH_ROOT}/login`}>ورود</Link>
         <Link to={`${AUTH_ROOT}/signup`}>ساخت حساب</Link>
@@ -133,10 +212,12 @@ export function PublicFooter() {
   </footer>;
 }
 
-export function PublicLayout({ children }) {
+export function PublicLayout({ children, metadata }) {
   return <ThemeProvider><div className="al-lms-ui public-experience" dir="rtl" lang="fa">
+    <PublicMetadata metadata={metadata} />
+    <a className="al-skip-to-content" href="#main-content">رفتن به محتوای اصلی</a>
     <PublicNavbar />
-    <main className="public-main">{children}</main>
+    <main className="public-main" id="main-content" tabIndex="-1">{children}</main>
     <PublicFooter />
   </div></ThemeProvider>;
 }

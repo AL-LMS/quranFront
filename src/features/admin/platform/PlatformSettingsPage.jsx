@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import SecurityRounded from "@mui/icons-material/SecurityRounded";
@@ -10,7 +11,7 @@ import { formatIsoDateTimePersian } from "../../analytics/jalaliDateRange";
 import "./platformPhase9.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const roleNames = { platform_admin: "مدیر سامانه", institution: "مؤسسه", teacher: "مربی", student: "قرآن‌آموز" };
 const accountStates = { active: "فعال", pending_verification: "در انتظار تأیید تلفن", suspended: "معلق", closed: "بسته‌شده" };
 

@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
@@ -11,7 +12,7 @@ import "./platformEntityManagementPage.css";
 
 const api = createGreenfield07HttpApi();
 const numberFa = new Intl.NumberFormat("fa-IR");
-const ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const institutionStatus = { active: ["فعال", "positive"], suspended: ["معلق", "warning"], closed: ["بسته", "neutral"] };
 const approvalStatus = { approved: ["تأییدشده", "positive"], pending: ["در انتظار بررسی", "warning"], rejected: ["ردشده", "danger"] };
 const learningStatus = { draft: "پیش‌نویس", published: "منتشرشده", scheduled: "برنامه‌ریزی‌شده", cancelled: "لغوشده" };

@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
@@ -15,7 +16,7 @@ const roles = { platform_admin: "مدیر سامانه", institution: "مؤسس�
 const statuses = { active: ["فعال", "positive"], pending_verification: ["در انتظار تکمیل وضعیت", "warning"], suspended: ["معلق", "danger"], closed: ["بسته", "neutral"], unavailable: ["نامشخص", "neutral"] };
 const phoneStates = { verified: ["تأییدشده", "positive"], pending: ["تأییدنشده", "warning"], disputed: ["مورد اختلاف", "danger"], retired: ["غیرفعال", "neutral"], unavailable: ["ثبت‌نشده", "neutral"] };
 const approvals = { approved: ["تأییدشده", "positive"], pending: ["در انتظار بررسی", "warning"], rejected: ["ردشده", "danger"], not_required: ["نیازی نیست", "neutral"], unavailable: ["ثبت‌نشده", "neutral"] };
-const ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const defaults = { search: "", role: "", status: "", phone_state: "", approval_state: "", sort: "created_at", direction: "desc", page: "1", page_size: "20" };
 const choice = (dictionary, key) => dictionary[key] || dictionary.unavailable;
 const chip = (dictionary, key) => { const [label, tone] = choice(dictionary, key); return <StatusBadge tone={tone}>{label}</StatusBadge>; };

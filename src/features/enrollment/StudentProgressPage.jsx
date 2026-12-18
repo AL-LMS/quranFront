@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../publicExperience/publicExperienceGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
@@ -11,7 +12,7 @@ import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/g
 import "./studentProgress.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const nf = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
 const tabs = [["overview", "نمای کلی"], ["attendance", "حضور و غیاب"], ["results", "نمره و بازخورد"], ["reports", "کارنامه‌ها"]];
 const attendanceLabels = { present: "حاضر", absent: "غایب", late: "با تأخیر", excused: "موجه", unrecorded: "ثبت‌نشده" };

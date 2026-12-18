@@ -60,9 +60,11 @@ import { ThemeProvider } from "../../design-system/ThemeProvider";
 import "./V2PreviewExperience.css";
 import "./greenfield07Premium.css";
 
-const ROOT = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
-  ? "/__integration/g08-admin"
-  : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" && window.location.pathname.startsWith("/account")
+  ? "/account"
+  : import.meta.env.DEV
+  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
+  : (import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE === "true" ? "/account" : "/__integration/g07-auth");
 const AuthContext = createContext(null);
 const API = createGreenfield07HttpApi();
 const PREMIUM_BOTTOM_NOTE = null;

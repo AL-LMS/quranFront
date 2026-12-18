@@ -100,7 +100,8 @@ export default function AuthenticatedAppShell({
         <button className="m3-side-link m3-logout-side al-shell-logout" type="button" disabled={logoutBusy} onClick={onLogout}><LogoutRounded aria-hidden="true" /><span>خروج از حساب</span></button>
       </aside>}
       {error && <p role="alert" className="g08-admin-alert al-shell-error">{error}</p>}
-      <main id="al-shell-main" className="g08-layout-content al-shell-content">{children}</main>
+      <a className="al-skip-to-content" href="#al-shell-main">رفتن به محتوای اصلی</a>
+      <main id="al-shell-main" tabIndex={-1} className="g08-layout-content al-shell-content">{children}</main>
     </div>
   </div>;
 }

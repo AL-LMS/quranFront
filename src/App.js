@@ -2,7 +2,7 @@ import { CacheProvider } from "@emotion/react";
 import { prefixer } from "stylis";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import createCache from "@emotion/cache";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import rtlPlugin from "stylis-plugin-rtl";
 import Navbar from "./layouts/site/Navbar";
 import { ToastContainer } from "react-toastify";
@@ -81,8 +81,10 @@ import {
   PublicInstitutionDirectoryPage,
   PublicTeacherProfilePage,
   PublicInstitutionProfilePage,
+  PublicAboutPage,
+  PublicHelpPage,
 } from "./features/publicExperience/PublicExperience";
-import { publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
+import { clearPublicMetadata, isPublicExperiencePath, publicAccountRoutesEnabled, publicExperienceEnabled, publicIndexingEnabled } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -129,6 +131,14 @@ const Greenfield08AdminHttpRoutes =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
     ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
     : null;
+// The explicitly enabled public-site production bundle mounts the supported
+// authenticated journey at /account. Legacy /login and /signup routes remain.
+const PublicAccountRoutes = publicAccountRoutesEnabled({
+  dev: import.meta.env.DEV,
+  publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+})
+  ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
+  : null;
 // This extra opt-in is a hardcoded build-time dev gate. The chunk and route
 // must not be reachable through the ordinary production app.
 const M5TeacherCoursePreview =
@@ -189,6 +199,26 @@ const cacheRtl = createCache({
 function App() {
   const location = useLocation();
   const { user } = useAuth();
+  useEffect(() => {
+    const indexingAllowed = publicIndexingEnabled({
+      mode: import.meta.env.MODE,
+      publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+      indexingFlag: import.meta.env.VITE_ENABLE_PUBLIC_INDEXING,
+      publicSiteUrl: import.meta.env.VITE_PUBLIC_SITE_URL,
+    });
+    if (!indexingAllowed || !isPublicExperiencePath(location.pathname)) {
+      let robots = document.head.querySelector('meta[name="robots"]');
+      if (!robots) {
+        robots = document.createElement("meta");
+        robots.name = "robots";
+        document.head.appendChild(robots);
+      }
+      robots.content = "noindex,nofollow";
+      clearPublicMetadata(document);
+      document.head.querySelector('meta[name="description"]')?.remove();
+      if (!isPublicExperiencePath(location.pathname)) document.title = "حساب کاربری | دارالقرآن";
+    }
+  }, [location.pathname]);
   const showCatalogPreview = catalogPreviewEnabled({
     dev: import.meta.env.DEV,
     flag: import.meta.env.VITE_ENABLE_CATALOG_UI_PREVIEW,
@@ -221,12 +251,14 @@ function App() {
     routeEnabled: Boolean(RealMvpAdminPreview),
     pathname: location.pathname,
   });
-  const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions"].some(
+  const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions", "/about", "/help", "/FAQ"].some(
     (path) => path === "/" ? location.pathname === path : location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
+  const publicAccountRouteActive = Boolean(PublicAccountRoutes) && showPublicExperience &&
+    (location.pathname === "/account" || location.pathname.startsWith("/account/"));
   return (
     <CacheProvider value={cacheRtl}>
-      {!publicExperienceRouteActive && !localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
+      {!publicExperienceRouteActive && !publicAccountRouteActive && !localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         {RealMvpAdminPreview && (
@@ -249,8 +281,14 @@ function App() {
             <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
             <Route path="/institutions" element={<PublicInstitutionDirectoryPage />} />
             <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
+            <Route path="/about" element={<PublicAboutPage />} />
+            <Route path="/help" element={<PublicHelpPage />} />
+            <Route path="/FAQ" element={<PublicHelpPage />} />
           </>
         ) : <Route path="/" element={<HomePage />} />}
+        {publicAccountRouteActive && PublicAccountRoutes && (
+          <Route path="/account/*" element={<Suspense fallback={<div role="status">در حال بارگذاری ورود…</div>}><PublicAccountRoutes /></Suspense>} />
+        )}
         {showCatalogPreview && (
           <>
             <Route path="/__preview/catalog" element={<CatalogPreviewPage />} />
@@ -354,7 +392,7 @@ function App() {
         <Route path="/panel/course/details/:id" element={<CourseDetails />} />
         <Route path="/panel/all-courses" element={<StudentDash />} />
         {/* <Route path="/meet" element={<Meet />} /> */}
-        <Route path="/FAQ" element={<FAQ />} />
+        {!showPublicExperience && <Route path="/FAQ" element={<FAQ />} />}
         {user?.role?.toLowerCase() === "student" ? (
           <Route element={<PrivateRoutes />}>
             <Route path="/panel/dashboard" element={<StudentDash />} />

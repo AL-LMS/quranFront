@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
@@ -13,7 +14,7 @@ import { useInstitutionAdminContext } from "./InstitutionAdminLayout";
 import "./institutionDashboard.css";
 
 const api = createGreenfield07HttpApi();
-const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+const ROOT = typeof window !== "undefined" ? authenticatedRootFromPathname(window.location.pathname) : "/__integration/g07-auth";
 const numberFa = new Intl.NumberFormat("fa-IR");
 const countText = (value) => Number.isInteger(value) && value >= 0 ? numberFa.format(value) : "—";
 const scoreText = (value) => value == null ? "—" : numberFa.format(Number(value));

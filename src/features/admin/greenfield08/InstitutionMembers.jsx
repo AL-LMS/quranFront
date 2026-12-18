@@ -1,3 +1,4 @@
+import { authenticatedRootFromPathname } from "../../publicExperience/publicExperienceGate";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
@@ -13,7 +14,7 @@ import { useInstitutionAdminContext } from "./InstitutionAdminLayout";
 import "./institutionMembers.css";
 
 export function adminIntegrationRoot(pathname = window.location.pathname) {
-  return pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
+  return authenticatedRootFromPathname(pathname);
 }
 const ROOT = adminIntegrationRoot();
 const G08_SCOPES_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true";

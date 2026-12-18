@@ -38,6 +38,11 @@ export function PublicCourseArtwork({ course }) {
       <circle cx="120" cy="90" r="51" />
       <path d="m120 14 12 27 28 12-28 12-12 27-12-27-28-12 28-12Z" />
       <path d="m120 86 8 4 4 8-4 8-8 4-8-4-4-8 4-8Z" />
+      {kind === "quran" && <g className="art-motif art-motif-book"><path d="M53 62q32-12 62 3v60q-30-14-62-3Z" /><path d="M127 65q30-15 60-3v60q-32-11-60 3Z" /><path d="M120 66v62" /></g>}
+      {kind === "sciences" && <g className="art-motif art-motif-nodes"><circle cx="75" cy="74" r="12" /><circle cx="164" cy="67" r="9" /><circle cx="157" cy="116" r="14" /><path d="m87 72 67-5m-61 16 53 28" /></g>}
+      {kind === "recitation" && <g className="art-motif art-motif-wave"><path d="M45 94h22l9-21 13 43 12-31 13 19 13-27 13 38 13-25h42" /></g>}
+      {kind === "listening" && <g className="art-motif art-motif-sound"><path d="M95 63a39 39 0 0 0 0 54m50-54a39 39 0 0 1 0 54M80 48a60 60 0 0 0 0 84m80-84a60 60 0 0 1 0 84" /></g>}
+      {kind === "audio" && <g className="art-motif art-motif-bars">{[55, 76, 97, 118, 139, 160, 181].map((x, index) => <path key={x} d={`M${x} ${90 - [13, 26, 18, 38, 22, 30, 12][index]}v${[26, 52, 36, 76, 44, 60, 24][index]}`} />)}</g>}
     </svg>
     <Icon className="public-course-art-icon" />
     <i aria-hidden="true" />
