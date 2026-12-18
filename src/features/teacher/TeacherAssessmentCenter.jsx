@@ -97,6 +97,8 @@ export default function TeacherAssessmentCenter() {
   const data = state.data;
   const pages = Math.max(1, Math.ceil((data?.total || 0) / pageSize));
   const summary = data?.summary;
+  const summaryScope = ownership === "owned" ? "کلاس‌های مستقل شما"
+    : ownership === "assigned" ? "کلاس‌های واگذارشدهٔ مجاز شما" : "همهٔ کلاس‌های مجاز شما";
   const title = useMemo(() => views.find(([key]) => key === view)?.[1] || views[0][1], [view]);
   function update(next, resetPage = true) {
     const query = new URLSearchParams(params);
@@ -108,12 +110,16 @@ export default function TeacherAssessmentCenter() {
   function submitSearch(event) { event.preventDefault(); update({ search: searchValue.trim() }); }
   return <section className="teacher-assessment-page" dir="rtl" lang="fa">
     <PageHeader eyebrow="آموزش و سنجش" title="مرکز ارزیابی" description="تکلیف‌ها، آزمون‌ها و بازبینی پاسخ‌ها در کلاس‌های مستقل و کلاس‌های واگذارشدهٔ فعلی شما." />
-    {summary && <div className="teacher-assessment-summary">
+    {summary && <>
+    <p className="teacher-assessment-summary-scope" role="note">
+      خلاصه برای {summaryScope}{classId ? " · کلاس انتخاب‌شده" : ""}. نوع کلاس و کلاس انتخاب‌شده خلاصه را محدود می‌کنند؛ نمایش، جست‌وجو، وضعیت و صفحه فقط فهرست را تغییر می‌دهند.
+    </p>
+    <div className="teacher-assessment-summary">
       <StatCard label="تکلیف‌ها" value={numberFa.format(summary.assignment_count || 0)} icon={<AssignmentTurnedInOutlined />} note={`${numberFa.format(summary.draft_assignments || 0)} پیش‌نویس · ${numberFa.format(summary.published_assignments || 0)} منتشرشده`} />
       <StatCard label="آزمون‌ها" value={numberFa.format(summary.exam_count || 0)} icon={<QuizOutlined />} note={`${numberFa.format(summary.draft_exams || 0)} پیش‌نویس · ${numberFa.format(summary.published_exams || 0)} منتشرشده`} tone="gold" />
       <StatCard label="پاسخ تکلیف در انتظار بازبینی" value={numberFa.format(summary.pending_assignment_reviews || 0)} icon={<FactCheckOutlined />} note="آخرین تلاش‌های ارسال‌شده؛ نه همهٔ تلاش‌های تاریخی" tone="warning" />
       <StatCard label="تلاش آزمون در انتظار تصحیح" value={numberFa.format(summary.pending_exam_reviews || 0)} icon={<PublishedWithChangesOutlined />} note={`${numberFa.format(summary.released_exam_results || 0)} آزمون با نتیجهٔ منتشرشده`} tone="success" />
-    </div>}
+    </div></>}
     <nav className="teacher-assessment-tabs" aria-label="نمایش‌های مرکز ارزیابی">{views.map(([key, label]) => <button type="button" key={key} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{label}</button>)}</nav>
     <form className="teacher-assessment-search-form" onSubmit={submitSearch}>
       <label className="teacher-assessment-search">جست‌وجو<input value={searchValue} onChange={(event) => setSearchValue(event.target.value)} placeholder="عنوان تکلیف، آزمون، دوره یا کلاس" /></label>

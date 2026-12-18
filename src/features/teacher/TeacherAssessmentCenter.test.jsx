@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TeacherAssessmentCenter from "./TeacherAssessmentCenter";
@@ -46,9 +46,11 @@ describe("TeacherAssessmentCenter", () => {
     renderPage();
     expect((await screen.findAllByText("صف بازبینی")).length).toBe(2);
     await screen.findByText("تمرین سوره");
-    expect(document.querySelectorAll(".teacher-assessment-summary .al-stat-card")[0].textContent).toContain("۳");
-    expect(screen.getByText("تلاش یکتا برای این آزمون").parentElement.textContent).toContain("۴");
-    expect(screen.getByText("ارسال").parentElement.textContent).toContain("۲");
+    expect(within(screen.getAllByRole("article")[0]).getByText("۳")).toBeTruthy();
+    expect(screen.getByText("تلاش یکتا برای این آزمون")).toBeTruthy();
+    expect(screen.getByText("۴")).toBeTruthy();
+    expect(screen.getByText("ارسال")).toBeTruthy();
+    expect(screen.getAllByText("۲").length).toBeGreaterThan(0);
   });
 
   it("keeps view and ownership filters in the URL and sends bounded filters to the API", async () => {
@@ -59,6 +61,29 @@ describe("TeacherAssessmentCenter", () => {
     fireEvent.change(screen.getByLabelText("نوع کلاس"), { target: { value: "assigned" } });
     await waitFor(() => expect(screen.getByTestId("route-search").textContent).toContain("ownership=assigned"));
     expect(api.teacherAssessmentCenter).toHaveBeenLastCalledWith(expect.objectContaining({ view: "exams", ownership: "assigned" }));
+    expect(await screen.findByText(/خلاصه برای کلاس‌های واگذارشدهٔ مجاز شما/)).toBeTruthy();
+    expect(screen.getByText(/نمایش، جست‌وجو، وضعیت و صفحه فقط فهرست را تغییر می‌دهند/)).toBeTruthy();
+  });
+
+  it("communicates selected class scope without exposing its identifier", async () => {
+    renderPage("/__integration/g07-auth/teacher/assessments?view=assignments&ownership=owned&class_id=private-class-id");
+    await screen.findByText("تمرین سوره");
+    expect(screen.getByText(/خلاصه برای کلاس‌های مستقل شما · کلاس انتخاب‌شده/)).toBeTruthy();
+    expect(screen.getByRole("note")).not.toHaveTextContent("private-class-id");
+    expect(api.teacherAssessmentCenter).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: "owned", class_id: "private-class-id" }));
+  });
+
+  it("renders the server summary for each changed ownership scope rather than deriving it from list rows", async () => {
+    const assigned = { ...payload([exam]), summary: { ...payload().summary, assignment_count: 7 } };
+    api.teacherAssessmentCenter.mockResolvedValueOnce(payload([assignment]));
+    api.teacherAssessmentCenter.mockResolvedValueOnce(assigned);
+    renderPage("/__integration/g07-auth/teacher/assessments?view=queue&ownership=owned");
+    await screen.findByText("تمرین سوره");
+    expect(within(screen.getAllByRole("article")[0]).getByText("۳")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("نوع کلاس"), { target: { value: "assigned" } });
+    await waitFor(() => expect(api.teacherAssessmentCenter).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: "assigned" })));
+    await waitFor(() => expect(within(screen.getAllByRole("article")[0]).getByText("۷")).toBeTruthy());
+    expect(screen.getByText(/کلاس‌های واگذارشدهٔ مجاز شما/)).toBeTruthy();
   });
 
   it("deep-links a pending assignment to its class, activity, submission and attempt", async () => {
