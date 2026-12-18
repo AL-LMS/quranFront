@@ -38,6 +38,11 @@ function renderTeacherDetail() {
     <Routes><Route path="/__integration/g07-auth/teacher/courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} /></Routes>
   </MemoryRouter>);
 }
+function renderTeacherDirectory(path = "/__integration/g07-auth/teacher/classes") {
+  return render(<MemoryRouter initialEntries={[path]}>
+    <Routes><Route path="/__integration/g07-auth/teacher/classes" element={<CourseClasses owner="teacher" />} /></Routes>
+  </MemoryRouter>);
+}
 function renderInstitutionDetail() {
   return render(<MemoryRouter initialEntries={["/__integration/g07-auth/courses/course-a/classes/class-a?institution=institution-a"]}>
     <Routes><Route path="/__integration/g07-auth/courses/:courseId/classes/:classId" element={<CourseClasses owner="institution" />} /></Routes>
@@ -49,6 +54,7 @@ describe("course-owned class pages", () => {
     vi.clearAllMocks();
     api.teacherCourses.mockResolvedValue({ items: [course] });
     api.teacherCourseClasses.mockResolvedValue({ items: [] });
+    api.teacherClasses.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 12 });
     api.teacherCourseClass.mockResolvedValue(saved);
     api.classEnrollmentRequests.mockResolvedValue({ items: [] });
     api.classStudents.mockResolvedValue({ items: [] });
@@ -107,6 +113,20 @@ describe("course-owned class pages", () => {
     expect(await screen.findByText("کلاس نمونه")).toBeInTheDocument();
     expect(screen.getByText(/ثبت‌نام ۷ \/ ظرفیت ۲۰/)).toBeInTheDocument();
     expect(screen.getAllByText("برنامه‌ریزی‌شده").length).toBeGreaterThan(0);
+  });
+
+  it("shows assigned classes separately and routes them into the teaching workspace", async () => {
+    api.teacherClasses.mockResolvedValue({ items: [{
+      ...saved, owner_type: "institution", course_title: "قرائت", institution_name: "مؤسسهٔ نور",
+      status: "scheduled", enrollment_count: 7, capacity: 18,
+      weekly_schedule: [{ day_of_week: 0, starts_at: "09:00", ends_at: "10:00" }],
+    }], total: 1, page: 1, page_size: 12 });
+    renderTeacherDirectory("/__integration/g07-auth/teacher/classes?scope=assigned");
+    expect(await screen.findByText("کلاس واگذارشدهٔ مؤسسهٔ نور")).toBeInTheDocument();
+    expect(screen.getByText(/قرائت/)).toBeInTheDocument();
+    expect(screen.getByText(/ثبت‌نام ۷ \/ ظرفیت ۱۸/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ورود به فضای تدریس" })).toHaveAttribute("href", "/__integration/g07-auth/teacher/workspace/classes/class-a");
+    expect(api.teacherClasses).toHaveBeenCalledWith(expect.objectContaining({ scope: "assigned", page: 1, pageSize: 12 }));
   });
 
   it("shows a clear Persian error when capacity cannot cover the accepted roster", async () => {

@@ -319,7 +319,7 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "کلاس‌های من" });
+    await screen.findByRole("heading", { name: /خوش آمدید/ });
     expect(api.teacherWorkspace).toHaveBeenCalled();
     expect(screen.queryByRole("link", { name: /مدیریت مربیان/ })).not.toBeInTheDocument();
   });

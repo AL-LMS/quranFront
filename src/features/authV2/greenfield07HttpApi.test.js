@@ -385,6 +385,19 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     expect(calls[2][1].headers["X-CSRF-Token"]).toBe("teacher-csrf");
   });
 
+  it("serializes bounded teacher course, class and schedule filters", async () => {
+    const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "teacher-csrf" }) : json({ items: [], sessions: [], recurring_schedules: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherCourses({ status: "draft", search: "نور", page: 2, pageSize: 12, sort: "title", direction: "asc" });
+    await api.teacherClasses({ scope: "assigned", status: "scheduled", search: "قرائت", page: 3, pageSize: 12, sort: "course_title", direction: "desc" });
+    await api.teacherSchedule({ from: "2026-12-12", to: "2026-12-18", scope: "owned", page: 2, pageSize: 25 });
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v2/teacher/courses?status=draft&search=%D9%86%D9%88%D8%B1&sort=title&direction=asc&page=2&page_size=12",
+      "/api/v2/teacher/classes?scope=assigned&status=scheduled&search=%D9%82%D8%B1%D8%A7%D8%A6%D8%AA&sort=course_title&direction=desc&page=3&page_size=12",
+      "/api/v2/teacher/schedule?from=2026-12-12&to=2026-12-18&scope=owned&page=2&page_size=25",
+    ]);
+  });
+
   it("maps institution and teacher class management to course-owned same-origin APIs", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "class-csrf" }) :
       path.endsWith("/classes") ? json({ items: [] }) : json({ id: "class-id", revision: 2 }));
@@ -418,6 +431,13 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     const api = createGreenfield07HttpApi({ fetcher });
     await api.adminScopedMembers("institution-a", { role: "teacher", status: "active", name: "مربی نمونه", page: 1, pageSize: 10 });
     expect(fetcher.mock.calls[0][0]).toBe("/api/v2/admin/institutions/institution-a/members?page=1&page_size=10&status=active&role=teacher&name=%D9%85%D8%B1%D8%A8%DB%8C+%D9%86%D9%85%D9%88%D9%86%D9%87&sort=joined_at&direction=desc");
+  });
+
+  it("maps the bounded teacher assessment center filters to the authenticated API", async () => {
+    const fetcher = vi.fn(async () => json({ items: [], total: 0 }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.teacherAssessmentCenter({ view: "queue", search: "روخوانی", ownership: "assigned", status: "needs_review", page: 2, page_size: 30, class_id: "class/a" });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/teacher/assessments?view=queue&search=%D8%B1%D9%88%D8%AE%D9%88%D8%A7%D9%86%DB%8C&ownership=assigned&status=needs_review&page=2&page_size=30&class_id=class%2Fa");
   });
 
   it("maps learning workspace reads and session mutations to same-origin cookie APIs", async () => {

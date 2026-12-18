@@ -26,3 +26,83 @@
 .exam-panel fieldset{border:1px solid var(--al-border,#e3e1f4);border-radius:16px;padding:14px;display:grid;gap:10px}.exam-panel fieldset>label{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(84px,120px);align-items:center;gap:10px}.exam-panel [role="timer"]{font-variant-numeric:tabular-nums;color:var(--al-purple,#5146C5);font-size:1.2rem}.exam-panel article>label{display:flex;align-items:center;gap:10px;margin:12px 0}.exam-panel article>label textarea{flex:1}.exam-panel nav[aria-label="پیمایش پرسش‌ها"]{flex-wrap:wrap}.exam-panel .assignment-dialog{max-height:min(90vh,900px);overflow:auto}.exam-panel .assignment-dialog article{padding:18px 0;border-bottom:1px solid var(--al-border,#e3e1f4)}.exam-panel .assignment-dialog article>label{display:flex;flex-direction:column;align-items:stretch}.exam-panel .assignment-dialog article input[type="radio"]{accent-color:var(--al-purple,#5146C5)}
 .gradebook-panel{display:grid;gap:14px;margin-top:22px}.gradebook-panel>header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.gradebook-panel h2,.gradebook-panel h3,.gradebook-panel h4{margin:0;color:var(--al-color-text)}.gradebook-panel header p{color:var(--al-color-muted);margin:.45rem 0}.gradebook-weights,.gradebook-student>form,.gradebook-skills form{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:14px;border:1px solid var(--al-color-border);border-radius:14px;background:var(--al-color-accent)}.gradebook-panel label{display:grid;gap:5px;color:var(--al-color-muted);font-size:13px}.gradebook-panel input,.gradebook-panel select,.gradebook-panel textarea{max-width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--al-color-border);border-radius:9px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}.gradebook-panel textarea{min-width:min(100%,260px);min-height:70px}.gradebook-student{display:grid;gap:14px;padding:16px;border:1px solid var(--al-color-border);border-radius:15px;background:var(--al-color-surface)}.gradebook-student>header{display:flex;justify-content:space-between;gap:12px;align-items:center}.gradebook-student>header span{font-weight:700;color:var(--al-color-primary)}.gradebook-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.gradebook-categories section{padding:12px;border-radius:12px;background:var(--al-color-accent)}.gradebook-categories h4{display:flex;justify-content:space-between;margin-bottom:8px}.gradebook-categories small{color:var(--al-color-primary)}.gradebook-source{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--al-color-border);font-size:13px}.gradebook-source span:last-child{color:var(--al-color-muted);text-align:left}.gradebook-skills{display:grid;gap:11px}.gradebook-skills summary{cursor:pointer;color:var(--al-color-primary);font-weight:700}.gradebook-history{padding:8px 0;color:var(--al-color-muted)}.gradebook-report-review{padding:16px;border:1px solid var(--al-color-border);border-radius:14px;background:var(--al-color-accent)}.gradebook-report-review pre{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--al-color-text);font:12px/1.7 inherit}@media(max-width:600px){.gradebook-student>header{align-items:flex-start;flex-direction:column}.gradebook-weights,.gradebook-student>form,.gradebook-skills form{align-items:stretch;flex-direction:column}.gradebook-panel input,.gradebook-panel select,.gradebook-panel textarea{width:100%;box-sizing:border-box}}
 .gradebook-progress{margin:0;padding:12px;border-radius:12px;background:var(--al-color-accent)}.gradebook-progress figcaption{font-weight:700;color:var(--al-color-text)}.gradebook-progress svg{display:block;width:min(100%,560px);height:auto;overflow:visible}.gradebook-progress text{font:11px inherit;fill:var(--al-color-muted)}.gradebook-gridline{stroke:var(--al-color-border);stroke-width:1}.gradebook-line{stroke:var(--al-color-primary);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.gradebook-dot{fill:var(--al-color-primary);stroke:var(--al-color-surface);stroke-width:2}.gradebook-chart-empty{font-size:13px;color:var(--al-color-muted)}
+
+/* Teacher class workspace sections */
+.learning-workspace-tabs{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:5px 2px 10px;margin:0 0 18px;border-bottom:1px solid var(--al-color-border);scroll-padding-inline:12px}
+.learning-workspace-tabs button{flex:0 0 auto;min-height:42px;padding:8px 13px;border:1px solid transparent;border-radius:12px;background:var(--al-color-surface-subtle,var(--al-color-surface));color:var(--al-color-muted);font:inherit;white-space:nowrap;cursor:pointer}
+.learning-workspace-tabs button[aria-current=page]{border-color:var(--al-color-border);background:var(--al-color-accent);color:var(--al-color-primary);font-weight:700}
+.learning-workspace-tabs button:focus-visible,.learning-session-links button:focus-visible,.learning-workspace-quicklinks button:focus-visible{outline:3px solid var(--al-color-primary);outline-offset:2px}
+.learning-ownership-badge{display:inline-flex;margin-inline-start:8px;padding:4px 8px;border:1px solid var(--al-color-border);border-radius:9px;background:var(--al-color-accent);color:var(--al-color-primary);font-size:12px;font-weight:700}
+.learning-workspace-section{display:grid;gap:14px;min-width:0;margin-top:8px}
+.learning-workspace-section .learning-sessions{margin-top:0}
+.learning-workspace-section>header p,.learning-section-context{color:var(--al-color-muted);font-size:13px}
+.learning-workspace-quicklinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:15px}
+.learning-workspace-quicklinks button,.learning-session-links button{min-height:42px;padding:9px 12px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface);color:var(--al-color-primary);font:inherit;cursor:pointer;text-align:start}
+.learning-session-links{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.learning-session-links button{min-height:36px;font-size:13px}
+.learning-session-datetime{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.learning-session-date{box-sizing:border-box;width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--al-color-border);border-radius:11px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+.learning-session-form input{margin:0}
+.learning-session-chooser label{display:grid;gap:7px;color:var(--al-color-muted);font-size:13px}
+.learning-session-chooser select{box-sizing:border-box;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--al-color-border);border-radius:11px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+.learning-roster-panel{min-width:0}
+.learning-roster-panel .learning-roster{max-height:none}
+.learning-enrollment-panel{display:grid;gap:13px}
+.learning-enrollment-list{display:grid;gap:10px}
+.learning-enrollment-list>article{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid var(--al-color-border);border-radius:14px;background:var(--al-color-surface)}
+.learning-enrollment-list>article>div:first-child{display:grid;min-width:0;gap:5px}
+.learning-enrollment-list span,.learning-enrollment-list small{color:var(--al-color-muted);font-size:12px;overflow-wrap:anywhere}
+.learning-enrollment-status{width:fit-content;padding:4px 8px;border-radius:8px;background:var(--al-color-accent);color:var(--al-color-text)!important}
+.learning-enrollment-pending{background:color-mix(in srgb,var(--al-color-warning,#c78200) 16%,var(--al-color-surface));color:var(--al-color-warning,#9a6200)!important}
+.learning-enrollment-approved{background:color-mix(in srgb,var(--al-color-success,#16824c) 14%,var(--al-color-surface));color:var(--al-color-success,#16824c)!important}
+.learning-enrollment-rejected{background:color-mix(in srgb,var(--al-color-danger,#b8324b) 14%,var(--al-color-surface));color:var(--al-color-danger,#b8324b)!important}
+/* Semantic states use the active theme's surfaces. */
+.attendance-present,.learning-enrollment-approved,.learning-status-scheduled{background:color-mix(in srgb,var(--al-color-success,#16824c) 14%,var(--al-color-surface));color:var(--al-color-success,#16824c)}
+.attendance-absent,.learning-enrollment-rejected,.learning-status-cancelled{background:color-mix(in srgb,var(--al-color-danger,#b8324b) 13%,var(--al-color-surface));color:var(--al-color-danger,#b8324b)}
+.attendance-late,.learning-enrollment-pending{background:color-mix(in srgb,var(--al-color-warning,#c78200) 15%,var(--al-color-surface));color:var(--al-color-warning,#9a6200)}
+.attendance-excused{background:color-mix(in srgb,var(--al-color-primary) 12%,var(--al-color-surface));color:var(--al-color-primary)}
+.learning-attendance-mobile-list{display:none}
+@media(max-width:700px){
+ .learning-workspace-tabs{margin-inline:-12px;padding-inline:12px;scroll-snap-type:x proximity}
+ .learning-workspace-tabs button{scroll-snap-align:start}
+ .learning-session-datetime{grid-template-columns:1fr}
+ .learning-enrollment-list>article{align-items:stretch;flex-direction:column}
+ .learning-enrollment-list .learning-actions{width:100%}
+ .learning-enrollment-list .learning-actions button{flex:1}
+ .learning-session-links{width:100%}
+ .learning-session-links button{flex:1}
+ .attendance-table-wrap{display:none}
+ .learning-attendance-mobile-list{display:grid;gap:10px}
+ .learning-attendance-mobile-card{display:grid;gap:10px;padding:13px;border:1px solid var(--al-color-border);border-radius:13px;background:var(--al-color-surface)}
+ .learning-attendance-mobile-card>header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+ .learning-attendance-mobile-card select,.learning-attendance-mobile-card input{box-sizing:border-box;width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--al-color-border);border-radius:9px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+}
+@media(prefers-reduced-motion:reduce){.learning-class-card{transition:none}.learning-class-card:hover{transform:none}}
+@media(max-width:700px){
+ .attendance-table-wrap{display:block;overflow:visible;border:0}
+ .attendance-table{width:100%;min-width:0;display:block}
+ .attendance-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .attendance-table tbody{display:grid;gap:10px}
+ .attendance-table tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid var(--al-color-border);border-radius:13px;background:var(--al-color-surface)}
+ .attendance-table td{display:grid;min-width:0;gap:5px;padding:0;border:0}
+ .attendance-table td:first-child{grid-column:1/-1;font-weight:750;color:var(--al-color-text)}
+ .attendance-table td:nth-child(2){grid-column:1/-1}
+ .attendance-table td:nth-child(2)::before{content:"وضعیت و ثبت";font-size:11px;color:var(--al-color-muted)}
+ .attendance-table td:nth-child(3)::before{content:"یادداشت";font-size:11px;color:var(--al-color-muted)}
+ .attendance-table td:nth-child(4)::before{content:"تاریخچه";font-size:11px;color:var(--al-color-muted)}
+ .attendance-table select,.attendance-table input{max-width:none;width:100%}
+}
+.learning-unsaved-indicator{color:var(--al-color-warning)!important;font-size:12px;font-weight:700}
+.learning-page .DatePicker__input{box-sizing:border-box;min-height:44px;width:100%;border:1px solid var(--al-color-border);border-radius:11px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit;text-align:start}
+.learning-page .Calendar{--cl-color-black:var(--al-color-text);--cl-color-disabled:var(--al-color-muted);background:var(--al-color-surface);color:var(--al-color-text);box-shadow:var(--al-shadow-card)}
+.learning-page .DatePicker__calendarArrow{border-color:transparent transparent var(--al-color-surface) transparent}
+.learning-page .Calendar__monthSelector,.learning-page .Calendar__yearSelector{background:var(--al-color-surface)}
+.learning-page .Calendar__monthYear.-shown>*:hover,.learning-page .Calendar:not(.-noFocusOutline) .Calendar__monthYear.-shown>*:focus,.learning-page .Calendar__monthYear>*.-activeBackground{background:var(--al-color-accent)}
+.learning-page .Calendar__day:not(.-blank):not(.-selectedStart):not(.-selectedEnd):not(.-selectedBetween):not(.-selected):hover{background:var(--al-color-accent);color:var(--al-color-text)}
+.learning-attendance-search{display:grid;max-width:460px;gap:6px;color:var(--al-color-muted);font-size:13px}
+.learning-attendance-search input{box-sizing:border-box;width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--al-color-border);border-radius:10px;background:var(--al-color-surface);color:var(--al-color-text);font:inherit}
+.learning-attendance-notice{margin:0;padding:9px 12px;border-radius:10px;background:var(--al-color-success-soft);color:var(--al-color-success)}
+.teacher-assessment-focus{scroll-margin-block:110px;border-color:var(--al-color-primary)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--al-color-primary) 16%,transparent)}
+.exam-authoring-dialog{max-height:min(92vh,980px);overflow:auto;width:min(820px,100%)}.exam-authoring-dialog>header{position:sticky;top:-16px;z-index:2;padding:8px 0;background:var(--al-color-surface)}.exam-result-summary{margin:0;color:var(--al-color-muted);font-size:.9rem}
+@media(max-width:700px){.exam-authoring-dialog{max-height:96vh;width:100%}.exam-authoring-dialog>header{top:-14px}}
+.gradebook-student{scroll-margin-top:6rem}.gradebook-student-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.55rem;padding:.5rem;color:var(--al-color-muted)}.gradebook-student-pagination .learning-secondary{min-height:2.5rem}

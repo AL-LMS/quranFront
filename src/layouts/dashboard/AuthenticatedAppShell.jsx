@@ -21,7 +21,10 @@ export default function AuthenticatedAppShell({
   const location = useLocation();
   const drawerRef = useRef(null);
   const mobileButtonRef = useRef(null);
-  const activeItem = navItems.find((item) => location.pathname === item.to || (!item.end && location.pathname.startsWith(`${item.to}/`)));
+  const isItemActive = (item) => location.pathname === item.to ||
+    (!item.end && location.pathname.startsWith(`${item.to}/`)) ||
+    item.activePaths?.some((path) => location.pathname.startsWith(path));
+  const activeItem = navItems.find(isItemActive);
   const crumb = breadcrumbLabel || activeItem?.label || "نمای کلی";
   const closeMobileNavigation = useCallback((restoreFocus = false) => {
     setMobileOpen(false);
@@ -56,7 +59,7 @@ export default function AuthenticatedAppShell({
     return <nav className={mobile ? "al-shell-mobile-nav" : "al-shell-nav"} aria-label={mobile ? "ناوبری موبایل" : "ناوبری اصلی"}>
       {navItems.map((item) => <NavLink key={item.to} to={item.to} end={item.end}
         title={item.label} aria-label={item.label}
-        className={({ isActive }) => `al-shell-link${isActive ? " is-active" : ""}`}
+        className={({ isActive }) => `al-shell-link${isActive || isItemActive(item) ? " is-active" : ""}`}
         onClick={() => closeMobileNavigation()}>{item.icon}<span>{item.label}</span></NavLink>)}
     </nav>;
   }

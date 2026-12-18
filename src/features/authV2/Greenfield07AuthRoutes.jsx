@@ -5,15 +5,15 @@ import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
+import CampaignRounded from "@mui/icons-material/CampaignRounded";
 import EventNoteRounded from "@mui/icons-material/EventNoteRounded";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
-import CampaignRounded from "@mui/icons-material/CampaignRounded";
 import SchoolRounded from "@mui/icons-material/SchoolRounded";
-import QueryStatsRounded from "@mui/icons-material/QueryStatsRounded";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import InstitutionMembers, { InstitutionDetails, InstitutionInvitations, InstitutionRoleManagement, InvitationAcceptance } from "../admin/greenfield08/InstitutionMembers";
@@ -27,7 +27,12 @@ import PlatformAdminReportsPage from "../admin/platform/PlatformAdminReportsPage
 import PlatformSettingsPage from "../admin/platform/PlatformSettingsPage";
 import PlatformActivityPage from "../admin/platform/PlatformActivityPage";
 import { TeacherHome, TeacherLayout } from "../teacher/TeacherLayout";
+import TeacherAssessmentCenter from "../teacher/TeacherAssessmentCenter";
 import TeacherCourses from "../teacher/TeacherCourses";
+import TeacherTeachingSchedule from "../teacher/TeacherTeachingSchedule";
+import TeacherReportsPage from "../teacher/TeacherReportsPage";
+import TeacherCommunicationPage from "../teacher/TeacherCommunicationPage";
+import TeacherProfilePage from "../teacher/TeacherProfilePage";
 import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
@@ -621,6 +626,11 @@ export default function Greenfield07AuthRoutes() {
       <Route path="classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses" element={<TeacherCourses />} />
       <Route path="courses/:courseId" element={<TeacherCourses />} />
+      <Route path="schedule" element={<TeacherTeachingSchedule />} />
+      <Route path="assessments" element={<TeacherAssessmentCenter />} />
+      <Route path="reports" element={<TeacherReportsPage />} />
+      <Route path="communication" element={<TeacherCommunicationPage />} />
+      <Route path="profile" element={<TeacherProfilePage />} />
       <Route path="courses/:courseId/classes" element={<CourseClasses owner="teacher" />} />
       <Route path="courses/:courseId/classes/:classId" element={<CourseClasses owner="teacher" />} />
     </Route>
