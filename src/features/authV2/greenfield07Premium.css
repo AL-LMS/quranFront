@@ -199,3 +199,27 @@
   .m3-otp-code-input { min-height: 56px; padding-inline: 8px; font-size: 22px; letter-spacing: .35em; }
 }
 .g08-institution-attendance{margin-top:22px}.g08-institution-attendance-list{display:grid;gap:8px}.g08-institution-attendance-list article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--al-color-border);border-radius:12px;background:var(--al-color-surface)}.g08-institution-attendance-list article>div{display:grid;gap:4px}.g08-institution-attendance-list article span{color:var(--al-color-muted);font-size:12px}@media(max-width:700px){.g08-institution-attendance-list article{align-items:flex-start;flex-direction:column}}
+
+/* Public account contrast and motion fallback. Keep the existing اقرأ artwork unchanged. */
+.m3-auth-screen .m3-auth-lead,
+.m3-auth-screen .m3-field-hint,
+.m3-auth-screen .m3-form-secure,
+.m3-auth-screen .m3-under-card,
+.m3-auth-screen .m3-code-help,
+.m3-auth-screen .m3-otp-callout small,
+.m3-auth-screen .m3-otp-restart-hint { color: #4f5875; }
+.m3-auth-screen .m3-input-wrap input { font-size: 16px; }
+.m3-auth-screen .m3-auth-footer,
+.m3-auth-screen .m3-secondary-links { line-height: 1.9; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-lead,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-field-hint,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-form-secure,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-under-card,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-code-help,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-otp-callout,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-otp-callout small,
+:root[data-al-theme="dark"] .m3-auth-screen .m3-otp-restart-hint { color: #d3d0e4; }
+:root[data-al-theme="dark"] .m3-auth-screen .m3-auth-footer { border-top-color: #3c3957; color: #d3d0e4; }
+@media (prefers-reduced-motion: reduce) {
+  .m3-auth-screen .m3-auth-panel { animation: none !important; opacity: 1 !important; transform: none !important; }
+}

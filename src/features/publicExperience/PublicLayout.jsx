@@ -28,6 +28,8 @@ function RouteLinks({ onNavigate }) {
     <NavLink to="/courses" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>دوره‌ها</NavLink>
     <NavLink to="/teachers" className={`public-nav-link${teachersActive ? " active" : ""}`} onClick={onNavigate}>مربیان</NavLink>
     <NavLink to="/institutions" className={`public-nav-link${institutionsActive ? " active" : ""}`} onClick={onNavigate}>مؤسسه‌ها</NavLink>
+    <NavLink to="/about" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>درباره</NavLink>
+    <NavLink to="/help" className={({ isActive }) => `public-nav-link${isActive ? " active" : ""}`} onClick={onNavigate}>راهنما</NavLink>
   </>;
 }
 
@@ -124,6 +126,11 @@ export function PublicFooter() {
         <Link to="/courses">دوره‌ها</Link>
         <Link to="/teachers">مربیان</Link>
         <Link to="/institutions">مؤسسه‌ها</Link>
+      </nav>
+      <nav className="public-footer-nav public-footer-information" aria-label="اطلاعات و راهنما">
+        <span>اطلاعات</span>
+        <Link to="/about">دربارهٔ دارالقرآن</Link>
+        <Link to="/help">راهنما و پرسش‌ها</Link>
       </nav>
       <nav className="public-footer-account" aria-label="حساب کاربری">
         <Link to={`${AUTH_ROOT}/login`}>ورود</Link>

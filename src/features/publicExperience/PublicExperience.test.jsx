@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicHomePage, PublicCourseCatalogPage, PublicCourseDetailPage, PublicTeacherDirectoryPage, PublicInstitutionDirectoryPage, PublicTeacherProfilePage, PublicInstitutionProfilePage } from "./PublicExperience";
-import { PublicCourseCard, PublicReveal } from "./PublicComponents";
+import { PublicHomePage, PublicAboutPage, PublicHelpPage, PublicCourseCatalogPage, PublicCourseDetailPage, PublicTeacherDirectoryPage, PublicInstitutionDirectoryPage, PublicTeacherProfilePage, PublicInstitutionProfilePage } from "./PublicExperience";
+import { PublicCourseArtwork, PublicCourseCard, PublicReveal } from "./PublicComponents";
 import { PublicLayout } from "./PublicLayout";
 import { publicRequest } from "./publicApi";
 
@@ -89,6 +89,55 @@ describe("public experience uses the real public HTTP contract", () => {
     expect(screen.getAllByText("مربی نمونه").length).toBeGreaterThan(0);
     expect(screen.getByText("مؤسسه نمونه")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /ثبت‌نام/ })[0]).toHaveAttribute("href", "/__integration/g07-auth/signup");
+  });
+
+  it("provides public About and Help pages with confirmed product facts and no invented contact destination", () => {
+    const { unmount } = renderPage(<PublicAboutPage />);
+    expect(screen.getByRole("heading", { name: "یادگیری را با اطلاعات روشن آغاز کنید" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /دیدن دوره‌های عمومی/ })).toHaveAttribute("href", "/courses");
+    expect(screen.getByText(/پس از پذیرش معتبر می‌شود/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /تماس|پشتیبانی/ })).not.toBeInTheDocument();
+
+    unmount();
+    renderPage(<PublicHelpPage />);
+    expect(screen.getByRole("heading", { name: "پرسش‌های پرتکرار" })).toBeInTheDocument();
+    expect(screen.getByText(/ظرفیت کل ثبت‌شدهٔ کلاس را نشان می‌دهد/)).toBeInTheDocument();
+    expect(screen.getByText(/مقصد تماس تأییدشده‌ای در اطلاعات عمومی موجود نیست/)).toBeInTheDocument();
+  });
+
+  it("uses distinct category motifs and compact course cards without invented course fields", () => {
+    const { container } = render(<MemoryRouter><>
+      <PublicCourseArtwork course={{ category: "روخوانی قرآن" }} />
+      <PublicCourseArtwork course={{ category: "علوم قرآنی" }} />
+      <PublicCourseArtwork course={{ category: "قرائت" }} />
+      <PublicCourseCard course={{ id: COURSE_ID, title: "دورهٔ روخوانی", category: "روخوانی قرآن", owner_type: "teacher", owner_name: "مربی نمونه", available_class_count: 0 }} />
+    </></MemoryRouter>);
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    expect([...container.querySelectorAll("[data-art]")].map((node) => node.getAttribute("data-art"))).toEqual(["quran", "sciences", "recitation", "quran"]);
+    expect(screen.getByText("کلاس زمان‌بندی‌شده‌ای موجود نیست")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /مشاهدهٔ جزئیات/ })).toHaveAttribute("href", `/courses/${COURSE_ID}`);
+    expect(screen.queryByText(/ستاره|امتیاز|قیمت/)).not.toBeInTheDocument();
+  });
+
+  it("keeps compact catalog filters accessible and synchronized with URL filters", async () => {
+    publicRequest.mockImplementation((path) => path.startsWith("/categories")
+      ? Promise.resolve({ items: ["قرآن"] })
+      : Promise.resolve({ items: [], total: 0, limit: 24, offset: 0 }));
+    function Location() { const location = useLocation(); return <output aria-label="نشانی">{location.search}</output>; }
+    render(<MemoryRouter initialEntries={["/courses?category=قرآن"]}>
+      <Routes><Route path="/courses" element={<><PublicCourseCatalogPage /><Location /></>} /></Routes>
+    </MemoryRouter>);
+    await screen.findByText("دوره‌ای پیدا نشد");
+    const toggle = screen.getAllByRole("button", { name: /فیلترها/ })[0];
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const categorySelect = await screen.findByLabelText("دسته‌بندی");
+    await waitFor(() => expect(categorySelect).toHaveValue("قرآن"));
+    fireEvent.change(screen.getByLabelText("ارائه‌دهنده"), { target: { value: "teacher" } });
+    await waitFor(() => expect(screen.getByLabelText("نشانی")).toHaveTextContent("provider=teacher"));
+    expect(screen.getByLabelText("نشانی")).toHaveTextContent("category=");
+    expect(publicRequest).toHaveBeenCalledWith(expect.stringContaining("owner_type=teacher"), expect.any(Object));
   });
 
   it("searches the real catalog and shows an explicit error instead of mock content", async () => {

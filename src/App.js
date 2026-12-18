@@ -81,6 +81,8 @@ import {
   PublicInstitutionDirectoryPage,
   PublicTeacherProfilePage,
   PublicInstitutionProfilePage,
+  PublicAboutPage,
+  PublicHelpPage,
 } from "./features/publicExperience/PublicExperience";
 import { publicAccountRoutesEnabled, publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
@@ -229,7 +231,7 @@ function App() {
     routeEnabled: Boolean(RealMvpAdminPreview),
     pathname: location.pathname,
   });
-  const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions"].some(
+  const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions", "/about", "/help", "/FAQ"].some(
     (path) => path === "/" ? location.pathname === path : location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
   const publicAccountRouteActive = Boolean(PublicAccountRoutes) && showPublicExperience &&
@@ -259,6 +261,9 @@ function App() {
             <Route path="/teachers/:slug" element={<PublicTeacherProfilePage />} />
             <Route path="/institutions" element={<PublicInstitutionDirectoryPage />} />
             <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
+            <Route path="/about" element={<PublicAboutPage />} />
+            <Route path="/help" element={<PublicHelpPage />} />
+            <Route path="/FAQ" element={<PublicHelpPage />} />
           </>
         ) : <Route path="/" element={<HomePage />} />}
         {publicAccountRouteActive && PublicAccountRoutes && (
@@ -367,7 +372,7 @@ function App() {
         <Route path="/panel/course/details/:id" element={<CourseDetails />} />
         <Route path="/panel/all-courses" element={<StudentDash />} />
         {/* <Route path="/meet" element={<Meet />} /> */}
-        <Route path="/FAQ" element={<FAQ />} />
+        {!showPublicExperience && <Route path="/FAQ" element={<FAQ />} />}
         {user?.role?.toLowerCase() === "student" ? (
           <Route element={<PrivateRoutes />}>
             <Route path="/panel/dashboard" element={<StudentDash />} />
