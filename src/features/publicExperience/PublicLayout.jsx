@@ -7,12 +7,16 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import ThemeSwitcher from "../../design-system/ThemeSwitcher";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
+import { publicAuthRoot } from "./publicExperienceGate";
 import "../../design-system/alLmsDesignSystem.css";
 import "./publicExperience.css";
 
-const AUTH_ROOT = import.meta.env.DEV
-  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
-  : "";
+const AUTH_ROOT = publicAuthRoot({
+  dev: import.meta.env.DEV,
+  publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+  g07Flag: import.meta.env.VITE_ENABLE_G07_HTTP_AUTH,
+  g08Flag: import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP,
+});
 const AUTH_API = createGreenfield07HttpApi();
 
 function RouteLinks({ onNavigate }) {

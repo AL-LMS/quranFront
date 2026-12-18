@@ -23,14 +23,18 @@ import { formatPersianDate, formatPersianNumber, formatTehranTime } from "./publ
 import { authHrefWithReturn, createPublicCourseReturn, validatePublicCourseReturn } from "../authV2/internalReturnDestination";
 import "./publicExperience.css";
 import { createGreenfield07HttpApi } from "../authV2/greenfield07HttpApi";
+import { publicAuthRoot } from "./publicExperienceGate";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 
-const AUTH_ROOT = import.meta.env.DEV
-  ? (import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true" ? "/__integration/g08-admin" : "/__integration/g07-auth")
-  : "";
+const AUTH_ROOT = publicAuthRoot({
+  dev: import.meta.env.DEV,
+  publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+  g07Flag: import.meta.env.VITE_ENABLE_G07_HTTP_AUTH,
+  g08Flag: import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP,
+});
 const WEEK_DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const authApi = createGreenfield07HttpApi();
 

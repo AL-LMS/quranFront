@@ -82,7 +82,7 @@ import {
   PublicTeacherProfilePage,
   PublicInstitutionProfilePage,
 } from "./features/publicExperience/PublicExperience";
-import { publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
+import { publicAccountRoutesEnabled, publicExperienceEnabled } from "./features/publicExperience/publicExperienceGate";
 import WebSocketDemo from "./pages/site/Websocket";
 import CatalogPreviewPage from "./features/catalogPreview/CatalogPreviewPage";
 import CatalogDetailPreviewPage from "./features/catalogPreview/CatalogDetailPreviewPage";
@@ -129,6 +129,14 @@ const Greenfield08AdminHttpRoutes =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_G08_ADMIN_HTTP === "true"
     ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
     : null;
+// The explicitly enabled public-site production bundle mounts the supported
+// authenticated journey at /account. Legacy /login and /signup routes remain.
+const PublicAccountRoutes = publicAccountRoutesEnabled({
+  dev: import.meta.env.DEV,
+  publicFlag: import.meta.env.VITE_ENABLE_PUBLIC_EXPERIENCE,
+})
+  ? lazy(() => import("./features/authV2/Greenfield07AuthRoutes"))
+  : null;
 // This extra opt-in is a hardcoded build-time dev gate. The chunk and route
 // must not be reachable through the ordinary production app.
 const M5TeacherCoursePreview =
@@ -224,9 +232,11 @@ function App() {
   const publicExperienceRouteActive = showPublicExperience && ["/", "/courses", "/teachers", "/institutions"].some(
     (path) => path === "/" ? location.pathname === path : location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
+  const publicAccountRouteActive = Boolean(PublicAccountRoutes) && showPublicExperience &&
+    (location.pathname === "/account" || location.pathname.startsWith("/account/"));
   return (
     <CacheProvider value={cacheRtl}>
-      {!publicExperienceRouteActive && !localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
+      {!publicExperienceRouteActive && !publicAccountRouteActive && !localDemoAuthRouteActive && !pilot04RouteActive && !v2AuthPreviewRouteActive && !greenfield07HttpRouteActive && !greenfield08AdminHttpRouteActive && !m6LocalManagementRouteActive &&
         !m6LocalReviewRouteActive && !realMvpAdminPreviewRouteActive && !(PilotAccessPreview && (location.pathname.startsWith("/__pilot/access") || location.pathname.startsWith("/__pilot/learn"))) && <Navbar />}
       <Routes>
         {RealMvpAdminPreview && (
@@ -251,6 +261,9 @@ function App() {
             <Route path="/institutions/:slug" element={<PublicInstitutionProfilePage />} />
           </>
         ) : <Route path="/" element={<HomePage />} />}
+        {publicAccountRouteActive && PublicAccountRoutes && (
+          <Route path="/account/*" element={<Suspense fallback={<div role="status">در حال بارگذاری ورود…</div>}><PublicAccountRoutes /></Suspense>} />
+        )}
         {showCatalogPreview && (
           <>
             <Route path="/__preview/catalog" element={<CatalogPreviewPage />} />
