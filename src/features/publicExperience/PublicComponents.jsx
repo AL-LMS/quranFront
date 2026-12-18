@@ -51,12 +51,12 @@ function courseAvailability(course) {
   return { text: `${new Intl.NumberFormat("fa-IR").format(count)} کلاس زمان‌بندی‌شده`, state: "available" };
 }
 
-export function PublicCourseCard({ course }) {
+export function PublicCourseCard({ course, detailBase = "/courses" }) {
   const { Icon: OwnerIcon } = course.owner_type === "institution"
     ? { Icon: LocationCityRounded }
     : course.owner_type === "teacher" ? { Icon: SchoolRounded } : { Icon: AutoStoriesRounded };
   const availability = courseAvailability(course);
-  const detailHref = `/courses/${encodeURIComponent(course.id)}`;
+  const detailHref = `${detailBase}/${encodeURIComponent(course.id)}`;
   return <article className="public-course-card">
     <PublicCourseArtwork course={course} />
     <div className="public-course-body">

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace, TeacherLearningDashboard } from "./LearningWorkspace";
 import { ThemeProvider } from "../../design-system/ThemeProvider";
 import { formatIsoDatePersian } from "../analytics/jalaliDateRange";
+import StudentDashboard from "../enrollment/StudentDashboard";
 
 const api = vi.hoisted(() => ({
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
@@ -11,7 +12,7 @@ const api = vi.hoisted(() => ({
   classEnrollmentRequests: vi.fn(), reviewEnrollmentRequest: vi.fn(),
   teacherSessionMaterials: vi.fn(), studentSessionMaterials: vi.fn(), teacherCreateMaterial: vi.fn(), teacherUploadMaterial: vi.fn(),
   teacherSetMaterialStatus: vi.fn(), teacherReorderMaterials: vi.fn(), teacherUpdateMaterial: vi.fn(),
-  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
+  studentWorkspace: vi.fn(), studentWorkspaceClass: vi.fn(), studentClasses: vi.fn(), studentDisplayName: vi.fn(), updateStudentDisplayName: vi.fn(),
   teacherSessionAttendance: vi.fn(), teacherRecordAttendanceBulk: vi.fn(), teacherClassAttendanceSummary: vi.fn(),
   teacherRecordAttendance: vi.fn(),
   studentAttendance: vi.fn(), studentClassAttendance: vi.fn(),
@@ -25,7 +26,7 @@ const api = vi.hoisted(() => ({
   studentAssignmentSubmission: vi.fn(), studentSubmitAssignmentText: vi.fn(), studentUploadAssignment: vi.fn(),
   teacherReviewAssignment: vi.fn(), teacherAssignmentFileUrl: vi.fn(), studentAssignmentFileUrl: vi.fn(),
   teacherQuestionBanks: vi.fn(), teacherClassExams: vi.fn(), teacherExamAttempts: vi.fn(), teacherExamAttempt: vi.fn(), teacherExamAudioUrl: vi.fn(), studentClassExams: vi.fn(),
-  teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(),
+  teacherExamSummary: vi.fn(), studentExamSummary: vi.fn(), studentStartExam: vi.fn(), studentResumeExam: vi.fn(), studentSaveExamAnswer: vi.fn(), studentUploadExamAudio: vi.fn(), studentSubmitExam: vi.fn(), studentExamResult: vi.fn(),
   classMessages: vi.fn(), sendClassMessage: vi.fn(), notifications: vi.fn(), notificationUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn(), createAnnouncement: vi.fn(),
   teacherAnalytics: vi.fn(), teacherAnalyticsCsvUrl: vi.fn(), studentAnalytics: vi.fn(),
@@ -39,6 +40,12 @@ const classRow = { class_id: "class-a", class_title: "روخوانی", course_ti
 function renderAt(path, element) {
   return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/teacher/workspace/classes/:classId" element={<TeacherClassWorkspace />} /><Route path="/student/classes/:classId" element={<StudentClassWorkspace />} /></Routes>{element}</MemoryRouter></ThemeProvider>);
 }
+function renderStudentDashboard() {
+  return render(<ThemeProvider><MemoryRouter initialEntries={["/student"]}><Routes><Route path="/student" element={<Outlet context={{ profile: { display_name: "آوا" } }} />}><Route index element={<StudentDashboard />} /></Route></Routes></MemoryRouter></ThemeProvider>);
+}
+function renderStudentClasses(path = "/student/classes") {
+  return render(<ThemeProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/student/classes" element={<StudentLearningDashboard />} /></Routes></MemoryRouter></ThemeProvider>);
+}
 
 describe("Learning Workspace screens", () => {
   beforeEach(() => {
@@ -51,6 +58,7 @@ describe("Learning Workspace screens", () => {
     api.teacherSessionMaterials.mockResolvedValue({ items: [] });
     api.studentSessionMaterials.mockResolvedValue({ items: [] });
     api.studentWorkspace.mockResolvedValue({ items: [classRow], class_count: 1 });
+    api.studentClasses.mockResolvedValue({ items: [], total: 0, limit: 12, offset: 0 });
     api.teacherAssignmentSummary.mockResolvedValue({ published: 0, draft: 0, classes: 1 });
     api.studentAssignmentSummary.mockResolvedValue({ available: 0, needs_work: 0 });
     api.teacherAssignments.mockResolvedValue({ items: [] });
@@ -63,6 +71,9 @@ describe("Learning Workspace screens", () => {
     api.teacherExamAttempt.mockResolvedValue({ attempt: {}, questions: [] });
     api.teacherExamAudioUrl.mockImplementation((classId, examId, attemptId, questionId) => `/teacher/${classId}/${examId}/${attemptId}/${questionId}`);
     api.studentClassExams.mockResolvedValue({ items: [] });
+    api.studentStartExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: "2027-01-03T10:00:00Z" }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    api.studentResumeExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: "2027-01-03T10:00:00Z" }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    api.studentSaveExamAnswer.mockResolvedValue({ saved: true }); api.studentSubmitExam.mockResolvedValue({ status: "submitted" });
     api.teacherExamSummary.mockResolvedValue({ draft: 0, published: 0, attempts_pending_review: 0 });
     api.studentExamSummary.mockResolvedValue({ available: 0, results: 0 });
     api.teacherAssignmentFileUrl.mockImplementation((a, s, n) => `/teacher/${a}/${s}/${n}`);
@@ -90,6 +101,27 @@ describe("Learning Workspace screens", () => {
     api.teacherAnalytics.mockResolvedValue({ metrics: {}, classes: [], students: [] });
     api.teacherAnalyticsCsvUrl.mockReturnValue("/teacher-analytics.csv");
     api.studentAnalytics.mockResolvedValue({ metrics: {}, classes: [], upcoming_assignments: [], upcoming_exams: [] });
+  });
+
+  it("renders scoped accepted classes with Persian dates, schedule and authorized workspace links", async () => {
+    api.studentClasses.mockResolvedValue({ items: [{ enrollment_id: "enrollment-a", class_id: "class-a", class_title: "کلاس تجوید", course_title: "تجوید", class_status: "scheduled", owner_type: "institution", institution_name: "مؤسسهٔ نمونه", teacher_name: "مربی نمونه", start_date: "2027-03-21", end_date: "2027-05-01", capacity: 18, weekly_schedule: [{ day_of_week: 0, starts_at: "16:30", ends_at: "17:15" }], next_session_title: "جلسهٔ آینده", next_session_starts_at: "2027-03-22T13:00:00+00:00" }], total: 1, limit: 12, offset: 0 });
+    renderStudentClasses("/student/classes?owner_type=institution&search=تجوید");
+    expect(await screen.findByRole("heading", { name: "کلاس تجوید" })).toBeInTheDocument();
+    expect(screen.getByText("مؤسسهٔ نمونه", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/۱۶:۳۰ تا ۱۷:۱۵/)).toBeInTheDocument();
+    expect(screen.getByText(/جلسهٔ آینده/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ورود به فضای کلاس" })).toHaveAttribute("href", "/__integration/g07-auth/student/classes/class-a");
+    expect(api.studentClasses).toHaveBeenCalledWith({ search: "تجوید", owner_type: "institution", status: "", limit: 12, offset: 0 });
+    fireEvent.change(screen.getByRole("combobox", { name: "فیلتر وضعیت کلاس" }), { target: { value: "cancelled" } });
+    await waitFor(() => expect(api.studentClasses).toHaveBeenLastCalledWith({ search: "تجوید", owner_type: "institution", status: "cancelled", limit: 12, offset: 0 }));
+  });
+
+  it("keeps the empty My Classes discovery action visibly styled in the authenticated shell", async () => {
+    renderStudentClasses();
+    expect(await screen.findByRole("heading", { name: "هنوز کلاسی ندارید" })).toBeInTheDocument();
+    const discovery = screen.getByRole("link", { name: "کشف دوره‌ها" });
+    expect(discovery).toHaveAttribute("href", "/__integration/g07-auth/student/discovery");
+    expect(discovery).toHaveClass("student-class-empty-action");
   });
 
   it("shows real teacher-owned or institution-assigned class data", async () => {
@@ -174,7 +206,7 @@ describe("Learning Workspace screens", () => {
   it("shows an enrolled student's schedule without exposing the class roster", async () => {
     renderAt("/student/classes/class-a?tab=sessions", null);
     await screen.findByRole("heading", { name: "روخوانی" });
-    expect(screen.getByText("جلسهٔ اول")).toBeInTheDocument();
+    expect(screen.getAllByText("جلسهٔ اول").length).toBeGreaterThan(0);
     expect(screen.queryByText(/ظرفیت:.*از/)).not.toBeInTheDocument();
     expect(api.teacherWorkspaceRoster).not.toHaveBeenCalled();
     expect(api.teacherQuestionBanks).not.toHaveBeenCalled();
@@ -196,13 +228,14 @@ describe("Learning Workspace screens", () => {
     ]));
   });
 
-  it("shows a student's own attendance history without loading a roster", async () => {
+  it("shows a student's own attendance summary without loading a roster", async () => {
     api.studentAttendance.mockResolvedValue({
       items: [{ session_id: "session-a", class_title: "روخوانی", session_title: "جلسهٔ اول", starts_at: "2027-01-01T10:00:00Z", attendance_status: "late" }],
       summary: { enrolled: 1, recorded: 1, present: 0, absent: 0, late: 1, excused: 0, unrecorded: 0 },
     });
-    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
-    expect((await screen.findAllByText("با تأخیر")).length).toBeGreaterThan(0);
+    renderStudentDashboard();
+    expect(await screen.findByText("با تأخیر")).toBeInTheDocument();
+    expect(api.studentAttendance).toHaveBeenCalledTimes(1);
   });
 
   it("shows a reviewable audio response without rendering a null answer and uses the scoped audio route", async () => {
@@ -225,6 +258,51 @@ describe("Learning Workspace screens", () => {
     const audio = screen.getByLabelText("پاسخ صوتی قرآن‌آموز");
     expect(audio).toHaveAttribute("src", "/teacher/class-a/exam-a/attempt-a/question-a");
     expect(api.teacherExamAudioUrl).toHaveBeenCalledWith("class-a", "exam-a", "attempt-a", "question-a");
+  });
+
+  it("shows the student's released exam score and feedback with a clear denominator", async () => {
+    api.studentClassExams.mockResolvedValue({ items: [{ id: "exam-result", title: "آزمون تجوید", status: "published", results_published: true, opens_at: "2027-01-01T10:00:00Z", closes_at: "2027-01-02T10:00:00Z", duration_minutes: 20, attempt_id: "attempt-result", attempt_status: "graded", question_count: 1 }] });
+    api.studentExamResult.mockResolvedValue({ exam_title: "آزمون تجوید", score: "17.4", questions: [{ prompt: "پرسش نمونه", points: "20", awarded_score: "17.4", feedback: "پاسخ خوبی بود" }] });
+    renderAt("/student/classes/class-a?tab=exams", null);
+    fireEvent.click(await screen.findByRole("button", { name: "مشاهدهٔ نتیجه" }));
+    expect(await screen.findAllByText(/۱۷٫۴ از ۲۰/)).toHaveLength(2);
+    expect(screen.getByText(/پاسخ خوبی بود/)).toBeInTheDocument();
+    expect(api.studentExamResult).toHaveBeenCalledWith("exam-result");
+  });
+
+  it("shows a released zero assignment score instead of hiding it", async () => {
+    api.studentAssignments.mockResolvedValue({ items: [{ assignment_id: "assignment-zero", title: "تمرین صفر", instructions: "بازخورد ثبت‌شده", deadline: "2027-01-03T10:00:00Z", max_score: "20", score: "0", status: "published" }] });
+    renderAt("/student/classes/class-a?tab=assignments", null);
+    expect((await screen.findAllByText(/۰ از ۲۰/)).length).toBeGreaterThan(0);
+  });
+
+  it("loads protected material audio duration and playback position without retaining a pooled event", async () => {
+    api.studentSessionMaterials.mockResolvedValue({ items: [{ material_id: "material-a", kind: "audio", title: "نمونهٔ صوتی", has_file: true, filename: "sample.wav" }] });
+    renderAt("/student/classes/class-a?tab=materials", <StudentClassWorkspace />);
+    const [audio] = await screen.findAllByLabelText("پخش نمونهٔ صوتی");
+    Object.defineProperty(audio, "duration", { configurable: true, value: 80 });
+    fireEvent.canPlay(audio);
+    expect(await screen.findByText("زمان پخش: ۰:۰۰ از ۱:۲۰")).toBeInTheDocument();
+    Object.defineProperty(audio, "currentTime", { configurable: true, value: 20 });
+    fireEvent.timeUpdate(audio);
+    expect(screen.getByText("زمان پخش: ۰:۲۰ از ۱:۲۰")).toBeInTheDocument();
+  });
+
+  it("confirms exam start and final submission while waiting for the latest answer autosave", async () => {
+    const now = Date.now();
+    api.studentClassExams.mockResolvedValue({ items: [{ id: "exam-a", title: "آزمون", instructions: "آرام پاسخ دهید", status: "published", opens_at: new Date(now - 60_000).toISOString(), closes_at: new Date(now + 3_600_000).toISOString(), duration_minutes: 20, question_count: 1, attempt_id: null }] });
+    api.studentStartExam.mockResolvedValue({ attempt: { exam_id: "exam-a", exam_title: "آزمون", status: "in_progress", deadline_at: new Date(now + 1_000_000).toISOString() }, questions: [{ question_id: "q-a", kind: "essay", prompt: "پاسخ دهید", options: [], answer: null }] });
+    renderAt("/student/classes/class-a?tab=exams", null);
+    fireEvent.click(await screen.findByRole("button", { name: "شروع آزمون" }));
+    expect(await screen.findByRole("alertdialog", { name: "شروع آزمون؟" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "شروع آزمون؟" })).getByRole("button", { name: "شروع آزمون" }));
+    await waitFor(() => expect(api.studentStartExam).toHaveBeenCalledWith("class-a", "exam-a"));
+    fireEvent.change(await screen.findByLabelText("پاسخ"), { target: { value: "پاسخ ذخیره‌شونده" } });
+    await waitFor(() => expect(api.studentSaveExamAnswer).toHaveBeenCalledWith("class-a", "exam-a", "q-a", "پاسخ ذخیره‌شونده"));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نهایی آزمون" }));
+    expect(await screen.findByRole("alertdialog", { name: "ثبت نهایی پاسخ‌های آزمون؟" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نهایی" }));
+    await waitFor(() => expect(api.studentSubmitExam).toHaveBeenCalledWith("class-a", "exam-a"));
   });
 
   it("creates and publishes a class assignment through the real API adapter", async () => {
@@ -259,6 +337,7 @@ describe("Learning Workspace screens", () => {
     expect(await screen.findByText("بازخورد مربی: دوباره بخوانید")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("پاسخ"), { target: { value: "پاسخ دوم" } });
     fireEvent.click(screen.getByRole("button", { name: "ارسال پاسخ" }));
+    fireEvent.click(await screen.findByRole("button", { name: "تأیید و ارسال" }));
     await waitFor(() => expect(api.studentSubmitAssignmentText).toHaveBeenCalledWith("class-a", "assignment-a", "پاسخ دوم"));
   });
 
@@ -314,10 +393,10 @@ describe("Learning Workspace screens", () => {
     }));
   });
 
-  it("links the student dashboard to the dedicated profile completion page", async () => {
-    render(<ThemeProvider><MemoryRouter><StudentLearningDashboard kind="home" /></MemoryRouter></ThemeProvider>);
-    expect(await screen.findByRole("link", { name: "ویرایش پروفایل" })).toHaveAttribute("href", "/profile");
-    expect(api.studentDisplayName).toHaveBeenCalled();
+  it("keeps profile actions in shared navigation instead of repeating account summary on the dashboard", async () => {
+    renderStudentDashboard();
+    expect(await screen.findByRole("heading", { name: /خوش آمدید/ })).toBeInTheDocument();
+    expect(screen.queryByText("نام نمایشی")).not.toBeInTheDocument();
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
   });
 

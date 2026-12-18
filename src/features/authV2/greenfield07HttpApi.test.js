@@ -398,6 +398,13 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     ]);
   });
 
+  it("serializes student schedule date, class and pagination filters", async () => {
+    const fetcher = vi.fn(async () => json({ sessions: [], recurring_schedules: [] }));
+    const api = createGreenfield07HttpApi({ fetcher });
+    await api.studentSchedule({ from: "2026-12-12", to: "2026-12-18", classId: "class-a", page: 2, pageSize: 25 });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v2/student/schedule?from=2026-12-12&to=2026-12-18&page=2&page_size=25&class_id=class-a");
+  });
+
   it("maps institution and teacher class management to course-owned same-origin APIs", async () => {
     const fetcher = vi.fn(async (path) => path.endsWith("/csrf") ? json({ csrf_token: "class-csrf" }) :
       path.endsWith("/classes") ? json({ items: [] }) : json({ id: "class-id", revision: 2 }));
@@ -504,6 +511,7 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
     await api.studentAssignments("class-a");
     await api.studentAssignmentSubmission("class-a", "assignment-a");
     await api.studentSubmitAssignmentText("class-a", "assignment-a", "پاسخ");
+    await api.studentActivities({ view: "released", search: "تجوید", class_id: "class-a", page: 2, page_size: 25 });
     const calls = fetcher.mock.calls;
     expect(calls.filter(([path]) => !path.endsWith("/csrf")).map(([path]) => path)).toEqual([
       "/api/v2/teacher/classes/class-a/assignments", "/api/v2/teacher/classes/class-a/assignments",
@@ -512,6 +520,7 @@ describe("GREENFIELD-07 HTTP authentication transport", () => {
       "/api/v2/teacher/classes/class-a/assignments/assignment-a/submissions/submission-a/review",
       "/api/v2/student/classes/class-a/assignments", "/api/v2/student/classes/class-a/assignments/assignment-a/submission",
       "/api/v2/student/classes/class-a/assignments/assignment-a/submissions/text",
+      "/api/v2/student/activities?view=released&search=%D8%AA%D8%AC%D9%88%DB%8C%D8%AF&class_id=class-a&page=2&page_size=25",
     ]);
     const mutations = calls.filter(([, options]) => options.method && options.method !== "GET");
     expect(mutations.every(([, options]) => options.credentials === "include" && options.headers["X-CSRF-Token"] === "assignment-csrf")).toBe(true);

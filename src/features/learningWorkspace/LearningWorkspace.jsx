@@ -6,16 +6,29 @@ import DatePicker from "@hassanmojab/react-modern-calendar-datepicker";
 import { isoDateToJalaliDay, jalaliDayToIsoDate, formatIsoDatePersian, formatIsoDateTimePersian } from "../analytics/jalaliDateRange";
 import "@hassanmojab/react-modern-calendar-datepicker/lib/DatePicker.css";
 import ExamPanel from "./ExamPanel";
-import GradebookPanel, { StudentReportCards } from "./GradebookPanel";
+import GradebookPanel from "./GradebookPanel";
+import { ConfirmDialog } from "../../design-system/adminComponents";
+import ScoreValue from "../../design-system/ScoreValue";
 import { createGreenfield07HttpApi, greenfield07ErrorMessage } from "../authV2/greenfield07HttpApi";
 import ClassMessagingPanel from "../communication/ClassMessagingPanel";
-import AnalyticsPanel from "../analytics/AnalyticsPanel";
+import SearchRounded from "@mui/icons-material/SearchRounded";
+import { formatPersianNumber, formatPersianDate, formatTehranTime } from "../publicExperience/publicFormatting";
 import "./learningWorkspace.css";
 
 const api = createGreenfield07HttpApi();
 const persianNumber = new Intl.NumberFormat("fa-IR");
 const ROOT = window.location.pathname.startsWith("/__integration/g08-admin") ? "/__integration/g08-admin" : "/__integration/g07-auth";
 const displayClassDate = (value) => String(value || "").includes("-") ? formatIsoDatePersian(value) : value;
+const WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const LEGACY_WEEKDAY_INDEX = { saturday: 0, sunday: 1, monday: 2, tuesday: 3, wednesday: 4, thursday: 5, friday: 6 };
+function studentScheduleLabel(slot) {
+  const dayIndex = Number.isInteger(slot?.day_of_week) ? slot.day_of_week : LEGACY_WEEKDAY_INDEX[String(slot?.day || "").toLowerCase()];
+  const start = slot?.starts_at ?? slot?.start;
+  const end = slot?.ends_at ?? slot?.end;
+  const day = WEEKDAYS[dayIndex];
+  if (!day || !start || !end) return "زمان هفتگی ثبت نشده است.";
+  return `${day} · ${formatTehranTime(start)} تا ${formatTehranTime(end)}`;
+}
 
 function useResource(loader, dependencies = []) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
@@ -37,40 +50,58 @@ function StatePanel({ state, empty = "موردی برای نمایش وجود ن
   return null;
 }
 
-function ClassCard({ row, audience }) {
-  const href = audience === "teacher"
-    ? `${ROOT}/teacher/workspace/classes/${encodeURIComponent(row.class_id)}`
-    : `${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`;
-  return <Link className="learning-class-card" to={href}>
-    <span className="learning-card-icon"><EventNoteRounded /></span>
-    <span className="learning-card-copy"><small>{row.course_title}</small><strong>{row.class_title}</strong>
-      <span>{row.institution_name || (row.owner_type === "teacher" ? `مربی: ${row.teacher_name || "مربی"}` : "کلاس مؤسسه")}</span>
-      <span>{row.start_date} تا {row.end_date}</span></span>
-    <span className="learning-card-meta"><span className={`learning-status learning-status-${row.class_status}`}>{({ scheduled: "برنامه‌ریزی‌شده", draft: "پیش‌نویس", active: "فعال", cancelled: "لغوشده" })[row.class_status] || row.class_status}</span>
-      <span className="learning-card-count">{audience === "teacher" ? `${row.enrolled_count} قرآن‌آموز` : `${row.session_count} جلسه`}</span></span>
-  </Link>;
-}
-
 export { TeacherLearningDashboard } from "../teacher/TeacherLearningDashboard";
 
-export function StudentLearningDashboard({ kind = "classes" }) {
-  const state = useResource(() => api.studentWorkspace(), []);
-  const attendance = useResource(() => api.studentAttendance(), []);
-  const assignments = useResource(() => api.studentAssignmentSummary(), []);
-  const exams = useResource(() => api.studentExamSummary(), []);
-  const [profile, setProfile] = useState("");
-  const [profileError, setProfileError] = useState("");
-  useEffect(() => { api.studentDisplayName().then((value) => setProfile(value.display_name || "")).catch((error) => setProfileError(greenfield07ErrorMessage(error))); }, []);
+export function StudentLearningDashboard() {
+  const [params, setParams] = useSearchParams();
+  const search = params.get("search") || "";
+  const ownerType = params.get("owner_type") || "";
+  const status = params.get("status") || "";
+  const parsedOffset = Number(params.get("offset") || 0);
+  const offset = Number.isSafeInteger(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+  const [searchInput, setSearchInput] = useState(search);
+  useEffect(() => setSearchInput(search), [search]);
+  const state = useResource(() => api.studentClasses({ search, owner_type: ownerType, status, limit: 12, offset }), [search, ownerType, status, offset]);
+  function updateParam(key, value) {
+    const next = new URLSearchParams(params);
+    value ? next.set(key, value) : next.delete(key);
+    next.delete("offset");
+    setParams(next);
+  }
+  function submitSearch(event) {
+    event.preventDefault();
+    const next = new URLSearchParams(params);
+    searchInput.trim() ? next.set("search", searchInput.trim()) : next.delete("search");
+    next.delete("offset");
+    setParams(next);
+  }
+  function changePage(nextOffset) {
+    const next = new URLSearchParams(params);
+    next.set("offset", String(Math.max(0, nextOffset)));
+    setParams(next);
+  }
+  const statusLabels = { scheduled: "برنامه‌ریزی‌شده", cancelled: "لغوشده" };
   return <section className="learning-page" dir="rtl" lang="fa">
-    <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>{kind === "home" ? "فضای یادگیری من" : "کلاس‌های من"}</h1>
-    {kind === "home" && <p className="learning-intro">کلاس‌های پذیرفته‌شده و برنامهٔ جلسات شما.</p>}
+    <span className="g08-kicker">فضای قرآن‌آموزی</span><h1>کلاس‌های من</h1>
+    <p className="learning-intro">فقط کلاس‌هایی که درخواست ثبت‌نامشان پذیرفته شده است؛ درخواست‌های دیگر را در تاریخچه ببینید.</p>
+    <div className="student-class-directory-actions"><Link className="student-directory-discovery" to={`${ROOT}/student/discovery`}>کشف دوره‌های عمومی</Link><Link to={`${ROOT}/student/requests`}>تاریخچهٔ درخواست‌ها</Link></div>
+    <form className="student-class-filters" onSubmit={submitSearch} role="search">
+      <label className="student-class-search"><SearchRounded aria-hidden="true" /><span className="sr-only">جست‌وجو در کلاس‌های من</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="جست‌وجوی دوره یا کلاس" /><button type="submit">جست‌وجو</button></label>
+      <label>نوع ارائه‌دهنده<select aria-label="فیلتر نوع ارائه‌دهنده" value={ownerType} onChange={(event) => updateParam("owner_type", event.target.value)}><option value="">همه</option><option value="institution">مؤسسه</option><option value="teacher">مربی مستقل</option></select></label>
+      <label>وضعیت کلاس<select aria-label="فیلتر وضعیت کلاس" value={status} onChange={(event) => updateParam("status", event.target.value)}><option value="">همه</option><option value="scheduled">برنامه‌ریزی‌شده</option><option value="cancelled">لغوشده</option></select></label>
+    </form>
     <StatePanel state={state} empty="کلاسی برای نمایش وجود ندارد." />
-    {state.data && <><div className="learning-summary"><article><strong>{state.data.class_count}</strong><span>کلاس ثبت‌نام‌شده</span></article><article><strong>{assignments.data?.needs_work ?? "—"}</strong><span>تکلیف نیازمند بازبینی</span></article><article><strong>{exams.data?.available ?? "—"}</strong><span>آزمون در دسترس</span></article><article><strong>{exams.data?.results ?? "—"}</strong><span>نتیجهٔ منتشرشده</span></article></div>
-      {state.data.items.length ? <div className="learning-grid">{state.data.items.map((row) => <ClassCard key={row.class_id} row={row} audience="student" />)}</div>
-        : <div className="learning-panel learning-empty"><h2>هنوز کلاسی ندارید</h2><p>پس از پذیرفته‌شدن درخواست ثبت‌نام، کلاس در اینجا دیده می‌شود.</p><Link className="public-button" to="/courses">دیدن دوره‌های عمومی</Link></div>}</>}
-    {kind === "home" && <><StudentAttendancePanel state={attendance} /><StudentReportCards /></>}
-    {kind === "home" && <AnalyticsPanel role="student" />}
-    {kind === "home" && <section className="learning-profile" aria-labelledby="student-profile-summary-title"><div><label id="student-profile-summary-title">پروفایل قرآن‌آموز</label>{profileError ? <small role="alert">{profileError}</small> : <small>{profile.trim() ? "نام نمایشی شما ثبت شده است." : "برای نمایش در فهرست کلاس، نام نمایشی خود را تکمیل کنید."}</small>}</div><Link className="g08-course-submit" to="profile">{profile.trim() ? "ویرایش پروفایل" : "تکمیل پروفایل"}</Link></section>}
+    {state.data && <>{state.data.items.length ? <div className="student-class-directory-grid">{state.data.items.map((row) => <article className="student-class-directory-card" key={row.class_id}>
+      <div className="student-class-directory-heading"><span className="learning-card-icon"><EventNoteRounded /></span><span className={`learning-status learning-status-${row.class_status}`}>{statusLabels[row.class_status] || row.class_status}</span></div>
+      <span className="student-class-directory-course">{row.course_title}</span><h2>{row.class_title}</h2>
+      <p className="student-class-directory-provider">{row.owner_type === "institution" ? `ارائه‌شده توسط ${row.institution_name || "مؤسسه"}` : `مربی مستقل: ${row.teacher_name || "مربی"}`}</p>
+      <p className="student-class-directory-date">{formatPersianDate(row.start_date)} تا {formatPersianDate(row.end_date)}</p>
+      {row.weekly_schedule?.length > 0 && <div className="student-class-directory-schedule">{row.weekly_schedule.map((slot, index) => <span key={`${slot.day_of_week ?? slot.day}-${slot.starts_at ?? slot.start}-${index}`}>{studentScheduleLabel(slot)}</span>)}</div>}
+      {row.next_session_title && <p className="student-class-next-session"><strong>جلسهٔ بعدی:</strong> {row.next_session_title}<small>{formatIsoDateTimePersian(row.next_session_starts_at)}</small></p>}
+      <p className="student-class-capacity">ظرفیت کل کلاس: {formatPersianNumber(row.capacity)} نفر</p>
+      <Link className="student-class-workspace-link" to={`${ROOT}/student/classes/${encodeURIComponent(row.class_id)}`}>ورود به فضای کلاس</Link>
+    </article>)}</div> : <div className="learning-panel learning-empty"><h2>{state.data.total ? "نتیجه‌ای با این فیلترها پیدا نشد" : "هنوز کلاسی ندارید"}</h2><p>{state.data.total ? "فیلترها را تغییر دهید تا کلاس‌های پذیرفته‌شدهٔ دیگر را ببینید." : "برای شروع، دوره‌های عمومی را ببینید و برای یک کلاس درخواست بفرستید. دسترسی یادگیری پس از پذیرش درخواست باز می‌شود."}</p><Link className="student-class-empty-action" to={`${ROOT}/student/discovery`}>کشف دوره‌ها</Link></div>}
+      {state.data.total > 12 && <nav className="student-class-pagination" aria-label="صفحه‌بندی کلاس‌های من"><button type="button" disabled={offset === 0} onClick={() => changePage(offset - 12)}>صفحهٔ قبل</button><span>{formatPersianNumber(offset + 1)}–{formatPersianNumber(Math.min(offset + 12, state.data.total))} از {formatPersianNumber(state.data.total)}</span><button type="button" disabled={offset + 12 >= state.data.total} onClick={() => changePage(offset + 12)}>صفحهٔ بعد</button></nav>}</>}
   </section>;
 }
 
@@ -82,16 +113,6 @@ function AttendanceSummary({ summary }) {
     {["present", "absent", "late", "excused", "unrecorded"].map((status) => <span key={status} className={`attendance-stat attendance-${status}`}><strong>{persianNumber.format(summary[status] ?? 0)}</strong>{STATUS_LABELS[status]}</span>)}
     {Number.isInteger(summary.enrolled) && <span className="attendance-total">از {persianNumber.format(summary.enrolled)} قرآن‌آموز</span>}
   </div>;
-}
-
-function StudentAttendancePanel({ state }) {
-  return <section className="learning-panel attendance-history" aria-labelledby="student-attendance-title">
-    <h2 id="student-attendance-title">گزارش حضور من</h2>
-    {state.loading && <p role="status">در حال دریافت سابقهٔ حضور…</p>}
-    {state.error && <p className="learning-error-text" role="alert">{state.error}</p>}
-    {state.data && <><AttendanceSummary summary={state.data.summary} />
-      {state.data.items.length ? <ul>{state.data.items.slice(0, 8).map((item) => <li key={item.session_id}><span><strong>{item.class_title}</strong><small>{item.session_title} · {new Date(item.starts_at).toLocaleDateString("fa-IR")}</small></span><b className={`attendance-badge attendance-${item.attendance_status}`}>{STATUS_LABELS[item.attendance_status]}</b></li>)}</ul> : <p className="learning-material-empty">هنوز سابقه‌ای برای جلسه‌های کلاس‌های شما ثبت نشده است.</p>}</>}
-  </section>;
 }
 
 function TeacherAttendancePanel({ classId, session }) {
@@ -219,6 +240,23 @@ function SessionEditor({ classId, session, onSaved, onCancel }) {
   </form>;
 }
 
+function MaterialAudioPlayer({ src, title }) {
+  const media = useRef(null);
+  const [state, setState] = useState({ loading: true, error: false, duration: 0, current: 0 });
+  const formatTime = (seconds) => `${persianNumber.format(Math.floor((seconds || 0) / 60))}:${persianNumber.format(Math.floor((seconds || 0) % 60)).padStart(2, "۰")}`;
+  return <div className="student-material-audio" aria-label={`پخش صوت ${title}`}>
+    {state.loading && !state.error && <p role="status">در حال دریافت فایل صوتی…</p>}
+    {state.error && <p role="alert" className="learning-error-text">پخش فایل صوتی ممکن نشد. دسترسی فایل یا اتصال را بررسی کنید.</p>}
+    <audio ref={media} controls preload="metadata" src={src}
+      onLoadStart={() => setState((value) => ({ ...value, loading: true, error: false }))}
+      onCanPlay={(event) => { const duration = event.currentTarget.duration || 0; setState((value) => ({ ...value, loading: false, duration })); }}
+      onTimeUpdate={(event) => { const current = event.currentTarget.currentTime || 0; setState((value) => ({ ...value, current })); }}
+      onError={() => setState((value) => ({ ...value, loading: false, error: true }))}
+      aria-label={`پخش ${title}`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>
+    {!state.error && state.duration > 0 && <small className="student-material-audio-time">زمان پخش: {formatTime(state.current)} از {formatTime(state.duration)}</small>}
+  </div>;
+}
+
 function MaterialPanel({ audience, classId, session }) {
   const [items, setItems] = useState([]); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [kind, setKind] = useState("text"); const [title, setTitle] = useState(""); const [body, setBody] = useState("");
@@ -259,7 +297,7 @@ function MaterialPanel({ audience, classId, session }) {
         <div className="learning-material-heading"><strong>{item.title}</strong>{teacher && <span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{item.status === "published" ? "منتشرشده" : "پیش‌نویس"}</span>}</div>
         {item.kind === "text" && <p className="learning-material-text">{item.body}</p>}
         {item.kind === "link" && <a href={item.external_url} target="_blank" rel="noopener noreferrer">باز کردن پیوند آموزشی</a>}
-        {item.kind === "audio" && <audio controls preload="none" src={`${fileUrl}?inline=true`}>مرورگر شما پخش صوت را پشتیبانی نمی‌کند.</audio>}
+        {item.kind === "audio" && <MaterialAudioPlayer src={`${fileUrl}?inline=true`} title={item.title} />}
         {item.kind === "video" && <video controls preload="metadata" src={`${fileUrl}?inline=true`}>مرورگر شما پخش ویدئو را پشتیبانی نمی‌کند.</video>}
         {item.kind === "pdf" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل PDF</a>}
         {item.kind === "image" && <a href={`${fileUrl}?inline=true`} target="_blank" rel="noopener noreferrer"><img className="learning-material-image" src={`${fileUrl}?inline=true`} alt={item.title} /></a>}
@@ -343,6 +381,8 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
   const [submissionText, setSubmissionText] = useState("");
   const [submissionKind, setSubmissionKind] = useState("text");
   const [submissionFile, setSubmissionFile] = useState(null);
+  const [confirmSubmission, setConfirmSubmission] = useState(false);
+  const submitLock = useRef(false);
   const [progress, setProgress] = useState(0);
   const [reviews, setReviews] = useState({});
   const [submissionsVersion, setSubmissionsVersion] = useState(0);
@@ -372,16 +412,21 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
   }
   async function submitAnswer(event) {
     event.preventDefault(); if (!submission || busy) return;
-    setBusy(true); setError(""); setProgress(0);
+    if (submissionKind !== "text" && !submissionFile) { setError("فایل پاسخ را انتخاب کنید."); return; }
+    setError(""); setConfirmSubmission(true);
+  }
+  async function confirmAnswerSubmission() {
+    if (!submission || busy || submitLock.current) return;
+    submitLock.current = true; setBusy(true); setError(""); setProgress(0);
     try {
       if (submissionKind === "text") await api.studentSubmitAssignmentText(classId, submission.assignment.assignment_id, submissionText);
       else {
         if (!submissionFile) throw new Error("فایل پاسخ را انتخاب کنید.");
         await api.studentUploadAssignment(classId, submission.assignment.assignment_id, { kind: submissionKind, file: submissionFile, onProgress: setProgress });
       }
-      setSubmissionText(""); setSubmissionFile(null); setSubmissionKind("text"); setSubmission({ assignment: submission.assignment, data: await api.studentAssignmentSubmission(classId, submission.assignment.assignment_id) }); await state.refresh();
+      setConfirmSubmission(false); setSubmissionText(""); setSubmissionFile(null); setSubmissionKind("text"); setSubmission({ assignment: submission.assignment, data: await api.studentAssignmentSubmission(classId, submission.assignment.assignment_id) }); await state.refresh();
     } catch (failure) { setError(failure instanceof Error && failure.message.startsWith("فایل") ? failure.message : greenfield07ErrorMessage(failure)); }
-    finally { setBusy(false); }
+    finally { submitLock.current = false; setBusy(false); }
   }
   async function review(item, attempt, decision) {
     const form = reviews[`${item.submission_id}:${attempt.attempt_number}`] || {};
@@ -408,17 +453,19 @@ function AssignmentPanel({ audience, classId, sessions = [] }) {
       <div className="learning-actions"><button className="g08-course-submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}</button><button type="button" className="learning-secondary" onClick={() => setEditing(null)}>انصراف</button></div>
     </form></div>}
     <div className="assignment-list">{(state.data?.items || []).map((item) => <article id={`teacher-assignment-${item.assignment_id}`} className={`learning-panel assignment-card${focusedAssignment === item.assignment_id ? " teacher-assessment-focus" : ""}`} key={item.assignment_id}>
-      <header><div><span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{ASSIGNMENT_STATUS[item.status] || item.status}</span><h3>{item.title}</h3></div><span>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.deadline))}</span></header>
-      <p className="assignment-instructions">{item.instructions}</p><p className="assignment-meta">حداکثر نمره: {item.max_score}{teacher && ` · ${item.submission_count || 0} پاسخ`}{!teacher && item.score && ` · نمره: ${item.score}`}</p>
+      <header><div><span className={`learning-status ${item.status === "published" ? "learning-status-scheduled" : "learning-status-draft"}`}>{ASSIGNMENT_STATUS[item.status] || item.status}</span><h3>{item.title}</h3></div><span>مهلت: {formatIsoDateTimePersian(item.deadline)}</span></header>
+      <p className="assignment-instructions">{item.instructions}</p><p className="assignment-meta">حداکثر نمره: {item.max_score}{teacher && ` · ${item.submission_count || 0} پاسخ`}{!teacher && item.score != null && <> · <ScoreValue value={item.score} max={item.max_score} /></>}</p>
       {teacher && <div className="learning-actions"><button type="button" className="learning-secondary" disabled={busy || item.status === "published"} onClick={() => setEditing({ ...item, deadline: toLocal(item.deadline) })}>ویرایش</button>{item.status === "draft" && <button type="button" className="g08-course-submit" disabled={busy} onClick={() => publish(item)}>انتشار</button>}</div>}
       {!teacher && item.status === "published" && <div className="learning-actions"><button type="button" className="g08-course-submit" onClick={() => openSubmission(item)}>پاسخ و تاریخچه</button>{item.submission_status && <span className="learning-status">{ASSIGNMENT_STATUS[item.submission_status] || item.submission_status}</span>}</div>}
       {teacher && <TeacherAssignmentSubmissions api={api} classId={classId} item={item} version={submissionsVersion} reviews={reviews} busy={busy} updateReview={updateReview} review={review} focusedSubmission={focusedAssignment === item.assignment_id ? focusedSubmission : ""} focusedAttemptNumber={focusedAttemptNumber} />}
     </article>)}</div>
     {submission && <div className="assignment-dialog-backdrop"><section className="learning-panel assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="assignment-dialog-title"><header><h2 id="assignment-dialog-title">{submission.assignment.title}</h2><button className="learning-secondary" onClick={() => setSubmission(null)}>بستن</button></header>
-      <p>{submission.assignment.instructions}</p><ol className="assignment-attempts">{submission.data.attempts.map((attempt) => <li key={attempt.attempt_number}><div><strong>تلاش {attempt.attempt_number}</strong><span className="learning-status">{ASSIGNMENT_STATUS[attempt.status]}</span>{attempt.score != null && <span> · {attempt.score} نمره</span>}</div>{attempt.text_response && <p>{attempt.text_response}</p>}{attempt.kind === "audio" && <audio controls preload="none" src={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} />}{["image", "pdf"].includes(attempt.kind) && <a href={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} target="_blank" rel="noreferrer">مشاهدهٔ فایل پاسخ</a>}{attempt.feedback && <p className="assignment-feedback">بازخورد مربی: {attempt.feedback}</p>}</li>)}</ol>
-      {(!submission.data.attempts.length || submission.data.attempts.at(-1)?.status === "revision_requested") && new Date(submission.assignment.deadline) >= new Date() && <form className="assignment-form" onSubmit={submitAnswer}><label>نوع پاسخ<select value={submissionKind} onChange={(e) => { setSubmissionKind(e.target.value); setSubmissionFile(null); }}><option value="text">متنی</option><option value="audio">صوتی</option><option value="image">تصویر</option><option value="pdf">PDF</option></select></label>{submissionKind === "text" ? <label>پاسخ<textarea required maxLength={50000} rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /></label> : <>{submissionKind === "audio" && <AudioRecorder onRecording={setSubmissionFile} />}<label>بارگذاری فایل پاسخ<input required={!submissionFile} type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a,.webm", image: ".png,.jpg,.jpeg,.webp", pdf: ".pdf" }[submissionKind]} onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label></>}{busy && submissionKind !== "text" && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری پاسخ" />}<button className="g08-course-submit" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button></form>}
+      <p>{submission.assignment.instructions}</p><ol className="assignment-attempts">{submission.data.attempts.map((attempt) => <li key={attempt.attempt_number}><div><strong>تلاش {attempt.attempt_number}</strong><span className="learning-status">{ASSIGNMENT_STATUS[attempt.status]}</span>{attempt.score != null && <ScoreValue value={attempt.score} max={submission.assignment.max_score} />}</div>{attempt.text_response && <p>{attempt.text_response}</p>}{attempt.kind === "audio" && <audio controls preload="none" src={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} />}{["image", "pdf"].includes(attempt.kind) && <a href={api.studentAssignmentFileUrl(submission.assignment.assignment_id, attempt.submission_id, attempt.attempt_number)} target="_blank" rel="noreferrer">مشاهدهٔ فایل پاسخ</a>}{attempt.feedback && <p className="assignment-feedback">بازخورد مربی: {attempt.feedback}</p>}</li>)}</ol>
+      {(!submission.data.attempts.length || submission.data.attempts.at(-1)?.status === "revision_requested") && new Date(submission.assignment.deadline) >= new Date() && <form className="assignment-form" onSubmit={submitAnswer}><label>نوع پاسخ<select value={submissionKind} onChange={(e) => { setSubmissionKind(e.target.value); setSubmissionFile(null); }}><option value="text">متنی</option><option value="audio">صوتی</option><option value="image">تصویر</option><option value="pdf">PDF</option></select></label>{submissionKind === "text" ? <label>پاسخ<textarea required maxLength={50000} rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /></label> : <>{submissionKind === "audio" && <AudioRecorder onRecording={setSubmissionFile} />}<label>بارگذاری فایل پاسخ<input type="file" accept={{ audio: ".mp3,.wav,.ogg,.m4a,.webm", image: ".png,.jpg,.jpeg,.webp", pdf: ".pdf" }[submissionKind]} onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label>{submissionFile && <p className="assignment-selected-file">فایل انتخاب‌شده: <strong>{submissionFile.name}</strong><button type="button" className="learning-secondary" disabled={busy} onClick={() => setSubmissionFile(null)}>حذف فایل انتخاب‌شده</button></p>}</>}{busy && submissionKind !== "text" && <progress max="100" value={progress} aria-label="پیشرفت بارگذاری پاسخ" />}<button className="g08-course-submit" disabled={busy || (submissionKind !== "text" && !submissionFile)}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button></form>}
+      {new Date(submission.assignment.deadline) < new Date() && <p className="learning-error-text">مهلت این تکلیف گذشته است؛ سابقه و بازخوردهای قبلی همچنان در دسترس‌اند.</p>}
       {error && <p role="alert" className="learning-error-text">{error}</p>}
     </section></div>}
+    <ConfirmDialog open={confirmSubmission} title="ارسال پاسخ نهایی؟" description="پس از ارسال، ویرایش یا تلاش دوباره فقط در صورت درخواست اصلاح از سوی مربی ممکن است. پاسخ ثبت‌شده پس از موفقیت نمایش داده خواهد شد." confirmLabel="تأیید و ارسال" busy={busy} onCancel={() => !busy && setConfirmSubmission(false)} onConfirm={confirmAnswerSubmission} />
   </section>;
 }
 
@@ -525,8 +572,9 @@ function ClassWorkspace({ audience }) {
         {editing && <SessionEditor key={editing.session_id || "new"} classId={classId} session={editing.session_id ? editing : null} onSaved={async () => { setEditing(null); await state.refresh(); }} onCancel={() => setEditing(null)} />}
         {sessions.length ? <div className="learning-session-list">{sessions.map((session) => <article className="learning-session-card" key={session.session_id}><div><strong>{session.title}</strong><span>{formatIsoDateTimePersian(session.starts_at)} تا {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tehran", hourCycle: "h23" }).format(new Date(session.ends_at))}</span><span>{session.status === "scheduled" ? "برنامه‌ریزی‌شده" : session.status === "completed" ? "برگزارشده" : "لغوشده"}</span></div>
             {isTeacher && session.status === "scheduled" && <div className="learning-actions"><button className="learning-secondary" onClick={() => setEditing(session)}>ویرایش</button><button className="learning-secondary" disabled={busySession === session.session_id} onClick={() => setStatus(session, "completed")}>ثبت برگزاری</button><button className="learning-danger" disabled={busySession === session.session_id} onClick={() => setStatus(session, "cancelled")}>لغو جلسه</button></div>}
-            <div className="learning-session-links"><button type="button" onClick={() => navigateTab("attendance", session.session_id)}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials", session.session_id)}>محتوای آموزشی</button></div>
+            <div className="learning-session-links">{!isTeacher && <button type="button" onClick={() => navigateTab("sessions", session.session_id)}>جزئیات جلسه</button>}<button type="button" onClick={() => navigateTab("attendance", session.session_id)}>حضور و غیاب</button><button type="button" onClick={() => navigateTab("materials", session.session_id)}>محتوای آموزشی</button></div>
           </article>)}</div> : <div className="learning-panel learning-empty">هنوز جلسه‌ای برای این کلاس زمان‌بندی نشده است.</div>}
+        {!isTeacher && selectedSession && <article className="learning-panel student-session-detail"><span className="g08-kicker">جزئیات جلسهٔ انتخاب‌شده</span><h3>{selectedSession.title}</h3><p>{formatIsoDateTimePersian(selectedSession.starts_at)} · تا {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tehran", hourCycle: "h23" }).format(new Date(selectedSession.ends_at))}</p><p>وضعیت: {selectedSession.status === "scheduled" ? "برنامه‌ریزی‌شده" : selectedSession.status === "completed" ? "برگزارشده" : "لغوشده"}</p><button className="learning-secondary" type="button" onClick={() => navigateTab("materials", selectedSession.session_id)}>دیدن محتوای منتشرشدهٔ این جلسه</button></article>}
       </section>}
       {tab === "attendance" && (isTeacher ? <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("attendance", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <TeacherAttendancePanel classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای ثبت حضور، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section> : <section className="learning-panel learning-workspace-section"><h2>حضور من</h2>{detail.attendance?.items?.length ? detail.attendance.items.map((item) => <p key={item.session_id}><strong>{item.session_title}</strong> · {STATUS_LABELS[item.attendance_status]}</p>) : <p className="learning-material-empty">سابقهٔ حضوری برای این کلاس ثبت نشده است.</p>}</section>)}
       {tab === "materials" && <section className="learning-workspace-section"><SessionChooser sessions={sessions} selected={selectedSession} onSelect={(value) => navigateTab("materials", value)} /><p className="learning-section-context">{selectedSession?.title || "جلسه‌ای انتخاب نشده است"}</p>{selectedSession ? <MaterialPanel audience={audience} classId={classId} session={selectedSession} /> : <div className="learning-panel learning-empty">برای افزودن محتوا، ابتدا یک جلسهٔ واقعی ایجاد کنید.</div>}</section>}

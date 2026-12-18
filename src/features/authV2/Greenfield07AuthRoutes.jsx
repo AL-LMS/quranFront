@@ -35,7 +35,13 @@ import TeacherCommunicationPage from "../teacher/TeacherCommunicationPage";
 import TeacherProfilePage from "../teacher/TeacherProfilePage";
 import CourseClasses from "../courses/CourseClasses";
 import { StudentEnrollmentLayout, StudentEnrollmentPage, StudentProfilePage } from "../enrollment/StudentEnrollment";
+import StudentDashboard from "../enrollment/StudentDashboard";
+import StudentSchedule from "../enrollment/StudentSchedule";
+import StudentProgressPage from "../enrollment/StudentProgressPage";
+import StudentCommunicationPage from "../enrollment/StudentCommunicationPage";
+import StudentActivityCenter from "../enrollment/StudentActivityCenter";
 import { StudentClassWorkspace, StudentLearningDashboard, TeacherClassWorkspace } from "../learningWorkspace/LearningWorkspace";
+import { PublicCourseCatalogPage, PublicCourseDetailPage } from "../publicExperience/PublicExperience";
 import { InstitutionAdminLayout } from "../admin/greenfield08/InstitutionAdminLayout";
 import InstitutionReports from "../admin/greenfield08/InstitutionReports";
 import InstitutionCommunication from "../admin/greenfield08/InstitutionCommunication";
@@ -614,9 +620,15 @@ export default function Greenfield07AuthRoutes() {
     <Route path="registration-complete" element={<RegistrationComplete />} />
     <Route path="send-otp" element={<OtpRequest />} /><Route path="verify-login" element={<Verify registration={false} />} />
     <Route path="student" element={<StudentEnrollmentLayout />}>
-      <Route index element={<StudentLearningDashboard kind="home" />} />
+      <Route index element={<StudentDashboard />} />
       <Route path="classes" element={<StudentLearningDashboard />} />
       <Route path="classes/:classId" element={<StudentClassWorkspace />} />
+      <Route path="schedule" element={<StudentSchedule />} />
+      <Route path="activities" element={<StudentActivityCenter />} />
+      <Route path="progress" element={<StudentProgressPage />} />
+      <Route path="communication" element={<StudentCommunicationPage />} />
+      <Route path="discovery" element={<PublicCourseCatalogPage authenticated />} />
+      <Route path="discovery/courses/:courseId" element={<PublicCourseDetailPage authenticated />} />
       <Route path="requests" element={<StudentEnrollmentPage kind="requests" />} />
       <Route path="profile" element={<StudentProfilePage />} />
     </Route>

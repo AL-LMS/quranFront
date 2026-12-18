@@ -132,7 +132,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       return request("/requests", { method: "POST", basePath: "/api/v2/enrollment", body: { class_id: classId } });
     },
     async studentEnrollmentRequests() { return request("/enrollment-requests", { basePath: "/api/v2/student" }); },
-    async studentClasses() { return request("/classes", { basePath: "/api/v2/student" }); },
+    async studentClasses(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/classes${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/student" });
+    },
     async teacherAssessmentCenter(filters = {}) {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
@@ -143,6 +147,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async teacherSchedule({ from, to, scope = "all", page = 1, pageSize = 50 } = {}) {
       const query = new URLSearchParams({ from, to, scope, page: String(page), page_size: String(pageSize) });
       return request(`/schedule?${query}`, { basePath: "/api/v2/teacher" });
+    },
+    async studentSchedule({ from, to, classId, page = 1, pageSize = 50 } = {}) {
+      const query = new URLSearchParams({ from, to, page: String(page), page_size: String(pageSize) });
+      if (classId) query.set("class_id", classId);
+      return request(`/schedule?${query}`, { basePath: "/api/v2/student" });
     },
     async teacherWorkspaceClass(classId) { return request(`/classes/${encodeURIComponent(classId)}/workspace`, { basePath: "/api/v2/teacher" }); },
     async teacherWorkspaceRoster(classId) { return request(`/classes/${encodeURIComponent(classId)}/students`, { basePath: "/api/v2/teacher" }); },
@@ -218,6 +227,11 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async adminInstitutionGradebookSummary(institutionId) { return request(`/institutions/${encodeURIComponent(institutionId)}/gradebook-summary`, { basePath: "/api/v2/admin" }); },
     async teacherAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/teacher" }); },
     async studentAssignmentSummary() { return request("/assignments/summary", { basePath: "/api/v2/student" }); },
+    async studentActivities(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+      return request(`/activities${query.size ? `?${query}` : ""}`, { basePath: "/api/v2/student" });
+    },
     async teacherQuestionBanks() { return request("/question-banks", { basePath: "/api/v2/teacher" }); },
     async teacherExamSummary() { return request("/exams/summary", { basePath: "/api/v2/teacher" }); },
     async studentExamSummary() { return request("/exams/summary", { basePath: "/api/v2/student" }); },
@@ -235,7 +249,7 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
     async studentStartExam(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/start`, { method: "POST", basePath: "/api/v2/student" }); },
     async studentResumeExam(classId, examId) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/attempt`, { basePath: "/api/v2/student" }); },
     async studentSaveExamAnswer(classId, examId, questionId, answer) { return request(`/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/answers/${encodeURIComponent(questionId)}`, { method: "PUT", basePath: "/api/v2/student", body: { answer } }); },
-    async studentUploadExamAudio(classId, examId, questionId, file) {
+    async studentUploadExamAudio(classId, examId, questionId, file, { onProgress = () => {} } = {}) {
       const csrf = await fetcher(`${PREFIX}/csrf`, { method: "GET", credentials: "include", cache: "no-store", headers: { Accept: "application/json" } });
       if (!csrf.ok) throw new Greenfield07ApiError(csrf.status, "csrf_unavailable");
       csrfToken = (await csrf.json())?.csrf_token || "";
@@ -244,6 +258,7 @@ export function createGreenfield07HttpApi({ fetcher = (...args) => fetch(...args
       return new Promise((resolve, reject) => {
         const xhr = xhrFactory(); xhr.open("POST", `/api/v2/student/classes/${encodeURIComponent(classId)}/exams/${encodeURIComponent(examId)}/answers/${encodeURIComponent(questionId)}/audio`);
         xhr.withCredentials = true; xhr.setRequestHeader("X-CSRF-Token", token); xhr.setRequestHeader("Accept", "application/json");
+        if (xhr.upload) xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100)); };
         xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) { try { resolve(JSON.parse(xhr.responseText)); } catch { reject(new Greenfield07ApiError(502, "invalid_response")); } } else { let code = "request_failed"; try { code = JSON.parse(xhr.responseText)?.code || code; } catch {} reject(new Greenfield07ApiError(xhr.status, code)); } };
         xhr.onerror = () => reject(new Greenfield07ApiError(0, "network_error"));
         const data = new FormData(); data.append("file", file); xhr.send(data);

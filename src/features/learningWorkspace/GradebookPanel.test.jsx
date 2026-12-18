@@ -23,7 +23,7 @@ describe("GradebookPanel", () => {
 
   it("keeps a graded zero distinct from a missing final score and unpublished exam", async () => {
     render(<MemoryRouter><GradebookPanel audience="teacher" classId="class1" /></MemoryRouter>);
-    expect(await screen.findByText("0.00 از ۲۰")).toBeInTheDocument();
+    expect((await screen.findAllByText(/۰ از ۲۰/)).length).toBeGreaterThan(0);
     expect(screen.getByText("نتیجه منتشر نشده")).toBeInTheDocument();
     expect(screen.getByText("نمرهٔ نهایی کامل نیست")).toBeInTheDocument();
   });

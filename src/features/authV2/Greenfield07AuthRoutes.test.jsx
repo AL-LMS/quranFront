@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   signup: vi.fn(), requestRegistrationOtp: vi.fn(), verifyPhone: vi.fn(), signinPassword: vi.fn(), requestSigninOtp: vi.fn(),
   requestPasswordRecovery: vi.fn(), resetPassword: vi.fn(),
   signinOtp: vi.fn(), session: vi.fn(), profile: vi.fn(), institutionAuthority: vi.fn(), logout: vi.fn(),
+  securityProfile: vi.fn(), ownSessions: vi.fn(), revokeOwnSession: vi.fn(),
   adminSummary: vi.fn(), adminMembers: vi.fn(), adminMember: vi.fn(),
   studentClasses: vi.fn(), studentEnrollmentRequests: vi.fn(),
   teacherWorkspace: vi.fn(), teacherWorkspaceClass: vi.fn(), teacherWorkspaceRoster: vi.fn(), teacherWorkspaceSessions: vi.fn(),
@@ -49,6 +50,9 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     api.signinOtp.mockResolvedValue({ authenticated: true });
     api.session.mockResolvedValue({ authenticated: true, account_id: "account-1" });
     api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "institution", approval_state: "approved" });
+    api.securityProfile.mockResolvedValue({ account_id: "account-1", account_status: "active", primary_role: "student", approval_state: "not_required", display_name: "قرآن‌آموز نمونه", phone_verified: true, masked_phone: "۰۹۱۲***۱۲۳۴" });
+    api.ownSessions.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 5, pages: 0 });
+    api.revokeOwnSession.mockResolvedValue({ revoked: true, current_session: false });
     api.institutionAuthority.mockResolvedValue({ account_id: "account-1", institution_id: "institution-1", institution_code: "DEMO-1", scope: "institution", institution_name: "مؤسسه" });
     api.studentClasses.mockResolvedValue({ items: [] });
     api.studentEnrollmentRequests.mockResolvedValue({ items: [] });
@@ -197,10 +201,26 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     renderAt("/__integration/g07-auth/student/profile");
     await screen.findByRole("heading", { name: "پروفایل من" });
     expect(screen.getByLabelText("نام نمایشی (اختیاری)")).toHaveValue("");
-    expect(screen.getByText("ثبت نشده · اختیاری")).toBeInTheDocument();
     expect(screen.getByText(/بر فعال‌بودن حساب یا دسترسی شما اثری ندارد/)).toBeInTheDocument();
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ذخیرهٔ پروفایل" })).toBeDisabled();
     expect(api.updateStudentDisplayName).not.toHaveBeenCalled();
+  });
+
+  it("shows verified phone and revokes only the selected account session", async () => {
+    api.profile.mockResolvedValue({ account_id: "account-1", primary_role: "student", approval_state: "not_required", display_name: "قرآن‌آموز نمونه" });
+    api.studentDisplayName.mockResolvedValue({ display_name: "قرآن‌آموز نمونه" });
+    const activeSession = { session_id: "session-other", current: false, last_seen_at: "2026-12-17T10:00:00Z" };
+    api.ownSessions.mockResolvedValueOnce({ items: [activeSession], total: 1, page: 1, page_size: 5, pages: 1 }).mockResolvedValueOnce({ items: [], total: 0, page: 1, page_size: 5, pages: 0 });
+    renderAt("/__integration/g07-auth/student/profile");
+    expect(await screen.findByText("شمارهٔ همراه")).toBeInTheDocument();
+    expect(screen.getByText("۰۹۱۲***۱۲۳۴")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "لغو نشست" }));
+    const confirmation = await screen.findByRole("alertdialog", { name: "لغو نشست حساب" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "لغو نشست" }));
+    await screen.findByText("نشست انتخاب‌شده لغو شد.");
+    expect(api.revokeOwnSession).toHaveBeenCalledWith("session-other");
+    expect(screen.getByRole("heading", { name: "پروفایل من" })).toBeInTheDocument();
   });
 
   it("opens the student profile from the dashboard without leaving the shared authenticated shell", async () => {
@@ -210,8 +230,8 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای یادگیری من" });
-    fireEvent.click(await screen.findByRole("link", { name: "تکمیل پروفایل" }));
+    await screen.findByRole("heading", { name: /خوش آمدید/ });
+    fireEvent.click(await screen.findByRole("link", { name: "پروفایل من" }));
     await screen.findByRole("heading", { name: "پروفایل من" });
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
   });
@@ -306,11 +326,11 @@ describe("GREENFIELD-07 integrated browser flow", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ همراه"), { target: { value: "09120000001" } });
     fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "synthetic-password" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود به حساب" }));
-    await screen.findByRole("heading", { name: "فضای یادگیری من" });
+    await screen.findByRole("heading", { name: /خوش آمدید/ });
     expect(api.profile).toHaveBeenCalled();
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی" })).toBeInTheDocument();
     expect(api.studentWorkspace).toHaveBeenCalled();
-    expect(api.studentDisplayName).toHaveBeenCalled();
+    expect(api.studentDisplayName).not.toHaveBeenCalled();
   });
 
   it("routes an approved independent teacher without exposing subordinate-teacher management", async () => {
