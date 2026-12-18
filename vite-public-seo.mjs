@@ -37,7 +37,7 @@ export function publicRobotsText({ publicSiteUrl, enabled }) {
     "Disallow: /send-otp",
     "Disallow: /check-otp",
   ];
-  if (origin) lines.push(`Sitemap: ${origin}/api/v2/public/sitemap.xml`);
+  if (origin) lines.push(`Sitemap: ${origin}/sitemap.xml`);
   return `${lines.join("\n")}\n`;
 }
 
@@ -50,7 +50,9 @@ export function publicSeoFilesPlugin(options) {
         if (request.url?.split("?", 1)[0] !== "/robots.txt") return next();
         response.statusCode = 200;
         response.setHeader("Content-Type", "text/plain; charset=utf-8");
-        response.setHeader("X-Robots-Tag", "noindex");
+        if (content === "User-agent: *\nDisallow: /\n") {
+          response.setHeader("X-Robots-Tag", "noindex");
+        }
         response.end(content);
       });
     },
@@ -63,4 +65,8 @@ export function publicSeoFilesPlugin(options) {
 export function publicIndexingAllowed({ command, mode, publicExperienceFlag, indexingFlag, publicSiteUrl }) {
   return command === "build" && mode === "production" && publicExperienceFlag === "true" &&
     indexingFlag === "true" && Boolean(validPublicOrigin(publicSiteUrl));
+}
+
+export function publicSitemapProxy(target) {
+  return { target: target || "http://v2-api:8000", changeOrigin: true };
 }

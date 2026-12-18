@@ -16,7 +16,7 @@ import { M3_AUTH_V2_PREFIX, m3SyntheticAuthPreview } from "./vite-m3-auth-previe
 import { PILOT_ACCESS_PREFIX, pilotAccessTarget, rewritePilotAccessPath } from "./vite-pilot01-access.mjs";
 import { greenfield07HttpAuth } from "./vite-g07-auth.mjs";
 import { greenfield08AdminHttp } from "./vite-g08-admin.mjs";
-import { publicIndexingAllowed, publicSeoFilesPlugin } from "./vite-public-seo.mjs";
+import { publicIndexingAllowed, publicSeoFilesPlugin, publicSitemapProxy } from "./vite-public-seo.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -122,6 +122,10 @@ export default defineConfig(({ mode, command }) => {
       rewrite: (path) => path.replace(/^\/legacy/, ""),
       ws: true,
     },
+    // Keep the advertised canonical sitemap reachable at the site root.
+    "/sitemap.xml": publicSitemapProxy(
+      process.env.VITE_V2_API_TARGET || env.VITE_V2_API_TARGET || "http://v2-api:8000",
+    ),
     "/api": {
       target:
         process.env.VITE_V2_API_TARGET ||

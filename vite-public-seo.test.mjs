@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicIndexingAllowed, publicRobotsText } from "./vite-public-seo.mjs";
+import { publicIndexingAllowed, publicRobotsText, publicSeoFilesPlugin, publicSitemapProxy } from "./vite-public-seo.mjs";
 
 describe("public robots file", () => {
   it("keeps indexing disabled unless the separate production permission is passed", () => {
@@ -12,8 +12,8 @@ describe("public robots file", () => {
     expect(text).toContain("Allow: /");
     expect(text).toContain("Disallow: /account");
     expect(text).toContain("Disallow: /__integration/");
-    expect(text).toContain("Sitemap: https://lms.example.com/api/v2/public/sitemap.xml");
-    expect(text).not.toContain("example.com/api/v2/public/sitemap.xml\nSitemap:");
+    expect(text).toContain("Sitemap: https://lms.example.com/sitemap.xml");
+    expect(text).not.toContain("/api/v2/public/sitemap.xml");
   });
 
   it("does not invent a sitemap origin when the configured URL is invalid", () => {
@@ -21,6 +21,34 @@ describe("public robots file", () => {
       .not.toContain("Sitemap:");
     expect(publicRobotsText({ publicSiteUrl: "https://10.0.0.3", enabled: true }))
       .toBe("User-agent: *\nDisallow: /\n");
+  });
+});
+
+describe("canonical sitemap proxy", () => {
+  it("routes the root sitemap to the standard backend target", () => {
+    expect(publicSitemapProxy()).toMatchObject({
+      target: "http://v2-api:8000",
+      changeOrigin: true,
+    });
+    expect(publicSitemapProxy("https://backend.example").target).toBe("https://backend.example");
+    expect(publicRobotsText({ publicSiteUrl: "https://lms.example.com", enabled: false }))
+      .not.toContain("Sitemap:");
+  });
+
+  it("keeps dev robots noindex unless explicit indexing is allowed", () => {
+    for (const enabled of [false, true]) {
+      let middleware;
+      publicSeoFilesPlugin({ publicSiteUrl: "https://lms.example.com", enabled })
+        .configureServer({ middlewares: { use: (fn) => { middleware = fn; } } });
+      const headers = {};
+      let body;
+      middleware({ url: "/robots.txt" }, {
+        setHeader: (name, value) => { headers[name.toLowerCase()] = value; },
+        end: (value) => { body = value; },
+      }, () => { throw new Error("robots route should be handled"); });
+      expect(body.includes("Sitemap:")).toBe(enabled);
+      expect(headers["x-robots-tag"]).toBe(enabled ? undefined : "noindex");
+    }
   });
 });
 
